@@ -17,7 +17,7 @@ from WinCopies.Collections.Enumeration.Core import IEnumerator
 from WinCopies.Collections.Extensions.Enumeration import ResumableTupleEnumerator
 from WinCopies.Collections.Linked.Doubly import IReadOnlyList
 from WinCopies.Collections.Linked.Doubly.Core import IReadWriteList
-from WinCopies.Collections.Linked.Doubly.Node import INode, DoublyLinkedNodeBase
+from WinCopies.Collections.Linked.Doubly.Node import INode, DoublyLinkedNodeAbstract, DoublyLinkedNodeBase
 from WinCopies.Collections.Linked.Doubly.Welded import (
     IDoublyLinkedNode, ICountableLinkedListNode,
     IList, ICountableList,
@@ -1043,6 +1043,57 @@ class TestAMovedNodeStaysInItsList(unittest.TestCase):
 
                 self.assertEqual(current(), 10)
 
+_RANGE_REMOVALS: tuple[tuple[str, bool, Method[INode[int]], IndexedValueFunction[int, range]], ...] = (
+    ("RemoveRangeBefore", False, lambda node: node.RemoveRangeBefore(False), lambda position, count: range(position, count)),
+    ("RemoveRangeBefore", True, lambda node: node.RemoveRangeBefore(True), lambda position, count: range(position + 1, count)),
+    ("RemoveRangeAfter", False, lambda node: node.RemoveRangeAfter(False), lambda position, count: range(position + 1)),
+    ("RemoveRangeAfter", True, lambda node: node.RemoveRangeAfter(True), lambda position, count: range(position)))
+
+def _rangeRemovals() -> Generator[tuple[int, int, str, bool, Method[INode[int]], range]]:
+    """Each range removal on each node of a list of three nodes and of five, with the positions of the
+    nodes it leaves. The list holds 0 to count - 1, so that a position is also the value of its node."""
+
+    for count in (3, 5):
+        for position in range(count):
+            for method, inclusive, remove, left in _RANGE_REMOVALS: yield count, position, method, inclusive, remove, left(position, count)
+
+class TestARangeRemovalLeavesTheRestOfItsList(unittest.TestCase):
+    """Since 78b92bc4, RemoveRangeBefore and RemoveRangeAfter end, and a countable list counts the nodes
+    they remove: D-137 and D-144 (Enumeration 8.1 §3.4, Enumeration 8.2 §5 and §6). Before, they never
+    returned when the exclusive range held two nodes or more, since the traversal of the nodes to
+    unregister gave the first one again and again and moved from the node the method was called on
+    (D-137), and the branches that detach the nodes themselves, without going through RemoveNode or
+    Clear, left the count of a countable list as it was (D-144). No bench removed a range. On every node
+    of a list of three nodes and of five, with both methods and both values of inclusive."""
+
+    def test_the_list_holds_the_nodes_left_and_only_them(self) -> None:
+        for kind, create in _LINKED_LISTS:
+            for count, position, method, inclusive, remove, left in _rangeRemovals():
+                with self.subTest(type = kind, count = count, position = position, method = method, inclusive = inclusive):
+                    items: IList[int]|ICountableList[int] = create(())
+                    nodes: tuple[INode[int], ...] = tuple(items.AddLast(value) for value in range(count))
+
+                    remove(nodes[position])
+
+                    self.assertEqual(tuple(items.AsIterable()), tuple(left), "the list reads other values")
+                    self.assertEqual(_directions(items), (list(left), list(reversed(left))), "the nodes, read from both ends, are linked to others")
+                    self.assertIs(items.GetFirst(), nodes[left[0]] if left else None, "the head is another node")
+                    self.assertIs(items.GetLast(), nodes[left[-1]] if left else None, "the tail is another node")
+
+                    for index, node in enumerate(nodes):
+                        if index in left: self.assertIs(node.GetList(), items, f"node {index} is left, and does not belong to the list")
+                        else: self.assertIsNone(node.GetList(), f"node {index} is removed, and still belongs to a list")
+
+    def test_the_count_of_a_countable_list_is_the_number_of_nodes_left(self) -> None:
+        for count, position, method, inclusive, remove, left in _rangeRemovals():
+            with self.subTest(count = count, position = position, method = method, inclusive = inclusive):
+                items: ICountableList[int] = CountableList[int]()
+                nodes: tuple[ICountableLinkedListNode[int], ...] = tuple(items.AddLast(value) for value in range(count))
+
+                remove(nodes[position])
+
+                self.assertEqual(items.GetCount(), len(left))
+
 class _FixedAtConstruction(Abstract, ITwoWayLinkedListCookie[Any]):
     """The cookie of a list, read once: the nodes a node enumerator held before 30cf3815."""
     def __init__(self, cookie: ITwoWayLinkedListCookie[Any]) -> None:
@@ -1114,6 +1165,129 @@ class TestTheCountableAndReversalBenchesCanFail(unittest.TestCase):
 
         for name in ("test_an_enumerator_built_on_an_empty_list_reads_what_was_added_before_it_started", "test_a_reset_reads_from_the_node_that_ends_the_list_when_it_starts_again"):
             with self.subTest(bench = name): self.__assertFalls(TestALinkedEnumeratorReadsItsListWhenItStarts, name, LinkedEnumeration.TwoWayNodeEnumeratorBase, {"__init__": fixedAtConstruction})
+
+class TestTheRangeRemovalBenchesCanFail(unittest.TestCase):
+    """The benches of D-137 and D-144, run against the range removals as they stood before 78b92bc4:
+    green on the intact tree, red on the rebuilt one. The range removals are rebuilt on
+    DoublyLinkedNodeAbstract, which carries them, and the hook on the countable node, which redefines it,
+    and whose type is reached through the object."""
+
+    def __assertFalls(self, name: str, target: Any, rebuilt: dict[str, Any]) -> None:
+        self.assertTrue(_runLinkedBench(TestARangeRemovalLeavesTheRestOfItsList, name).wasSuccessful(), f"{name} is expected to pass on the intact tree")
+
+        with mock.patch.multiple(target, **rebuilt): broken: unittest.TestResult = _runLinkedBench(TestARangeRemovalLeavesTheRestOfItsList, name)
+
+        self.assertFalse(broken.wasSuccessful(), f"{name} did not fall on the rebuilt defect")
+
+    def test_the_count_bench_falls_when_the_countable_node_keeps_the_count_to_itself(self) -> None:
+        """As before 78b92bc4 (D-144): the branches that detach the nodes themselves told the countable
+        list nothing. Rebuilt by an empty hook on the countable node, as the one it redefines."""
+
+        def ignored(self: Any, l: Any, count: int) -> None: pass
+
+        self.__assertFalls("test_the_count_of_a_countable_list_is_the_number_of_nodes_left", type(CountableList[int]((0,)).GetFirst()), {"_OnRangeRemoved": ignored})
+
+    def test_the_range_removal_benches_fall_when_the_traversal_gives_its_first_node_again(self) -> None:
+        """As before 78b92bc4 (D-137, and D-144 with it, since the methods called no hook): the traversal
+        of the nodes to unregister gave its first node again and again, and moved from the node the
+        method was called on. Rebuilt as it was, with a bound: past two hundred steps, the traversal
+        raises, so that a removal that would never end is an error of the bench, not a hang of the suite."""
+
+        def unregister(origin: Any, node: Any, neighbour: Converter[Any, Any]) -> None:
+            def enumerate(node: Any) -> Generator[Any]:
+                steps: int = 0
+
+                yield node
+
+                _node: Any = neighbour(node)
+
+                while _node is not None:
+                    steps += 1
+
+                    if steps > 200: raise RuntimeError("the range removal does not end")
+
+                    yield node
+
+                    _node = neighbour(origin)
+
+            for _node in enumerate(node): _node._Unregister()
+
+        def getPrevious(node: Any) -> Any: return node.GetPrevious()
+        def getNext(node: Any) -> Any: return node.GetNext()
+
+        def before(self: Any, inclusive: bool = False) -> None:
+            previousNode: Any = self.GetPrevious()
+
+            if previousNode is None:
+                if inclusive: self.Remove()
+
+                return
+
+            l: Any = self._GetInnerList()
+
+            if inclusive:
+                node: Any = self.GetNext()
+
+                if node is None:
+                    if l is not None: l.Clear()
+
+                    return
+
+                if l is not None:
+                    self._Unregister()
+
+                    unregister(self, previousNode, getPrevious)
+
+                    self._SetFirstNode(node._AsNode())
+
+                self._DoublyLinkedNodeAbstract__RemoveFirst(node, None)
+
+                return
+
+            if l is not None:
+                unregister(self, previousNode, getPrevious)
+
+                self._SetFirstNode(self._AsNode())
+
+            self._DoublyLinkedNodeAbstract__RemoveLast(previousNode, None)
+        def after(self: Any, inclusive: bool = False) -> None:
+            nextNode: Any = self.GetNext()
+
+            if nextNode is None:
+                if inclusive: self.Remove()
+
+                return
+
+            l: Any = self._GetInnerList()
+
+            if inclusive:
+                node: Any = self.GetPrevious()
+
+                if node is None:
+                    if l is not None: l.Clear()
+
+                    return
+
+                if l is not None:
+                    self._Unregister()
+
+                    unregister(self, nextNode, getNext)
+
+                    self._SetLastNode(node._AsNode())
+
+                self._DoublyLinkedNodeAbstract__RemoveLast(node, None)
+
+                return
+
+            if l is not None:
+                unregister(self, nextNode, getNext)
+
+                self._SetLastNode(self._AsNode())
+
+            self._DoublyLinkedNodeAbstract__RemoveFirst(nextNode, None)
+
+        for name in unittest.defaultTestLoader.getTestCaseNames(TestARangeRemovalLeavesTheRestOfItsList):
+            with self.subTest(bench = name): self.__assertFalls(name, DoublyLinkedNodeAbstract, {"RemoveRangeBefore": before, "RemoveRangeAfter": after})
 
 if __name__ == '__main__': unittest.main()
 
