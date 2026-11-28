@@ -149,11 +149,9 @@ class ListBase[TItem, TNode, TNodeInterface: IRemovableNode](Abstract, IListBase
         return self.__last
     
     @final
-    def _SetFirst(self, node: TNode|None) -> None:
-        self.__first = node
+    def _SetFirst(self, node: TNode) -> None: self.__first = node
     @final
-    def _SetLast(self, node: TNode|None) -> None:
-        self.__last = node
+    def _SetLast(self, node: TNode) -> None: self.__last = node
 
     @final
     def IsEmpty(self) -> bool: return self.__first is None

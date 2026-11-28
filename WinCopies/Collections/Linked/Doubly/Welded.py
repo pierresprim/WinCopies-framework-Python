@@ -627,7 +627,7 @@ class _Enumerable[TItem, TNode: _INode, TNodeInterface: IRemovableNode, TEnumera
         ...
     
     @final
-    def TryGetEnumerator(self) -> IEnumerator[TItem]|None: return GetValueEnumerator(self._GetEnumeratorAsInterface(self.TryGetNodeEnumerator()))
+    def TryGetEnumerator(self) -> IEnumerator[TItem]: return GetValueEnumerator(self._GetEnumeratorAsInterface(self.TryGetNodeEnumerator()))
     
     @final
     def TryGetNodeEnumerator(self) -> IInvalidatableEnumerator[TNodeInterface]: return self._GetNodeEnumerator(self._GetNodeCookie().GetLinkedListCookie())

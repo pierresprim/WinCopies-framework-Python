@@ -24,10 +24,10 @@ class INodeCookie[T](IInterface):
         ...
     
     @abstractmethod
-    def SetFirst(self, node: T|None, items: IListCookie[T]) -> None:
+    def SetFirst(self, node: T, items: IListCookie[T]) -> None:
         ...
     @abstractmethod
-    def SetLast(self, node: T|None, items: IListCookie[T]) -> None:
+    def SetLast(self, node: T, items: IListCookie[T]) -> None:
         ...
 
 class IListCookie[T](IInterface):
@@ -38,8 +38,8 @@ class IListCookie[T](IInterface):
         def GetFirst(self, items: IListCookie[_T]) -> _T|None: return items._GetFirst()
         def GetLast(self, items: IListCookie[_T]) -> _T|None: return items._GetLast()
         
-        def SetFirst(self, node: _T|None, items: IListCookie[_T]) -> None: return items._SetFirst(node)
-        def SetLast(self, node: _T|None, items: IListCookie[_T]) -> None: return items._SetLast(node)
+        def SetFirst(self, node: _T, items: IListCookie[_T]) -> None: return items._SetFirst(node)
+        def SetLast(self, node: _T, items: IListCookie[_T]) -> None: return items._SetLast(node)
     
     def __init__(self) -> None: super().__init__()
     
@@ -57,10 +57,10 @@ class IListCookie[T](IInterface):
         ...
     
     @abstractmethod
-    def _SetFirst(self, node: T|None) -> None:
+    def _SetFirst(self, node: T) -> None:
         ...
     @abstractmethod
-    def _SetLast(self, node: T|None) -> None:
+    def _SetLast(self, node: T) -> None:
         ...
 
 class INode[T](IReadWriteTwoWayLinkedNode[T]):
