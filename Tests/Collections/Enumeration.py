@@ -1920,8 +1920,6 @@ class TestTheWrapperBenchesCanFail(unittest.TestCase):
 
         self.__assertFalls(TestAWrapperOnlyWrapsASourceInItsInitialState, "test_it_refuses_any_other_source_and_leaves_it_as_it_was", ((AbstractEnumeratorBase, {"__init__": earlier}),))
 
-if __name__ == "__main__": unittest.main()
-
 # ---------------------------------------------------------------------------
 # The exit of a with statement
 # ---------------------------------------------------------------------------
@@ -2022,3 +2020,5 @@ class TestTheWithBenchesCanFail(unittest.TestCase):
         def notDisposing(self: Any, result: bool) -> bool: return result
 
         self.__assertFalls("test_a_cursor_is_stopped_then_disposed", IDisposable, {"_OnExited": notDisposing})
+
+if __name__ == "__main__": unittest.main()

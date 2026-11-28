@@ -1289,8 +1289,6 @@ class TestTheRangeRemovalBenchesCanFail(unittest.TestCase):
         for name in unittest.defaultTestLoader.getTestCaseNames(TestARangeRemovalLeavesTheRestOfItsList):
             with self.subTest(bench = name): self.__assertFalls(name, DoublyLinkedNodeAbstract, {"RemoveRangeBefore": before, "RemoveRangeAfter": after})
 
-if __name__ == '__main__': unittest.main()
-
 class TestTheMoveBenchesCanFail(unittest.TestCase):
     """The benches of D-134, run against the moves as they stood before 79b798cb: green on the intact
     tree, red on the rebuilt one. The moves are rebuilt on DoublyLinkedNodeBase, which carries them."""
@@ -1338,3 +1336,5 @@ class TestTheMoveBenchesCanFail(unittest.TestCase):
                 with mock.patch.multiple(DoublyLinkedNodeBase, TryMoveToTop = top, TryMoveToBottom = bottom): broken: unittest.TestResult = _runLinkedBench(TestAMovedNodeStaysInItsList, name)
 
                 self.assertFalse(broken.wasSuccessful(), f"{name} did not fall on the moves as they were")
+
+if __name__ == '__main__': unittest.main()
