@@ -1390,6 +1390,9 @@ class CountableListProvider[T](Abstract, IClearable):
     @abstractmethod
     def OnRemoved(self, value: T) -> None:
         ...
+    @abstractmethod
+    def OnRangeRemoved(self, count: int) -> None:
+        ...
 
 @final
 class _ReadOnlyCountableEnumerableList[T](_ReadOnlyListBase[T, IReadOnlyCountableEnumerableList[T]], IReadOnlyCountableEnumerableList[T], IGenericConstraintImplementation[IReadOnlyCountableEnumerableList[T]]):
@@ -1468,6 +1471,8 @@ class _CountableListNode[T](DoublyLinkedNodeBase[T, "_CountableListNode[T]", ICo
         if l is not None: l.OnAdded(node)
     def _OnRemoved(self, l: CountableListProvider[T]|None, value: T) -> None:
         if l is not None: l.OnRemoved(value)
+    def _OnRangeRemoved(self, l: CountableListProvider[T], count: int) -> None:
+        l.OnRangeRemoved(count)
     
     def SetPrevious(self, value: T) -> _CountableListNode[T]:
         node: _CountableListNode[T] = self._SetPreviousNode(value)
@@ -1520,7 +1525,7 @@ class _CountableInnerListBase[T](ListAbstract[T, _CountableListNode[T], ICountab
     def GetCount(self) -> int: return self.__count
     
     def Increment(self) -> None: self.__count += 1
-    def Decrement(self) -> None: self.__count -= 1
+    def Decrement(self, count: int = 1) -> None: self.__count -= count
 
     def Reset(self) -> None:
         self.__count = 0
@@ -1644,7 +1649,7 @@ class _CountableInnerList[T](CountableListBase[T, _CountableListNode[T]]):
     def GetCount(self) -> int: return self._GetItems().GetCount()
     
     def Increment(self) -> None: self._GetItems().Increment()
-    def Decrement(self) -> None: self._GetItems().Decrement()
+    def Decrement(self, count: int = 1) -> None: self._GetItems().Decrement(count)
 
     def Clear(self) -> None:
         super().Clear()
@@ -1690,6 +1695,7 @@ class CountableList[T](CountableEnumerable[T], ICountableList[T], IGenericConstr
         
         def OnAdded(self, node: ICountableLinkedListNode[_T]) -> None: self.__items._OnAdded(node)
         def OnRemoved(self, value: _T) -> None: self.__items._OnRemoved(value)
+        def OnRangeRemoved(self, count: int) -> None: self.__items._OnRangeRemoved(count)
     
     def __init__(self, items: Iterable[T]|None = None) -> None:
         super().__init__()
@@ -1711,6 +1717,9 @@ class CountableList[T](CountableEnumerable[T], ICountableList[T], IGenericConstr
 
         if items.GetCount() > 0: # Needed to avoid double decrementation when removing the last node.
             self._GetItems().Decrement()
+    @final
+    def _OnRangeRemoved(self, count: int) -> None:
+        self._GetItems().Decrement(count)
     
     @final
     def _GetItems(self) -> _CountableInnerList[T]:
