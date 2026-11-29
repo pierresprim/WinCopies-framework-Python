@@ -150,6 +150,9 @@ class _ListBase[TItem, TNode, TList: IClearable](ListBase[TItem, TNode, IDoublyL
         return self._GetNodeAsObject(node)._Unregister() # pyright: ignore[reportPrivateUsage]
 
     @final
+    def _InvalidateViews(self) -> None: pass
+
+    @final
     def AsReadOnly(self) -> IReadOnlyList[TItem]:
         return self.__readOnly.GetValue()
 

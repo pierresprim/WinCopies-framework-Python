@@ -194,6 +194,8 @@ class _Tree[T](ListBase[T, _TreeNode[T], ITreeNode[T]], IGenericConstraintImplem
     def _UnregisterNode(self, node: _TreeNode[T]) -> None:
         return node._Unregister() # pyright: ignore[reportPrivateUsage]
     
+    def _InvalidateViews(self) -> None: pass
+    
     def AsReadOnly(self) -> IReadOnlyList[T]:
         return self.__items.AsReadOnly()
 class Tree[T](TreeBase[T, _TreeNode[T]]):

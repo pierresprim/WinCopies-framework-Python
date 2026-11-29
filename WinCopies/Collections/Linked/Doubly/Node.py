@@ -37,6 +37,10 @@ class INodeCookie[T](IInterface):
     @abstractmethod
     def SetLast(self, node: T, items: IListCookie[T]) -> None:
         ...
+    
+    @abstractmethod
+    def InvalidateViews(self, items: IListCookie[T]) -> None:
+        ...
 
 class IListCookie[T](IInterface):
     @final
@@ -48,6 +52,8 @@ class IListCookie[T](IInterface):
         
         def SetFirst(self, node: _T, items: IListCookie[_T]) -> None: return items._SetFirst(node)
         def SetLast(self, node: _T, items: IListCookie[_T]) -> None: return items._SetLast(node)
+        
+        def InvalidateViews(self, items: IListCookie[_T]) -> None: return items._InvalidateViews()
     
     def __init__(self) -> None: super().__init__()
     
@@ -69,6 +75,10 @@ class IListCookie[T](IInterface):
         ...
     @abstractmethod
     def _SetLast(self, node: T) -> None:
+        ...
+    
+    @abstractmethod
+    def _InvalidateViews(self) -> None:
         ...
 
 class INode[T](IReadWriteTwoWayLinkedNode[T]):
@@ -509,6 +519,10 @@ class DoublyLinkedNodeBase[TItem, TNode, TList, TListInterface: IClearable](Doub
     @final
     def _SetLastNode(self, node: TNode) -> None:
         self._SetLast(self._GetCookie(), self._GetItemCookie(), node)
+    
+    @final
+    def _InvalidateViews(self) -> None:
+        if self._GetInnerList() is not None: self._GetCookie().InvalidateViews(self._GetItemCookie())
     
     @final
     def TryMoveToTop(self) -> bool|None:

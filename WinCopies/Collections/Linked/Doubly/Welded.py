@@ -994,6 +994,8 @@ class _List[T](ListAbstract[T, _Node[T], IDoublyLinkedNode[T]], IGenericConstrai
     def _UnregisterNode(self, node: _Node[T]) -> None:
         return node._Unregister() # pyright: ignore[reportPrivateUsage]
     
+    def _InvalidateViews(self) -> None: pass
+    
     def AsReadOnly(self) -> IReadOnlyList[T]: return self.__items.AsReadOnly()
 
 class _ReadOnlyCursorBase[TItem, TList](Abstract, _IReadOnlySinglyLinkedList[TItem], Enumerable[TItem], GenericConstraint[TList, IReadOnlyEnumerableList[TItem]]):
@@ -1546,6 +1548,8 @@ class _CountableInnerListBase[T](ListAbstract[T, _CountableListNode[T], ICountab
     
     def _UnregisterNode(self, node: _CountableListNode[T]) -> None:
         return node._Unregister() # pyright: ignore[reportPrivateUsage]
+    
+    def _InvalidateViews(self) -> None: pass
     
     def AsReadOnly(self) -> IReadOnlyList[T]:
         return self.__items.AsReadOnly()
