@@ -14,7 +14,7 @@ from WinCopies.Collections.Enumeration.Resumable.Linked import TwoWayResumableNo
 from WinCopies.Collections.Generation.Iteration import IIterator, GeneratorAbstract, ConverterBase
 from WinCopies.Collections.Linked.Doubly import IReadOnlyList as _IReadOnlyList
 from WinCopies.Collections.Linked.Doubly.Core import IReadWriteList, IListBase, ListNodeBase, ListBase as ListAbstract
-from WinCopies.Collections.Linked.Doubly.Node import INodeCookie, INode, IDoublyLinkedNode as IDoublyLinkedNodeAbstract, IDoublyLinkedNodeBase, IListCookie, NodeBase, DoublyLinkedNodeAbstract, DoublyLinkedNodeBase, DoublyLinkedNode
+from WinCopies.Collections.Linked.Doubly.Node import ICountableListCookie, INodeCookie, INode, IDoublyLinkedNode as IDoublyLinkedNodeAbstract, IDoublyLinkedNodeBase, IListCookie, NodeBase, DoublyLinkedNodeAbstract, DoublyLinkedNodeBase, DoublyLinkedNode
 from WinCopies.Collections.Linked.Enumeration import ITwoWayNodeEnumerator, TwoWayNodeEnumeratorBase, GetValueEnumerator, GetValueEnumeratorFromNode
 from WinCopies.Collections.Linked.Node import INode as _INode, IRemovableNode, ILinkedNode, ITwoWayLinkedNode, ITwoWayLinkedListCookie, ITwoWayEnumerableLinkedListCookie
 from WinCopies.Collections.Linked.Singly import (ICountableListBase, ICountableCollection, IReadOnlyList as _IReadOnlySinglyLinkedList, IReadOnlyCountableList as _IReadOnlyCountableList, IList as _IList,
@@ -1369,6 +1369,15 @@ class List[T](ListBase[T, _Node[T]]):
     @final
     def AsStackedCursor(self) -> IEnumerableStack[T]: return self.__cursorProvider.AsStackedCursor()
 
+@final
+class _CountableListCookie[T](Abstract, ICountableListCookie):
+    def __init__(self, items: _CountableInnerList[T]) -> None:
+        super().__init__()
+
+        self.__items: _CountableInnerList[T] = items
+
+    def OnRangeRemoved(self, count: int) -> None: return self.__items.Decrement(count)
+
 class CountableListProvider[T](Abstract, IClearable):
     def __init__(self) -> None: super().__init__()
     
@@ -1390,8 +1399,9 @@ class CountableListProvider[T](Abstract, IClearable):
     @abstractmethod
     def OnRemoved(self, value: T) -> None:
         ...
+
     @abstractmethod
-    def OnRangeRemoved(self, count: int) -> None:
+    def GetCountableCookie(self) -> ICountableListCookie:
         ...
 
 @final
@@ -1471,8 +1481,7 @@ class _CountableListNode[T](DoublyLinkedNodeBase[T, "_CountableListNode[T]", ICo
         if l is not None: l.OnAdded(node)
     def _OnRemoved(self, l: CountableListProvider[T]|None, value: T) -> None:
         if l is not None: l.OnRemoved(value)
-    def _OnRangeRemoved(self, l: CountableListProvider[T], count: int) -> None:
-        l.OnRangeRemoved(count)
+    def _GetCountableCookie(self, l: CountableListProvider[T]) -> ICountableListCookie: return l.GetCountableCookie()
     
     def SetPrevious(self, value: T) -> _CountableListNode[T]:
         node: _CountableListNode[T] = self._SetPreviousNode(value)
@@ -1624,6 +1633,7 @@ class _CountableInnerList[T](CountableListBase[T, _CountableListNode[T]]):
         self.__items: CountableList[T] = items
         self.__cookie: CountableListProvider[T] = l
         self.__cookieProvider: ICookieProvider[T, ICountableLinkedListNode[T]] = _CountableCookieProvider[T](self)
+        self.__countableListCookie: ICountableListCookie = _CountableListCookie[T](self)
         
         super().__init__()
 
@@ -1645,6 +1655,8 @@ class _CountableInnerList[T](CountableListBase[T, _CountableListNode[T]]):
     def _GetEnumerationCookieAsInterface(self, cookie: ITwoWayLinkedListCookie[ICountableLinkedListNode[T]]) -> ITwoWayLinkedListCookie[ILinkedNode[T]]: return cookie
 
     def _GetNodeCookie(self) -> ICookieProvider[T, ICountableLinkedListNode[T]]: return self.__cookieProvider
+
+    def GetCountableListCookie(self) -> ICountableListCookie: return self.__countableListCookie
     
     def GetCount(self) -> int: return self._GetItems().GetCount()
     
@@ -1695,7 +1707,8 @@ class CountableList[T](CountableEnumerable[T], ICountableList[T], IGenericConstr
         
         def OnAdded(self, node: ICountableLinkedListNode[_T]) -> None: self.__items._OnAdded(node)
         def OnRemoved(self, value: _T) -> None: self.__items._OnRemoved(value)
-        def OnRangeRemoved(self, count: int) -> None: self.__items._OnRangeRemoved(count)
+        
+        def GetCountableCookie(self) -> ICountableListCookie: return self.__items._GetCountableCookie()
     
     def __init__(self, items: Iterable[T]|None = None) -> None:
         super().__init__()
@@ -1715,11 +1728,10 @@ class CountableList[T](CountableEnumerable[T], ICountableList[T], IGenericConstr
     def _OnRemoved(self, value: T) -> None:
         items: _CountableInnerList[T] = self._GetItems()
 
-        if items.GetCount() > 0: # Needed to avoid double decrementation when removing the last node.
-            self._GetItems().Decrement()
+        if items.GetCount() > 0: self._GetItems().Decrement() # Needed to avoid double decrementation when removing the last node.
     @final
-    def _OnRangeRemoved(self, count: int) -> None:
-        self._GetItems().Decrement(count)
+    def _GetCountableCookie(self) -> ICountableListCookie:
+        return self._GetItems().GetCountableListCookie()
     
     @final
     def _GetItems(self) -> _CountableInnerList[T]:

@@ -11,7 +11,15 @@ from WinCopies.Collections.Core import IClearable
 from WinCopies.Collections.Enumeration import GetIterationContext
 from WinCopies.Collections.Linked.Doubly import IReadWriteList
 from WinCopies.Collections.Linked.Node import IReadWriteTwoWayLinkedNode, LinkedNode
+from WinCopies.Typing.Delegate import Method, NullableSelector
 from WinCopies.Typing.Generic import IGenericConstraint
+
+class ICountableListCookie(IInterface):
+    def __init__(self) -> None: super().__init__()
+    
+    @abstractmethod
+    def OnRangeRemoved(self, count: int) -> None:
+        ...
 
 class INodeCookie[T](IInterface):
     def __init__(self) -> None: super().__init__()
@@ -360,30 +368,52 @@ class DoublyLinkedNodeAbstract[TItem, TNode, TList, TListInterface: IClearable](
     def RemoveNode(self) -> TItem:
         return self._Remove(True)
     
-    def _OnRangeRemoved(self, l: TListInterface, count: int) -> None: pass
+    def _GetCountableCookie(self, l: TListInterface) -> ICountableListCookie|None: return None
 
     @final
-    def RemoveRangeBefore(self, inclusive: bool = False) -> None:
-        def unregister(node: DoublyLinkedNodeAbstract[TItem, TNode, TList, TListInterface]) -> int:
+    def __Unregister(self, node: DoublyLinkedNodeAbstract[TItem, TNode, TList, TListInterface], l: TListInterface, selector: NullableSelector[DoublyLinkedNodeAbstract[TItem, TNode, TList, TListInterface]], increment: bool) -> None:
+        def enumerate(action: Method[DoublyLinkedNodeAbstract[TItem, TNode, TList, TListInterface]]) -> None:
             def enumerate(node: DoublyLinkedNodeAbstract[TItem, TNode, TList, TListInterface]) -> Generator[DoublyLinkedNodeAbstract[TItem, TNode, TList, TListInterface]]:
                 yield node
 
-                _node: DoublyLinkedNodeAbstract[TItem, TNode, TList, TListInterface]|None = node.GetPrevious()
+                _node: DoublyLinkedNodeAbstract[TItem, TNode, TList, TListInterface]|None = selector(node)
 
                 while _node is not None:
                     yield _node
 
-                    _node = _node.GetPrevious()
+                    _node = selector(_node)
             
-            count: int = 0
+            for _node in enumerate(node): action(_node)
 
-            for _node in enumerate(node):
-                _node._Unregister()
+        def unregister(node: DoublyLinkedNodeAbstract[TItem, TNode, TList, TListInterface]) -> None: node._Unregister()
 
-                count += 1
+        cookie: ICountableListCookie|None = self._GetCountableCookie(l)
 
-            return count
+        if cookie is None:
+            enumerate(unregister)
 
+            return
+
+        count: int = 0
+
+        def _unregister(node: DoublyLinkedNodeAbstract[TItem, TNode, TList, TListInterface]) -> None:
+            nonlocal count
+
+            unregister(node)
+
+            count += 1
+
+        enumerate(_unregister)
+
+        cookie.OnRangeRemoved(count + 1 if increment else count)
+
+    @final
+    def RemoveRangeBefore(self, inclusive: bool = False) -> None:
+        def unregister(first: DoublyLinkedNodeAbstract[TItem, TNode, TList, TListInterface], node: DoublyLinkedNodeAbstract[TItem, TNode, TList, TListInterface], l: TListInterface, increment: bool) -> None:
+            self.__Unregister(node, l, lambda node: node.GetPrevious(), increment)
+
+            self._SetFirstNode(first._AsNode())
+        
         previousNode: DoublyLinkedNodeAbstract[TItem, TNode, TList, TListInterface]|None = self.GetPrevious()
         
         if previousNode is None:
@@ -404,41 +434,21 @@ class DoublyLinkedNodeAbstract[TItem, TNode, TList, TListInterface: IClearable](
             if l is not None:
                 self._Unregister()
 
-                self._OnRangeRemoved(l, unregister(previousNode) + 1)
-
-                self._SetFirstNode(node._AsNode())
+                unregister(node, previousNode, l, True)
 
             self.__RemoveFirst(node, None)
             
             return
         
-        if l is not None:
-            self._OnRangeRemoved(l, unregister(previousNode))
-
-            self._SetFirstNode(self._AsNode())
+        if l is not None: unregister(self, previousNode, l, False)
         
         self.__RemoveLast(previousNode, None)
     @final
     def RemoveRangeAfter(self, inclusive: bool = False) -> None:
-        def unregister(node: DoublyLinkedNodeAbstract[TItem, TNode, TList, TListInterface]) -> int:
-            def enumerate(node: DoublyLinkedNodeAbstract[TItem, TNode, TList, TListInterface]) -> Generator[DoublyLinkedNodeAbstract[TItem, TNode, TList, TListInterface]]:
-                yield node
+        def unregister(last: DoublyLinkedNodeAbstract[TItem, TNode, TList, TListInterface], node: DoublyLinkedNodeAbstract[TItem, TNode, TList, TListInterface], l: TListInterface, increment: bool) -> None:
+            self.__Unregister(node, l, lambda node: node.GetNext(), increment)
 
-                _node: DoublyLinkedNodeAbstract[TItem, TNode, TList, TListInterface]|None = node.GetNext()
-
-                while _node is not None:
-                    yield _node
-
-                    _node = _node.GetNext()
-            
-            count: int = 0
-
-            for _node in enumerate(node):
-                _node._Unregister()
-
-                count += 1
-
-            return count
+            self._SetLastNode(last._AsNode())
 
         nextNode: DoublyLinkedNodeAbstract[TItem, TNode, TList, TListInterface]|None = self.GetNext()
         
@@ -460,18 +470,13 @@ class DoublyLinkedNodeAbstract[TItem, TNode, TList, TListInterface: IClearable](
             if l is not None:
                 self._Unregister()
 
-                self._OnRangeRemoved(l, unregister(nextNode) + 1)
-
-                self._SetLastNode(node._AsNode())
+                unregister(node, nextNode, l, True)
 
             self.__RemoveLast(node, None)
             
             return
         
-        if l is not None:
-            self._OnRangeRemoved(l, unregister(nextNode))
-
-            self._SetLastNode(self._AsNode())
+        if l is not None: unregister(self, nextNode, l, False)
         
         self.__RemoveFirst(nextNode, None)
     

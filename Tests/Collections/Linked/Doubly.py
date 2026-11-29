@@ -1181,11 +1181,13 @@ class TestTheRangeRemovalBenchesCanFail(unittest.TestCase):
 
     def test_the_count_bench_falls_when_the_countable_node_keeps_the_count_to_itself(self) -> None:
         """As before 78b92bc4 (D-144): the branches that detach the nodes themselves told the countable
-        list nothing. Rebuilt by an empty hook on the countable node, as the one it redefines."""
+        list nothing. Rebuilt by a countable node that gives no countable cookie, as the base does, so
+        that the range removals count nothing. The countable node gives its cookie through
+        _GetCountableCookie, which replaced the hook _OnRangeRemoved of 78b92bc4."""
 
-        def ignored(self: Any, l: Any, count: int) -> None: pass
+        def withoutCookie(self: Any, l: Any) -> None: return None
 
-        self.__assertFalls("test_the_count_of_a_countable_list_is_the_number_of_nodes_left", type(CountableList[int]((0,)).GetFirst()), {"_OnRangeRemoved": ignored})
+        self.__assertFalls("test_the_count_of_a_countable_list_is_the_number_of_nodes_left", type(CountableList[int]((0,)).GetFirst()), {"_GetCountableCookie": withoutCookie})
 
     def test_the_range_removal_benches_fall_when_the_traversal_gives_its_first_node_again(self) -> None:
         """As before 78b92bc4 (D-137, and D-144 with it, since the methods called no hook): the traversal
