@@ -339,3 +339,5 @@ class TestTheProtocolBenchesCanFail(unittest.TestCase):
 
         self._assertFalls(lambda: TestAZeroStepIsRefusedAsPythonDoes("test_every_carrier_refuses_a_zero_step_as_python_does"),
                           lambda: mock.patch.object(RangeModule, "ThrowZeroStepError", bare), "zero step")
+
+if __name__ == '__main__': unittest.main()

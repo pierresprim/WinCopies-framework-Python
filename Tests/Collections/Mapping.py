@@ -1126,3 +1126,5 @@ class TestTheOrderedSetCursorBenchesCanFail(unittest.TestCase):
 
         for name in ("test_every_write_keeps_the_order_and_the_set_together", "test_a_duplicate_is_refused_and_changes_nothing"):
             with self.subTest(bench = name): self.__assertFalls(TestTheOrderedSetCursorsWriteThroughTheSet, name, type(view), {"AsQueuedCursor": queued, "AsStackedCursor": stacked})
+
+if __name__ == '__main__': unittest.main()

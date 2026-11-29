@@ -725,3 +725,5 @@ class TestTheRevocationBenchesCanFail(unittest.TestCase):
         with mock.patch.object(CollectionRegistry, "RegisterMonitor", kept): broken: unittest.TestResult = _run(bench, failfast = True)
 
         self.assertGreater(_fell(broken), 0, "the lifetime bench did not fall with the list never unsubscribing")
+
+if __name__ == '__main__': unittest.main()

@@ -716,3 +716,5 @@ class TestTheRegistryEntryBenchesCanFail(unittest.TestCase):
             return compositeNode(node, keyedNode(key, reference, items))
 
         self.__AssertFalls(TestAKeyedRegistryLetsANewObjectTakeTheKeyOfADeadOne, mock.patch(f"{_MAPPING}.KeyedObjectRegistryBase._GetRemovable", adding))
+
+if __name__ == '__main__': unittest.main()

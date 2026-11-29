@@ -485,3 +485,5 @@ class TestTheRegistryActivityBenchesCanFail(unittest.TestCase):
         def leaving(self: Any) -> None: pass
 
         self.__AssertFalls(TestARemovedInactiveMonitorIsInvalidatedNoMore, mock.patch(f"{_CORE}._MonitorEntry.Remove", leaving))
+
+if __name__ == '__main__': unittest.main()

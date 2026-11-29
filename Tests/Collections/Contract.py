@@ -1006,3 +1006,5 @@ class TestTheseBenchesCanFail(unittest.TestCase):
         def rebuilt(key: Any) -> KeyError: return KeyError(f"Key {key} not found.")
 
         self.__assertFallsWith(((TestADuplicateRaisesADuplicateKeyError, "test_an_absence_is_not_a_duplicate"),), tuple((module, "GetKeyNotFoundError", rebuilt) for module in (Util, Core)))
+
+if __name__ == '__main__': unittest.main()

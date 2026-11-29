@@ -870,3 +870,5 @@ class TestTheStackAndQueueBenchesCanFail(unittest.TestCase):
             return result
 
         self.__assertFalls(TestAnEmptiedCollectionTakesABlockAsAnEmptyOneDoes, "test_an_emptied_collection_pops_a_block_as_an_empty_one_does", Singly.ListBase, {"TryPop": removedOnly})
+
+if __name__ == '__main__': unittest.main()

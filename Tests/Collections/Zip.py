@@ -509,3 +509,5 @@ class TestTheZipBenchesCanFail(unittest.TestCase):
         def enumeratorOf(items: Any) -> IEnumerator[Any]|None: return items.TryGetEnumerator() if isinstance(items, IEnumerable) else _enumeratorOf(items) # pyright: ignore[reportUnknownVariableType]
 
         self.__assertFalls(TestTheZipStopsOnlyTheEnumeratorThatItCreates, "test_an_enumerable_without_items_gives_an_empty_zip_and_its_report", Enumeration, {"TryZip": _tryZipHolding(lambda y, enumerator: enumerator, enumeratorOf)})
+
+if __name__ == '__main__': unittest.main()

@@ -370,3 +370,5 @@ class TestTheIterationContextBenchesCanFail(unittest.TestCase):
 
     def test_the_lazy_bench_falls_as_it_stood_before_daa87084(self) -> None:
         self.__assertFalls(TestAnAbandonedLazyFunctionStopsItsEnumerator, "test_closing_the_generator_stops_the_enumerator", Iteration, {"IncludeWhile": _includeWhileAsAt22f4f550})
+
+if __name__ == '__main__': unittest.main()
