@@ -984,7 +984,7 @@ class _ReversedUpdater[T](ValueFunctionUpdater[IList[T]]):
 @final
 class _List[T](ListAbstract[T, _Node[T], IDoublyLinkedNode[T]], IViewProvider, IGenericConstraintImplementation[IDoublyLinkedNode[T]]):
     def __init__(self, items: List[T], registries: ICollectionRegistries) -> None:
-        # __items must exist before super().__init__ populates the list, since _CreateNode reads it.
+        # __items and __registries must exist before super().__init__ populates the list, since _CreateNode reads the former and _AddNode invalidates through the latter.
         self.__items: List[T] = items
         self.__registries: ICollectionRegistries = registries
 

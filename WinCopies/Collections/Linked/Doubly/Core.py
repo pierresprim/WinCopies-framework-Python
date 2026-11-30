@@ -46,7 +46,6 @@ class IReadWriteList[T](IReadWriteListBase[T]):
     
     @final
     def __AsGenerator(self, func: Function[INullable[T]]) -> Generator[T]:
-        # TODO: should throw if the list is modified during enumeration
         result: INullable[T] = func()
 
         while result.HasValue():
@@ -134,6 +133,8 @@ class ListBase[TItem, TNode, TNodeInterface: IRemovableNode](Abstract, IListBase
         ...
     
     def _AddNode(self, value: TItem) -> TNode:
+        self._InvalidateViews()
+
         node: TNode = self._CreateNode(value)
 
         self._SetFirst(node)
@@ -193,6 +194,10 @@ class ListBase[TItem, TNode, TNodeInterface: IRemovableNode](Abstract, IListBase
 
                 node = self._GetNextNode(node)
         
+        if self.IsEmpty(): return
+
+        self._InvalidateViews()
+
         for node in enumerate(): self._UnregisterNode(node)
 
         self.__first = None
