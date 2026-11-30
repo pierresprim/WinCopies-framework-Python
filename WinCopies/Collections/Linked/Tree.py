@@ -9,7 +9,7 @@ from WinCopies.Collections.Enumeration.Abstraction import ConverterEnumeratorBas
 from WinCopies.Collections.Enumeration.Core import IEnumerable, IEnumerator, IInvalidatableEnumerator, EnumeratorProvider
 from WinCopies.Collections.Enumeration.Recursive import IRecursivelyEnumerable, IRecursiveEnumerationHandler, IRecursiveStackedEnumerationHandler, RecursiveEnumerationHandlerConverter, RecursiveStackedEnumerationHandlerConverter
 from WinCopies.Collections.Enumeration.Recursive.Enumerable import RecursivelyEnumerable
-from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
+from WinCopies.Collections.Enumeration.Resumable import IInvalidatableResumableEnumerator
 from WinCopies.Collections.Enumeration.Resumable.Linked import TwoWayResumableNodeEnumerator
 from WinCopies.Collections.Linked.Doubly import IReadOnlyList
 from WinCopies.Collections.Linked.Doubly.Core import ListBase, ListNodeBase
@@ -17,6 +17,7 @@ from WinCopies.Collections.Linked.Doubly.Node import IListCookie, INodeCookie, I
 from WinCopies.Collections.Linked.Doubly.Welded import ICookieProvider, IEnumerableListBase, EnumerableListBase, EnumerableNodeCookie, CookieProvider
 from WinCopies.Collections.Linked.Enumeration import ITwoWayNodeEnumerator, NodeEnumeratorBase
 from WinCopies.Collections.Linked.Node import ILinkedNode, INode as _INode, ITwoWayLinkedNode, ITwoWayLinkedListCookie, ITwoWayEnumerableLinkedListCookie
+from WinCopies.Collections.Registry.Collection import ICollectionRegistries, IViewProvider
 from WinCopies.Typing.Delegate import IFunction, Method, ValueFunctionUpdater
 from WinCopies.Typing.Generic import IGenericConstraintImplementation
 
@@ -137,7 +138,7 @@ class TreeBase[TItem, TNode: _INode](EnumerableListBase[TItem, TNode, ITreeNode[
     def TryGetRecursiveStackedEnumerator(self, enumerationOrder: EnumerationOrder = EnumerationOrder.FIFO, handler: IRecursiveStackedEnumerationHandler[TItem]|None = None) -> IEnumerator[TItem]|None: return self.__TryGetRecursiveEnumerator(self.AsNodeRecursivelyEnumerable().TryGetRecursiveStackedEnumerator(enumerationOrder, None if handler is None else RecursiveStackedEnumerationHandlerConverter[ITreeNode[TItem], TItem](handler, lambda node: node.GetValue())))
     
     @final
-    def _GetResumableNodeEnumerator(self, cookie: ITwoWayLinkedListCookie[ITreeNode[TItem]]) -> IResumableEnumerator[ITreeNode[TItem]]:
+    def _GetResumableNodeEnumerator(self, cookie: ITwoWayLinkedListCookie[ITreeNode[TItem]]) -> IInvalidatableResumableEnumerator[ITreeNode[TItem]]:
         return ResumableTreeNodeEnumerator[TItem](cookie)
 
 @final
@@ -172,11 +173,12 @@ class _TreeNode[T](DoublyLinkedNodeBase[T, "_TreeNode[T]", TreeBase[T, "_TreeNod
     def GetList(self) -> ITree[T]|None: return self._GetList()
 
 @final
-class _Tree[T](ListBase[T, _TreeNode[T], ITreeNode[T]], IGenericConstraintImplementation[ITreeNode[T]]):
-    def __init__(self, items: TreeBase[T, _TreeNode[T]], values: Iterable[T]|None = None) -> None:
-        super().__init__(values)
-
+class _Tree[T](ListBase[T, _TreeNode[T], ITreeNode[T]], IViewProvider, IGenericConstraintImplementation[ITreeNode[T]]):
+    def __init__(self, items: TreeBase[T, _TreeNode[T]], registries: ICollectionRegistries, values: Iterable[T]|None = None) -> None:
         self.__items: TreeBase[T, _TreeNode[T]] = items
+        self.__registries: ICollectionRegistries = registries
+
+        super().__init__(values)
     
     def _CreateNode(self, value: T) -> _TreeNode[T]:
         return _TreeNode[T](value, self.__items, self, self._GetCookie(), None, None)
@@ -194,7 +196,7 @@ class _Tree[T](ListBase[T, _TreeNode[T], ITreeNode[T]], IGenericConstraintImplem
     def _UnregisterNode(self, node: _TreeNode[T]) -> None:
         return node._Unregister() # pyright: ignore[reportPrivateUsage]
     
-    def _InvalidateViews(self) -> None: pass
+    def _InvalidateViews(self) -> None: self.__registries.InvalidateObjects()
     
     def AsReadOnly(self) -> IReadOnlyList[T]:
         return self.__items.AsReadOnly()
@@ -203,7 +205,7 @@ class Tree[T](TreeBase[T, _TreeNode[T]]):
     
     @final
     def _CreateList(self) -> _Tree[T]:
-        return _Tree[T](self)
+        return _Tree[T](self, self._GetCollectionRegistries())
 
     @final
     def _GetItemsAsClass(self, items: _Tree[T]) -> ListBase[T, _TreeNode[T], ITreeNode[T]]:

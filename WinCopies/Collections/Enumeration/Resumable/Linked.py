@@ -5,7 +5,7 @@ from typing import final, cast
 
 from WinCopies import Abstract
 from WinCopies.Collections import EnumerationOrder
-from WinCopies.Collections.Enumeration.Resumable import ICookie as ICookieBase, IResumableEnumerationCursor, IDefaultResumableEnumerationCursorRegistry, IDefaultResumableEnumerator, NullableResumableEnumerationCursor
+from WinCopies.Collections.Enumeration.Resumable import ICookie as ICookieBase, IResumableEnumerationCursor, IDefaultResumableEnumerationCursorRegistry, IDefaultResumableEnumerator, IInvalidatableResumableEnumerator, NullableResumableEnumerationCursor
 from WinCopies.Collections.Generation import INode
 from WinCopies.Collections.Registry.Keyable import IKeyableObjectRegistry
 from WinCopies.Collections.Registry.Mapping import KeyedDisposableObjectRegistry
@@ -133,7 +133,7 @@ class IDefaultResumableNodeEnumerator[T: ILinkedNode](IDefaultResumableEnumerato
 
         return add(node) if cursor is None else cursor
 
-class ResumableNodeEnumerator[T: ILinkedNode](NodeEnumeratorBase[T], IDefaultResumableNodeEnumerator[T]):
+class ResumableNodeEnumerator[T: ILinkedNode](NodeEnumeratorBase[T], IDefaultResumableNodeEnumerator[T], IInvalidatableResumableEnumerator[T]):
     def __init__(self, cookie: ILinkedListCookie[T]) -> None:
         super().__init__(cookie)
         
@@ -154,7 +154,7 @@ class ResumableNodeEnumerator[T: ILinkedNode](NodeEnumeratorBase[T], IDefaultRes
         super()._OnEnded()
 
         self._GetCursors().InvalidateObjects()
-class TwoWayResumableNodeEnumerator[T: ITwoWayLinkedNode](TwoWayNodeEnumeratorBase[T], IDefaultResumableNodeEnumerator[T]):
+class TwoWayResumableNodeEnumerator[T: ITwoWayLinkedNode](TwoWayNodeEnumeratorBase[T], IDefaultResumableNodeEnumerator[T], IInvalidatableResumableEnumerator[T]):
     def __init__(self, cookie: ITwoWayLinkedListCookie[T], order: EnumerationOrder) -> None:
         super().__init__(cookie, order)
         
