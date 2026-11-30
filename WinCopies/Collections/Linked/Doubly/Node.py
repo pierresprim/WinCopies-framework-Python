@@ -248,6 +248,8 @@ class DoublyLinkedNodeAbstract[TItem, TNode, TList, TListInterface: IClearable](
 
             return None if l is None else tryAdd(l)
 
+        self._InvalidateViews()
+
         previousNode: TNode|None = self.GetPreviousNode()
         newNode: TNode|None = tryAddFirst()
         
@@ -276,6 +278,8 @@ class DoublyLinkedNodeAbstract[TItem, TNode, TList, TListInterface: IClearable](
 
             return None if l is None else tryAdd(l)
         
+        self._InvalidateViews()
+
         nextNode: TNode|None = self.GetNextNode()
         newNode: TNode|None = tryAddLast()
         
@@ -347,6 +351,8 @@ class DoublyLinkedNodeAbstract[TItem, TNode, TList, TListInterface: IClearable](
                     return False
             
             else:
+                self._InvalidateViews()
+
                 if l is not None: self._SetFirstNode(nextNode._AsNode())
 
                 self.__RemoveFirst(nextNode, None)
@@ -366,6 +372,8 @@ class DoublyLinkedNodeAbstract[TItem, TNode, TList, TListInterface: IClearable](
             if whenFirst(nextNode) and remove: self._Unregister()
 
         else:
+            self._InvalidateViews()
+
             if nextNode is None: whenLast(previousNode)
 
             else:
@@ -441,6 +449,8 @@ class DoublyLinkedNodeAbstract[TItem, TNode, TList, TListInterface: IClearable](
 
                 return
             
+            self._InvalidateViews()
+
             if l is not None:
                 self._Unregister()
 
@@ -450,6 +460,8 @@ class DoublyLinkedNodeAbstract[TItem, TNode, TList, TListInterface: IClearable](
             
             return
         
+        self._InvalidateViews()
+
         if l is not None: unregister(self, previousNode, l, False)
         
         self.__RemoveLast(previousNode, None)
@@ -477,6 +489,8 @@ class DoublyLinkedNodeAbstract[TItem, TNode, TList, TListInterface: IClearable](
 
                 return
             
+            self._InvalidateViews()
+
             if l is not None:
                 self._Unregister()
 
@@ -486,6 +500,8 @@ class DoublyLinkedNodeAbstract[TItem, TNode, TList, TListInterface: IClearable](
             
             return
         
+        self._InvalidateViews()
+
         if l is not None: unregister(self, nextNode, l, False)
         
         self.__RemoveFirst(nextNode, None)
