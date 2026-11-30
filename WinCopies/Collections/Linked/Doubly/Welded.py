@@ -268,7 +268,7 @@ class _ReadOnlyEnumerableListAbstractBase[TItem, TNode: IRemovableNode](_ReadOnl
     def __init__(self, items: IEnumerableListBase[TItem, TNode]) -> None: super().__init__(items)
 @final
 class _ReadOnlyEnumerableList[TItem, TNode: IRemovableNode](_ReadOnlyEnumerableListAbstractAbstract[TItem, IReadOnlyEnumerableList[TItem]], Enumerable[TItem], IReadOnlyEnumerableList[TItem], IGenericConstraintImplementation[IReadOnlyEnumerableList[TItem]]):
-    def __init__(self, items: IEnumerableList[TItem, TNode], cookie: ICookieProvider[TItem, TNode]) -> None:
+    def __init__(self, items: IEnumerableList[TItem, TNode]) -> None:
         def update(func: IFunction[IReadOnlyEnumerableList[TItem]]) -> None: self.__reversed = func
         
         super().__init__(items)
@@ -309,13 +309,12 @@ class _ReadOnlyEnumerableUpdaterBase[TItem, TNode: IRemovableNode](ValueFunction
     def _GetValue(self) -> IReadOnlyEnumerableListBase[TItem]: return _ReadOnlyEnumerableListAbstractBase[TItem, TNode](self.__items)
 @final
 class _ReadOnlyEnumerableUpdater[TItem, TNode: IRemovableNode](ValueFunctionUpdater[IReadOnlyEnumerableList[TItem]]):
-    def __init__(self, items: IEnumerableList[TItem, TNode], cookie: ICookieProvider[TItem, TNode], updater: Method[IFunction[IReadOnlyEnumerableList[TItem]]]) -> None:
+    def __init__(self, items: IEnumerableList[TItem, TNode], updater: Method[IFunction[IReadOnlyEnumerableList[TItem]]]) -> None:
         super().__init__(updater)
 
         self.__items: IEnumerableList[TItem, TNode] = items
-        self.__cookie: ICookieProvider[TItem, TNode] = cookie
     
-    def _GetValue(self) -> IReadOnlyEnumerableList[TItem]: return _ReadOnlyEnumerableList[TItem, TNode](self.__items, self.__cookie)
+    def _GetValue(self) -> IReadOnlyEnumerableList[TItem]: return _ReadOnlyEnumerableList[TItem, TNode](self.__items)
 
 class IValueCookie[TItem, TNode: _INode](IInterface):
     def __init__(self) -> None: super().__init__()
@@ -468,15 +467,15 @@ class _EnumerableListBaseAbstract[TItem, TNode: IRemovableNode, TReadOnly](Abstr
     def GetGenerator(self) -> IIterator[TItem]: return self.__generator.GetValue()
 
 class _ListBase[TItem, TNode: IRemovableNode, TList, TReadOnly](_EnumerableListBaseAbstract[TItem, TNode, TReadOnly]):
-    def __init__(self, items: TList, cookie: IValueCookie[TItem, TNode], cookieProvider: ICookieProvider[TItem, TNode]) -> None:
+    def __init__(self, items: TList, cookie: IValueCookie[TItem, TNode]) -> None:
         def updateReadOnlyEnumerable(func: IFunction[TReadOnly]) -> None: self.__readOnlyEnumerable = func
         
         super().__init__(cookie)
 
-        self.__readOnlyEnumerable: IFunction[TReadOnly] = self._CreateReadOnly(items, cookieProvider, updateReadOnlyEnumerable) # type: ignore[no-redef]
+        self.__readOnlyEnumerable: IFunction[TReadOnly] = self._CreateReadOnly(items, updateReadOnlyEnumerable) # type: ignore[no-redef]
     
     @abstractmethod
-    def _CreateReadOnly(self, items: TList, cookie: ICookieProvider[TItem, TNode], action: Method[IFunction[TReadOnly]]) -> IFunction[TReadOnly]:
+    def _CreateReadOnly(self, items: TList, action: Method[IFunction[TReadOnly]]) -> IFunction[TReadOnly]:
         ...
     
     @final
@@ -511,15 +510,15 @@ class _ReadOnlyEnumerableListAbstract[TItem, TNode: IRemovableNode](_EnumerableL
     def GetNodeEnumerable(self) -> IResumableEnumerable[TNode]: return self.__nodeEnumerable.GetValue()
 @final
 class _ReadOnlyEnumerableListBase[TItem, TNode: IRemovableNode](_ListBase[TItem, TNode, IEnumerableList[TItem, TNode], IReadOnlyEnumerableList[TItem]], IEnumerableListCookie[TItem, TNode]):
-    def __init__(self, items: IEnumerableList[TItem, TNode], cookie: IValueCookie[TItem, TNode], cookieProvider: ICookieProvider[TItem, TNode]) -> None:
+    def __init__(self, items: IEnumerableList[TItem, TNode], cookie: IValueCookie[TItem, TNode]) -> None:
         def updateNodeEnumerable(func: IFunction[IResumableEnumerable[TNode]]) -> None: self.__nodeEnumerable = func
         
-        super().__init__(items, cookie, cookieProvider)
+        super().__init__(items, cookie)
 
         self.__nodeEnumerable: IFunction[IResumableEnumerable[TNode]] = _EnumerableUpdater[TItem, TNode](items, updateNodeEnumerable) # type: ignore[no-redef]
     
-    def _CreateReadOnly(self, items: IEnumerableList[TItem, TNode], cookie: ICookieProvider[TItem, TNode], action: Method[IFunction[IReadOnlyEnumerableList[TItem]]]) -> IFunction[IReadOnlyEnumerableList[TItem]]:
-        return _ReadOnlyEnumerableUpdater[TItem, TNode](items, cookie, action)
+    def _CreateReadOnly(self, items: IEnumerableList[TItem, TNode], action: Method[IFunction[IReadOnlyEnumerableList[TItem]]]) -> IFunction[IReadOnlyEnumerableList[TItem]]:
+        return _ReadOnlyEnumerableUpdater[TItem, TNode](items, action)
     
     def GetNodeEnumerable(self) -> IResumableEnumerable[TNode]: return self.__nodeEnumerable.GetValue()
 
@@ -544,7 +543,7 @@ class _Enumerable[TItem, TNode: _INode, TNodeInterface: IRemovableNode, TEnumera
         # population: the welded add path consults the owner list (GetLast -> _GetItems), so
         # populating during construction would read __items before it is assigned.
         self.__items: TList = self._CreateList()
-        self.__cookie: TCookie = self._CreateEnumerationCookie(super()._GetValueCookie(), self._GetNodeCookie())
+        self.__cookie: TCookie = self._CreateEnumerationCookie(super()._GetValueCookie())
 
         self.AddLastItems(items)
     
@@ -574,7 +573,7 @@ class _Enumerable[TItem, TNode: _INode, TNodeInterface: IRemovableNode, TEnumera
         return self._GetItemsAsClass(self._GetItems())
     
     @abstractmethod
-    def _CreateEnumerationCookie(self, cookie: IValueCookie[TItem, TNodeInterface], cookieProvider: ICookieProvider[TItem, TNodeInterface]) -> TCookie:
+    def _CreateEnumerationCookie(self, cookie: IValueCookie[TItem, TNodeInterface]) -> TCookie:
         ...
 
     @abstractmethod
@@ -661,7 +660,7 @@ class EnumerableListBase[TItem, TNode: _INode, TNodeInterface: IRemovableNode, T
     def __init__(self, items: Iterable[TItem]|None = None) -> None: super().__init__(items)
     
     @final
-    def _CreateEnumerationCookie(self, cookie: IValueCookie[TItem, TNodeInterface], cookieProvider: ICookieProvider[TItem, TNodeInterface]) -> IEnumerableListCookieAbstract[TItem, TNodeInterface, IReadOnlyEnumerableListBase[TItem]]:
+    def _CreateEnumerationCookie(self, cookie: IValueCookie[TItem, TNodeInterface]) -> IEnumerableListCookieAbstract[TItem, TNodeInterface, IReadOnlyEnumerableListBase[TItem]]:
         return _ReadOnlyEnumerableListAbstract[TItem, TNodeInterface](self, cookie)
 
     @final
@@ -675,8 +674,8 @@ class EnumerableList[TItem, TNode: _INode, TNodeInterface: IRemovableNode, TList
     def __init__(self, items: Iterable[TItem]|None) -> None: super().__init__(items)
     
     @final
-    def _CreateEnumerationCookie(self, cookie: IValueCookie[TItem, TNodeInterface], cookieProvider: ICookieProvider[TItem, TNodeInterface]) -> IEnumerableListCookieAbstract[TItem, TNodeInterface, IReadOnlyEnumerableList[TItem]]:
-        return _ReadOnlyEnumerableListBase[TItem, TNodeInterface](self, cookie, cookieProvider)
+    def _CreateEnumerationCookie(self, cookie: IValueCookie[TItem, TNodeInterface]) -> IEnumerableListCookieAbstract[TItem, TNodeInterface, IReadOnlyEnumerableList[TItem]]:
+        return _ReadOnlyEnumerableListBase[TItem, TNodeInterface](self, cookie)
     
     @final
     def AsReadOnly(self) -> IReadOnlyEnumerableList[TItem]: return self._AsReadOnly()
@@ -762,10 +761,10 @@ class _ReversedListBase[TItem, TNode: IRemovableNode, TList, TReadOnly, TCookie]
     def __init__(self, items: TList, cookie: ICookieProvider[TItem, TNode]) -> None:
         super().__init__(items, cookie)
 
-        self.__cookie: TCookie = self._CreateEnumerationCookie(super()._GetValueCookie(), cookie)
+        self.__cookie: TCookie = self._CreateEnumerationCookie(super()._GetValueCookie())
     
     @abstractmethod
-    def _CreateEnumerationCookie(self, cookie: IValueCookie[TItem, TNode], cookieProvider: ICookieProvider[TItem, TNode]) -> TCookie:
+    def _CreateEnumerationCookie(self, cookie: IValueCookie[TItem, TNode]) -> TCookie:
         ...
 
     @abstractmethod
@@ -839,8 +838,8 @@ class _ReversedList[T](_ReversedListBase[T, IDoublyLinkedNode[T], IList[T], IRea
 
         self.__cursorProvider: _CursorProvider[T] = _CursorProvider[T](self)
     
-    def _CreateEnumerationCookie(self, cookie: IValueCookie[T, IDoublyLinkedNode[T]], cookieProvider: ICookieProvider[T, IDoublyLinkedNode[T]]) -> IEnumerableListCookieAbstract[T, IDoublyLinkedNode[T], IReadOnlyEnumerableList[T]]:
-        return _ReadOnlyEnumerableListBase[T, IDoublyLinkedNode[T]](self, cookie, cookieProvider)
+    def _CreateEnumerationCookie(self, cookie: IValueCookie[T, IDoublyLinkedNode[T]]) -> IEnumerableListCookieAbstract[T, IDoublyLinkedNode[T], IReadOnlyEnumerableList[T]]:
+        return _ReadOnlyEnumerableListBase[T, IDoublyLinkedNode[T]](self, cookie)
     
     def _GetCookieAsEnumerationCookie(self, items: IEnumerableListCookieAbstract[T, IDoublyLinkedNode[T], IReadOnlyEnumerableList[T]]) -> IEnumerableListCookieAbstract[T, IDoublyLinkedNode[T], IReadOnlyEnumerableList[T]]:
         return items
@@ -872,8 +871,8 @@ class _ReversedCountableListBase[T](_ReversedListBase[T, ICountableLinkedListNod
 
         self.__cursorProvider: _CountableCursorProvider[T] = _CountableCursorProvider[T](self)
     
-    def _CreateEnumerationCookie(self, cookie: IValueCookie[T, ICountableLinkedListNode[T]], cookieProvider: ICookieProvider[T, ICountableLinkedListNode[T]]) -> ICountableEnumerableListCookieAbstract[T, ICountableLinkedListNode[T], IReadOnlyCountableEnumerableList[T]]:
-        return _ReadOnlyCountableEnumerableListBase[T](self, cookie, cookieProvider)
+    def _CreateEnumerationCookie(self, cookie: IValueCookie[T, ICountableLinkedListNode[T]]) -> ICountableEnumerableListCookieAbstract[T, ICountableLinkedListNode[T], IReadOnlyCountableEnumerableList[T]]:
+        return _ReadOnlyCountableEnumerableListBase[T](self, cookie)
     
     def _GetCookieAsEnumerationCookie(self, items: ICountableEnumerableListCookieAbstract[T, ICountableLinkedListNode[T], IReadOnlyCountableEnumerableList[T]]) -> IEnumerableListCookieAbstract[T, ICountableLinkedListNode[T], IReadOnlyCountableEnumerableList[T]]:
         return items
@@ -1355,7 +1354,7 @@ class CountableListProvider[T](Abstract, IClearable):
 
 @final
 class _ReadOnlyCountableEnumerableList[T](_ReadOnlyListBase[T, IReadOnlyCountableEnumerableList[T]], IReadOnlyCountableEnumerableList[T], IGenericConstraintImplementation[IReadOnlyCountableEnumerableList[T]]):
-    def __init__(self, items: ICountableList[T], cookie: ICookieProvider[T, ICountableLinkedListNode[T]]) -> None:
+    def __init__(self, items: ICountableList[T]) -> None:
         def update(func: IFunction[IReadOnlyCountableEnumerableList[T]]) -> None: self.__reversed = func
         
         super().__init__(items)
@@ -1377,25 +1376,24 @@ class _ReadOnlyCountableEnumerableList[T](_ReadOnlyListBase[T, IReadOnlyCountabl
 
 @final
 class _ReadOnlyCountableUpdater[T](ValueFunctionUpdater[IReadOnlyCountableEnumerableList[T]]):
-    def __init__(self, items: ICountableList[T], cookie: ICookieProvider[T, ICountableLinkedListNode[T]], updater: Method[IFunction[IReadOnlyCountableEnumerableList[T]]]) -> None:
+    def __init__(self, items: ICountableList[T], updater: Method[IFunction[IReadOnlyCountableEnumerableList[T]]]) -> None:
         super().__init__(updater)
 
         self.__items: ICountableList[T] = items
-        self.__cookie: ICookieProvider[T, ICountableLinkedListNode[T]] = cookie
     
-    def _GetValue(self) -> IReadOnlyCountableEnumerableList[T]: return _ReadOnlyCountableEnumerableList[T](self.__items, self.__cookie)
+    def _GetValue(self) -> IReadOnlyCountableEnumerableList[T]: return _ReadOnlyCountableEnumerableList[T](self.__items)
 
 @final
 class _ReadOnlyCountableEnumerableListBase[T](_ListBase[T, ICountableLinkedListNode[T], ICountableList[T], IReadOnlyCountableEnumerableList[T]], ICountableEnumerableListCookie[T, ICountableLinkedListNode[T]]):
-    def __init__(self, items: ICountableList[T], cookie: IValueCookie[T, ICountableLinkedListNode[T]], cookieProvider: ICookieProvider[T, ICountableLinkedListNode[T]]) -> None:
+    def __init__(self, items: ICountableList[T], cookie: IValueCookie[T, ICountableLinkedListNode[T]]) -> None:
         def updateNodeEnumerable(func: IFunction[IResumableCountableEnumerable[ICountableLinkedListNode[T]]]) -> None: self.__nodeEnumerable = func
         
-        super().__init__(items, cookie, cookieProvider)
+        super().__init__(items, cookie)
 
         self.__nodeEnumerable: IFunction[IResumableCountableEnumerable[ICountableLinkedListNode[T]]] = _CountableEnumerableUpdater[T](items, updateNodeEnumerable) # type: ignore[no-redef]
     
-    def _CreateReadOnly(self, items: ICountableList[T], cookie: ICookieProvider[T, ICountableLinkedListNode[T]], action: Method[IFunction[IReadOnlyCountableEnumerableList[T]]]) -> IFunction[IReadOnlyCountableEnumerableList[T]]:
-        return _ReadOnlyCountableUpdater[T](items, cookie, action)
+    def _CreateReadOnly(self, items: ICountableList[T], action: Method[IFunction[IReadOnlyCountableEnumerableList[T]]]) -> IFunction[IReadOnlyCountableEnumerableList[T]]:
+        return _ReadOnlyCountableUpdater[T](items, action)
     
     def GetNodeEnumerable(self) -> IResumableCountableEnumerable[ICountableLinkedListNode[T]]: return self.__nodeEnumerable.GetValue()
 
@@ -1506,8 +1504,8 @@ class CountableListBase[TItem, TNode: _INode](_Enumerable[TItem, TNode, ICountab
     def __init__(self) -> None: super().__init__()
     
     @final
-    def _CreateEnumerationCookie(self, cookie: IValueCookie[TItem, ICountableLinkedListNode[TItem]], cookieProvider: ICookieProvider[TItem, ICountableLinkedListNode[TItem]]) -> ICountableEnumerableListCookieAbstract[TItem, ICountableLinkedListNode[TItem], IReadOnlyCountableEnumerableList[TItem]]:
-        return _ReadOnlyCountableEnumerableListBase[TItem](self, cookie, cookieProvider)
+    def _CreateEnumerationCookie(self, cookie: IValueCookie[TItem, ICountableLinkedListNode[TItem]]) -> ICountableEnumerableListCookieAbstract[TItem, ICountableLinkedListNode[TItem], IReadOnlyCountableEnumerableList[TItem]]:
+        return _ReadOnlyCountableEnumerableListBase[TItem](self, cookie)
     
     @final
     def _GetCookieAsEnumerationCookie(self, items: ICountableEnumerableListCookieAbstract[TItem, ICountableLinkedListNode[TItem], IReadOnlyCountableEnumerableList[TItem]]) -> IEnumerableListCookieAbstract[TItem, ICountableLinkedListNode[TItem], IReadOnlyCountableEnumerableList[TItem]]:
