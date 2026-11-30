@@ -941,7 +941,7 @@ class _ReversedCountableListBase[T](_ReversedListBase[T, ICountableLinkedListNod
         self.__cursorProvider: _CountableCursorProvider[T] = _CountableCursorProvider[T](self)
     
     def _CreateEnumerationCookie(self, cookie: IValueCookie[T, ICountableLinkedListNode[T]], cookieProvider: ICookieProvider[T, ICountableLinkedListNode[T]]) -> ICountableEnumerableListCookieAbstract[T, ICountableLinkedListNode[T], IReadOnlyCountableEnumerableList[T]]:
-        return _ReadOnlyCountableEnumerableListBase[T](self._GetInnerList(), cookie, cookieProvider)
+        return _ReadOnlyCountableEnumerableListBase[T](self, cookie, cookieProvider)
     
     def _GetCookieAsEnumerationCookie(self, items: ICountableEnumerableListCookieAbstract[T, ICountableLinkedListNode[T], IReadOnlyCountableEnumerableList[T]]) -> IEnumerableListCookieAbstract[T, ICountableLinkedListNode[T], IReadOnlyCountableEnumerableList[T]]:
         return items
