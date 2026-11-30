@@ -7,7 +7,7 @@ from typing import final, Self as SelfType
 from WinCopies import IInterface, Abstract
 from WinCopies.Collections import EnumerationOrder, ThrowInvalidEnumerationOrderError
 from WinCopies.Collections.Abstraction.Enumeration import CreateCountableEnumerable, TryCreateEnumerator
-from WinCopies.Collections.Core import ICountable, IClearable, Countable
+from WinCopies.Collections.Core import ICountable, IClearable
 from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumerable, IReversableEnumerable, IReversableCountableEnumerable, IEnumerator, IInvalidatableEnumeratorBase, IInvalidatableEnumerator, Enumerable, CountableEnumerable, GetEnumerator
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerable, IResumableCountableEnumerable, IResumableEnumerator, IInvalidatableResumableEnumerator, ResumableEnumerable, GetResumableEnumerator
 from WinCopies.Collections.Enumeration.Resumable.Linked import TwoWayResumableNodeEnumerator
@@ -242,20 +242,18 @@ class _CountableEnumerableListEnumerable[T](Enumerable[ICountableLinkedListNode[
 
 @final
 class _ReversedReadOnlyListUpdater[TItem, TNode: IRemovableNode](ValueFunctionUpdater[IReadOnlyEnumerableList[TItem]]):
-    def __init__(self, items: IEnumerableList[TItem, TNode], cookie: ICookieProvider[TItem, TNode], updater: Method[IFunction[IReadOnlyEnumerableList[TItem]]]) -> None:
+    def __init__(self, items: IEnumerableList[TItem, TNode], updater: Method[IFunction[IReadOnlyEnumerableList[TItem]]]) -> None:
         super().__init__(updater)
 
         self.__items: IEnumerableList[TItem, TNode] = items
-        self.__cookie: ICookieProvider[TItem, TNode] = cookie
     
     def _GetValue(self) -> IReadOnlyEnumerableList[TItem]: return self.__items.AsReversed().AsReadOnly()
 @final
 class _ReversedReadOnlyCountableListUpdater[T](ValueFunctionUpdater[IReadOnlyCountableEnumerableList[T]]):
-    def __init__(self, items: ICountableList[T], cookie: ICookieProvider[T, ICountableLinkedListNode[T]], updater: Method[IFunction[IReadOnlyCountableEnumerableList[T]]]) -> None:
+    def __init__(self, items: ICountableList[T], updater: Method[IFunction[IReadOnlyCountableEnumerableList[T]]]) -> None:
         super().__init__(updater)
 
         self.__items: ICountableList[T] = items
-        self.__cookie: ICookieProvider[T, ICountableLinkedListNode[T]] = cookie
     
     def _GetValue(self) -> IReadOnlyCountableEnumerableList[T]: return self.__items.AsReversed().AsReadOnly()
 
@@ -277,7 +275,7 @@ class _ReadOnlyEnumerableList[TItem, TNode: IRemovableNode](_ReadOnlyEnumerableL
 
         self.__cursorProvider: _ReadOnlyCursorProvider[TItem] = _ReadOnlyCursorProvider[TItem](self)
         
-        self.__reversed: IFunction[IReadOnlyEnumerableList[TItem]] = _ReversedReadOnlyListUpdater[TItem, TNode](items, cookie, update) # type: ignore[no-redef]
+        self.__reversed: IFunction[IReadOnlyEnumerableList[TItem]] = _ReversedReadOnlyListUpdater[TItem, TNode](items, update) # type: ignore[no-redef]
     
     def AsReversed(self) -> IReadOnlyEnumerableList[TItem]: return self.__reversed.GetValue()
 
@@ -759,72 +757,6 @@ class _ReversedReadOnlyListAbstract[TItem, TNode: IRemovableNode, TList](Enumera
     @final
     def TryGetEnumerator(self) -> IEnumerator[TItem]|None:
         return GetValueEnumeratorFromNode(self.__cookie.GetEnumerableLinkedListCookie(), EnumerationOrder.LIFO)
-
-class _ReversedReadOnlyListBase[TItem, TNode: IRemovableNode, TList](_ReversedReadOnlyListAbstract[TItem, TNode, TList]):
-    def __init__(self, items: TList, cookie: ICookieProvider[TItem, TNode]) -> None: super().__init__(items, cookie)
-    
-    @final
-    def TryGetFirst(self) -> INullable[TItem]: return self._GetList().TryGetLast()
-    @final
-    def TryGetLast(self) -> INullable[TItem]: return self._GetList().TryGetFirst()
-
-@final
-class _ReversedReadOnlyList[TItem, TNode: IRemovableNode](_ReversedReadOnlyListBase[TItem, TNode, IEnumerableList[TItem, TNode]]):
-    def __init__(self, items: IEnumerableList[TItem, TNode], cookie: ICookieProvider[TItem, TNode]) -> None:
-        super().__init__(items, cookie)
-
-        self.__cursorProvider: _ReadOnlyCursorProvider[TItem] = _ReadOnlyCursorProvider[TItem](self)
-    
-    def _AsList(self, items: IEnumerableList[TItem, TNode]) -> IEnumerableList[TItem, TNode]:
-        return items
-    
-    def AsReversed(self) -> IReadOnlyEnumerableList[TItem]: return self._GetInnerList()
-
-    def AsQueuedCursor(self) -> IReadOnlyEnumerableQueue[TItem]: return self.__cursorProvider.AsQueuedCursor()
-    def AsStackedCursor(self) -> IReadOnlyEnumerableStack[TItem]: return self.__cursorProvider.AsStackedCursor()
-
-@final
-class _ReversedReadOnlyCountableListBase[T](_ReversedReadOnlyListBase[T, ICountableLinkedListNode[T], ICountableList[T]], IReadOnlyCountableEnumerableList[T]):
-    def __init__(self, items: ICountableList[T], cookie: ICookieProvider[T, ICountableLinkedListNode[T]]) -> None:
-        super().__init__(items, cookie)
-
-        self.__cursorProvider: _ReadOnlyCountableCursorProvider[T] = _ReadOnlyCountableCursorProvider[T](self)
-    
-    def GetCount(self) -> int: return self._GetInnerList().GetCount()
-    
-    def _AsList(self, items: ICountableList[T]) -> IEnumerableList[T, ICountableLinkedListNode[T]]:
-        return items
-    def _AsNode(self, node: ICountableLinkedListNode[T]) -> ILinkedNode[T]:
-        return node
-    
-    def AsReversed(self) -> IReadOnlyCountableEnumerableList[T]: return self._GetInnerList()
-
-    def AsQueuedCursor(self) -> IReadOnlyCountableEnumerableQueue[T]: return self.__cursorProvider.AsQueuedCursor()
-    def AsStackedCursor(self) -> IReadOnlyCountableEnumerableStack[T]: return self.__cursorProvider.AsStackedCursor()
-    
-    def AsSized(self) -> Sized: return self._GetInnerList().AsSized()
-@final
-class _ReversedReadOnlyCountableList[T](Countable, IReadOnlyCountableEnumerableList[T]):
-    def __init__(self, items: ICountableList[T], cookie: ICookieProvider[T, ICountableLinkedListNode[T]]) -> None:
-        super().__init__()
-
-        self.__items: IReadOnlyCountableEnumerableList[T] = _ReversedReadOnlyCountableListBase[T](items, cookie)
-    
-    def IsEmpty(self) -> bool: return self.__items.IsEmpty()
-    
-    def GetCount(self) -> int: return self.__items.GetCount()
-    
-    def TryGetFirst(self) -> INullable[T]: return self.__items.TryGetFirst()
-    def TryGetLast(self) -> INullable[T]: return self.__items.TryGetLast()
-    
-    def TryGetEnumerator(self) -> IEnumerator[T]|None: return self.__items.TryGetEnumerator()
-    
-    def AsIterable(self) -> Iterable[T]: return self.__items.AsIterable()
-    
-    def AsReversed(self) -> IReadOnlyCountableEnumerableList[T]: return self.__items.AsReversed()
-
-    def AsQueuedCursor(self) -> IReadOnlyCountableEnumerableQueue[T]: return self.__items.AsQueuedCursor()
-    def AsStackedCursor(self) -> IReadOnlyCountableEnumerableStack[T]: return self.__items.AsStackedCursor()
 
 class _ReversedListBase[TItem, TNode: IRemovableNode, TList, TReadOnly, TCookie](_ReversedReadOnlyListAbstract[TItem, TNode, TList], _EnumerableListAbstract[TItem, TNode], IEnumerableList[TItem, TNode]):
     def __init__(self, items: TList, cookie: ICookieProvider[TItem, TNode]) -> None:
@@ -1429,7 +1361,7 @@ class _ReadOnlyCountableEnumerableList[T](_ReadOnlyListBase[T, IReadOnlyCountabl
         super().__init__(items)
 
         self.__items: CountableEnumerable[T] = CreateCountableEnumerable(items)
-        self.__reversed: IFunction[IReadOnlyCountableEnumerableList[T]] = _ReversedReadOnlyCountableListUpdater[T](items, cookie, update) # type: ignore[no-redef]
+        self.__reversed: IFunction[IReadOnlyCountableEnumerableList[T]] = _ReversedReadOnlyCountableListUpdater[T](items, update) # type: ignore[no-redef]
         self.__cursorProvider: _CountableCursorProvider[T] = _CountableCursorProvider[T](items)
     
     def GetCount(self) -> int: return self._GetContainer().GetCount()
