@@ -248,7 +248,7 @@ class _ReversedReadOnlyListUpdater[TItem, TNode: IRemovableNode](ValueFunctionUp
         self.__items: IEnumerableList[TItem, TNode] = items
         self.__cookie: ICookieProvider[TItem, TNode] = cookie
     
-    def _GetValue(self) -> IReadOnlyEnumerableList[TItem]: return _ReversedReadOnlyList[TItem, TNode](self.__items, self.__cookie)
+    def _GetValue(self) -> IReadOnlyEnumerableList[TItem]: return self.__items.AsReversed().AsReadOnly()
 @final
 class _ReversedReadOnlyCountableListUpdater[T](ValueFunctionUpdater[IReadOnlyCountableEnumerableList[T]]):
     def __init__(self, items: ICountableList[T], cookie: ICookieProvider[T, ICountableLinkedListNode[T]], updater: Method[IFunction[IReadOnlyCountableEnumerableList[T]]]) -> None:
@@ -257,7 +257,7 @@ class _ReversedReadOnlyCountableListUpdater[T](ValueFunctionUpdater[IReadOnlyCou
         self.__items: ICountableList[T] = items
         self.__cookie: ICookieProvider[T, ICountableLinkedListNode[T]] = cookie
     
-    def _GetValue(self) -> IReadOnlyCountableEnumerableList[T]: return _ReversedReadOnlyCountableList[T](self.__items, self.__cookie)
+    def _GetValue(self) -> IReadOnlyCountableEnumerableList[T]: return self.__items.AsReversed().AsReadOnly()
 
 class _ReadOnlyEnumerableListAbstractAbstract[TItem, TList](_ReadOnlyListBase[TItem, TList], Enumerable[TItem], IReadOnlyEnumerableListBase[TItem]):
     def __init__(self, items: TList) -> None: super().__init__(items)
