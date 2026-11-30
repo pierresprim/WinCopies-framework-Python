@@ -921,9 +921,9 @@ class _ReversedList[T](_ReversedListBase[T, IDoublyLinkedNode[T], IList[T], IRea
     def _GetNextNode(self, node: IDoublyLinkedNode[T]) -> IDoublyLinkedNode[T]|None: return node.GetNext()
     
     def _GetNodeEnumerator(self, cookie: ITwoWayLinkedListCookie[IDoublyLinkedNode[T]]) -> IEnumerator[IDoublyLinkedNode[T]]:
-        return DoublyLinkedNodeEnumerator[T](cookie)
+        return DoublyLinkedNodeEnumerator[T](cookie, EnumerationOrder.LIFO)
     def _GetResumableNodeEnumerator(self, cookie: ITwoWayLinkedListCookie[IDoublyLinkedNode[T]]) -> IResumableEnumerator[IDoublyLinkedNode[T]]:
-        return ResumableDoublyLinkedNodeEnumerator[T](cookie)
+        return ResumableDoublyLinkedNodeEnumerator[T](cookie, EnumerationOrder.LIFO)
     
     def AsReadOnly(self) -> IReadOnlyEnumerableList[T]: return self._AsReadOnly()
     
@@ -954,9 +954,9 @@ class _ReversedCountableListBase[T](_ReversedListBase[T, ICountableLinkedListNod
     def _GetNextNode(self, node: ICountableLinkedListNode[T]) -> ICountableLinkedListNode[T]|None: return node.GetNext()
     
     def _GetNodeEnumerator(self, cookie: ITwoWayLinkedListCookie[ICountableLinkedListNode[T]]) -> IEnumerator[ICountableLinkedListNode[T]]:
-        return CountableLinkedListNodeEnumerator[T](cookie)
+        return CountableLinkedListNodeEnumerator[T](cookie, EnumerationOrder.LIFO)
     def _GetResumableNodeEnumerator(self, cookie: ITwoWayLinkedListCookie[ICountableLinkedListNode[T]]) -> IResumableEnumerator[ICountableLinkedListNode[T]]:
-        return ResumableCountableLinkedListNodeEnumerator[T](cookie)
+        return ResumableCountableLinkedListNodeEnumerator[T](cookie, EnumerationOrder.LIFO)
     
     def GetCount(self) -> int: return self._GetInnerList().GetCount()
     
