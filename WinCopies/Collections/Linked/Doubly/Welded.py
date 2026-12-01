@@ -466,20 +466,6 @@ class _EnumerableListBaseAbstract[TItem, TNode: IRemovableNode, TReadOnly](Abstr
     @final
     def GetGenerator(self) -> IIterator[TItem]: return self.__generator.GetValue()
 
-class _ListBase[TItem, TNode: IRemovableNode, TList, TReadOnly](_EnumerableListBaseAbstract[TItem, TNode, TReadOnly]):
-    def __init__(self, items: TList, cookie: IValueCookie[TItem, TNode]) -> None:
-        def updateReadOnlyEnumerable(func: IFunction[TReadOnly]) -> None: self.__readOnlyEnumerable = func
-        
-        super().__init__(cookie)
-
-        self.__readOnlyEnumerable: IFunction[TReadOnly] = self._CreateReadOnly(items, updateReadOnlyEnumerable) # type: ignore[no-redef]
-    
-    @abstractmethod
-    def _CreateReadOnly(self, items: TList, action: Method[IFunction[TReadOnly]]) -> IFunction[TReadOnly]:
-        ...
-    
-    @final
-    def GetReadOnly(self) -> TReadOnly: return self.__readOnlyEnumerable.GetValue()
 class _EnumerableListBase[TItem, TNode: IRemovableNode, TList, TReadOnly](_EnumerableListBaseAbstract[TItem, TNode, TReadOnly]):
     def __init__(self, items: TList, cookie: IValueCookie[TItem, TNode]) -> None:
         def updateReadOnlyEnumerable(func: IFunction[TReadOnly]) -> None: self.__readOnlyEnumerable = func
@@ -509,7 +495,7 @@ class _ReadOnlyEnumerableListAbstract[TItem, TNode: IRemovableNode](_EnumerableL
     
     def GetNodeEnumerable(self) -> IResumableEnumerable[TNode]: return self.__nodeEnumerable.GetValue()
 @final
-class _ReadOnlyEnumerableListBase[TItem, TNode: IRemovableNode](_ListBase[TItem, TNode, IEnumerableList[TItem, TNode], IReadOnlyEnumerableList[TItem]], IEnumerableListCookie[TItem, TNode]):
+class _ReadOnlyEnumerableListBase[TItem, TNode: IRemovableNode](_EnumerableListBase[TItem, TNode, IEnumerableList[TItem, TNode], IReadOnlyEnumerableList[TItem]], IEnumerableListCookie[TItem, TNode]):
     def __init__(self, items: IEnumerableList[TItem, TNode], cookie: IValueCookie[TItem, TNode]) -> None:
         def updateNodeEnumerable(func: IFunction[IResumableEnumerable[TNode]]) -> None: self.__nodeEnumerable = func
         
@@ -1383,7 +1369,7 @@ class _ReadOnlyCountableUpdater[T](ValueFunctionUpdater[IReadOnlyCountableEnumer
     def _GetValue(self) -> IReadOnlyCountableEnumerableList[T]: return _ReadOnlyCountableEnumerableList[T](self.__items)
 
 @final
-class _ReadOnlyCountableEnumerableListBase[T](_ListBase[T, ICountableLinkedListNode[T], ICountableList[T], IReadOnlyCountableEnumerableList[T]], ICountableEnumerableListCookie[T, ICountableLinkedListNode[T]]):
+class _ReadOnlyCountableEnumerableListBase[T](_EnumerableListBase[T, ICountableLinkedListNode[T], ICountableList[T], IReadOnlyCountableEnumerableList[T]], ICountableEnumerableListCookie[T, ICountableLinkedListNode[T]]):
     def __init__(self, items: ICountableList[T], cookie: IValueCookie[T, ICountableLinkedListNode[T]]) -> None:
         def updateNodeEnumerable(func: IFunction[IResumableCountableEnumerable[ICountableLinkedListNode[T]]]) -> None: self.__nodeEnumerable = func
         

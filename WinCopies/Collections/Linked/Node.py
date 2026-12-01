@@ -78,7 +78,8 @@ class LinkedNodeAbstract[T](Abstract, ILinkedNode[T]):
 
         self.__value = value
     
-    def _InvalidateViews(self) -> None: pass
+    def _InvalidateViews(self) -> None:
+        pass
 class LinkedNodeBase[TItem, TNode](LinkedNodeAbstract[TItem]):
     def __init__(self, value: TItem) -> None: super().__init__(value)
 
