@@ -446,10 +446,11 @@ class IEnumerableListCookie[TItem, TNode: _INode](IEnumerableListCookieAbstract[
 class ICountableEnumerableListCookie[TItem, TNode: _INode](ICountableEnumerableListCookieAbstract[TItem, TNode, IReadOnlyCountableEnumerableList[TItem]]):
     def __init__(self) -> None: super().__init__()
 
-class _EnumerableListBaseAbstract[TItem, TNode: IRemovableNode, TReadOnly](Abstract, IEnumerableListCookieAbstract[TItem, TNode, TReadOnly]):
-    def __init__(self, cookie: IValueCookie[TItem, TNode]) -> None:
+class _EnumerableListBase[TItem, TNode: IRemovableNode, TList, TReadOnly](Abstract, IEnumerableListCookieAbstract[TItem, TNode, TReadOnly]):
+    def __init__(self, items: TList, cookie: IValueCookie[TItem, TNode]) -> None:
         def updateNodeGenerator(func: IFunction[IIterator[TNode]]) -> None: self.__nodeGenerator = func
         def updateGenerator(func: IFunction[IIterator[TItem]]) -> None: self.__generator = func
+        def updateReadOnlyEnumerable(func: IFunction[TReadOnly]) -> None: self.__readOnlyEnumerable = func
         
         super().__init__()
 
@@ -457,6 +458,11 @@ class _EnumerableListBaseAbstract[TItem, TNode: IRemovableNode, TReadOnly](Abstr
         
         self.__nodeGenerator: IFunction[IIterator[TNode]] = _NodeGeneratorUpdater[TItem, TNode](cookie, updateNodeGenerator) # type: ignore[no-redef]
         self.__generator: IFunction[IIterator[TItem]] = _GeneratorUpdater[TItem, TNode](cookie, updateGenerator) # type: ignore[no-redef]
+        self.__readOnlyEnumerable: IFunction[TReadOnly] = self._CreateReadOnly(items, updateReadOnlyEnumerable) # type: ignore[no-redef]
+    
+    @abstractmethod
+    def _CreateReadOnly(self, items: TList, action: Method[IFunction[TReadOnly]]) -> IFunction[TReadOnly]:
+        ...
     
     @final
     def GetValueCookie(self) -> IValueCookie[TItem, TNode]: return self.__cookie
@@ -465,18 +471,6 @@ class _EnumerableListBaseAbstract[TItem, TNode: IRemovableNode, TReadOnly](Abstr
     def GetNodeGenerator(self) -> IIterator[TNode]: return self.__nodeGenerator.GetValue()
     @final
     def GetGenerator(self) -> IIterator[TItem]: return self.__generator.GetValue()
-
-class _EnumerableListBase[TItem, TNode: IRemovableNode, TList, TReadOnly](_EnumerableListBaseAbstract[TItem, TNode, TReadOnly]):
-    def __init__(self, items: TList, cookie: IValueCookie[TItem, TNode]) -> None:
-        def updateReadOnlyEnumerable(func: IFunction[TReadOnly]) -> None: self.__readOnlyEnumerable = func
-        
-        super().__init__(cookie)
-
-        self.__readOnlyEnumerable: IFunction[TReadOnly] = self._CreateReadOnly(items, updateReadOnlyEnumerable) # type: ignore[no-redef]
-    
-    @abstractmethod
-    def _CreateReadOnly(self, items: TList, action: Method[IFunction[TReadOnly]]) -> IFunction[TReadOnly]:
-        ...
     
     @final
     def GetReadOnly(self) -> TReadOnly: return self.__readOnlyEnumerable.GetValue()
