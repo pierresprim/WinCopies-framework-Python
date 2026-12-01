@@ -532,6 +532,11 @@ class ICookieProvider[TItem, TNode: _INode](IInterface):
     def GetEnumerableLinkedListCookie(self) -> ITwoWayEnumerableLinkedListCookie[TItem]:
         ...
 
+def _RegisterEnumerator[T: IInvalidatableEnumeratorBase](registries: ICollectionRegistries, enumerator: T) -> T:
+    registries.GetEnumeratorRegistry().RegisterEnumerator(enumerator)
+
+    return enumerator
+
 class _Enumerable[TItem, TNode: _INode, TNodeInterface: IRemovableNode, TEnumerable, TList, TCookie](Enumerable[TItem], _EnumerableListAbstract[TItem, TNodeInterface], IManagedEnumerableBase):
     def __init__(self, items: Iterable[TItem]|None = None) -> None:
         super().__init__()
@@ -550,12 +555,6 @@ class _Enumerable[TItem, TNode: _INode, TNodeInterface: IRemovableNode, TEnumera
     @final
     def _GetCollectionRegistries(self) -> ICollectionRegistries:
         return self.__registries
-    
-    @final
-    def __RegisterEnumerator[U: IInvalidatableEnumeratorBase](self, enumerator: U) -> U:
-        self._GetCollectionRegistries().GetEnumeratorRegistry().RegisterEnumerator(enumerator)
-
-        return enumerator
     
     @abstractmethod
     def _CreateList(self) -> TList:
@@ -641,9 +640,9 @@ class _Enumerable[TItem, TNode: _INode, TNodeInterface: IRemovableNode, TEnumera
     def TryGetEnumerator(self) -> IEnumerator[TItem]: return GetValueEnumerator(self._GetEnumeratorAsInterface(self.TryGetNodeEnumerator()))
     
     @final
-    def TryGetNodeEnumerator(self) -> IInvalidatableEnumerator[TNodeInterface]: return self.__RegisterEnumerator(self._GetNodeEnumerator(self._GetNodeCookie().GetLinkedListCookie()))
+    def TryGetNodeEnumerator(self) -> IInvalidatableEnumerator[TNodeInterface]: return _RegisterEnumerator(self._GetCollectionRegistries(), self._GetNodeEnumerator(self._GetNodeCookie().GetLinkedListCookie()))
     @final
-    def TryGetResumableNodeEnumerator(self) -> IResumableEnumerator[TNodeInterface]: return self.__RegisterEnumerator(self._GetResumableNodeEnumerator(self._GetNodeCookie().GetLinkedListCookie()))
+    def TryGetResumableNodeEnumerator(self) -> IResumableEnumerator[TNodeInterface]: return _RegisterEnumerator(self._GetCollectionRegistries(), self._GetResumableNodeEnumerator(self._GetNodeCookie().GetLinkedListCookie()))
 class EnumerableListAbstract[TItem, TNode: _INode, TNodeInterface: IRemovableNode, TEnumerable, TList](_Enumerable[TItem, TNode, TNodeInterface, TEnumerable, TList, IEnumerableListCookieAbstract[TItem, TNodeInterface, TEnumerable]]):
     def __init__(self, items: Iterable[TItem]|None = None) -> None: super().__init__(items)
     
@@ -728,12 +727,17 @@ class _Node[T](DoublyLinkedNode[T, "_Node[T]", IList[T], ListBase[T, "_Node[T]"]
     
     def GetList(self) -> IList[T]|None: return self._GetList()
 
-class _ReversedReadOnlyListAbstract[TItem, TNode: IRemovableNode, TList](Enumerable[TItem], IReadOnlyEnumerableList[TItem]):
-    def __init__(self, items: TList, cookie: ICookieProvider[TItem, TNode]) -> None:
+class _ReversedReadOnlyListAbstract[TItem, TNode: IRemovableNode, TList](Enumerable[TItem], IReadOnlyEnumerableList[TItem], IManagedEnumerableBase):
+    def __init__(self, items: TList, cookie: ICookieProvider[TItem, TNode], registries: ICollectionRegistries) -> None:
         super().__init__()
         
         self.__items: TList = items
         self.__cookie: ICookieProvider[TItem, TNode] = cookie
+        self.__registries: ICollectionRegistries = registries
+    
+    @final
+    def _GetCollectionRegistries(self) -> ICollectionRegistries:
+        return self.__registries
     
     @final
     def _GetInnerList(self) -> TList:
@@ -755,11 +759,11 @@ class _ReversedReadOnlyListAbstract[TItem, TNode: IRemovableNode, TList](Enumera
     
     @final
     def TryGetEnumerator(self) -> IEnumerator[TItem]|None:
-        return GetValueEnumeratorFromNode(self.__cookie.GetEnumerableLinkedListCookie(), EnumerationOrder.LIFO)
+        return _RegisterEnumerator(self.__registries, GetValueEnumeratorFromNode(self.__cookie.GetEnumerableLinkedListCookie(), EnumerationOrder.LIFO))
 
 class _ReversedListBase[TItem, TNode: IRemovableNode, TList, TReadOnly, TCookie](_ReversedReadOnlyListAbstract[TItem, TNode, TList], _EnumerableListAbstract[TItem, TNode], IEnumerableList[TItem, TNode]):
-    def __init__(self, items: TList, cookie: ICookieProvider[TItem, TNode]) -> None:
-        super().__init__(items, cookie)
+    def __init__(self, items: TList, cookie: ICookieProvider[TItem, TNode], registries: ICollectionRegistries) -> None:
+        super().__init__(items, cookie, registries)
 
         self.__cookie: TCookie = self._CreateEnumerationCookie(super()._GetValueCookie())
     
@@ -783,10 +787,10 @@ class _ReversedListBase[TItem, TNode: IRemovableNode, TList, TReadOnly, TCookie]
         return self._GetInnerCookie().GetReadOnly()
     
     @abstractmethod
-    def _GetNodeEnumerator(self, cookie: ITwoWayLinkedListCookie[TNode]) -> IEnumerator[TNode]:
+    def _GetNodeEnumerator(self, cookie: ITwoWayLinkedListCookie[TNode]) -> IInvalidatableEnumerator[TNode]:
         ...
     @abstractmethod
-    def _GetResumableNodeEnumerator(self, cookie: ITwoWayLinkedListCookie[TNode]) -> IResumableEnumerator[TNode]:
+    def _GetResumableNodeEnumerator(self, cookie: ITwoWayLinkedListCookie[TNode]) -> IInvalidatableResumableEnumerator[TNode]:
         ...
     
     @final
@@ -812,9 +816,9 @@ class _ReversedListBase[TItem, TNode: IRemovableNode, TList, TReadOnly, TCookie]
     def Clear(self) -> None: return self._GetList().Clear()
     
     @final
-    def TryGetNodeEnumerator(self) -> IEnumerator[TNode]|None: return self._GetNodeEnumerator(self._GetNodeCookie().GetLinkedListCookie())
+    def TryGetNodeEnumerator(self) -> IEnumerator[TNode]|None: return _RegisterEnumerator(self._GetCollectionRegistries(), self._GetNodeEnumerator(self._GetNodeCookie().GetLinkedListCookie()))
     @final
-    def TryGetResumableNodeEnumerator(self) -> IResumableEnumerator[TNode]|None: return self._GetResumableNodeEnumerator(self._GetNodeCookie().GetLinkedListCookie())
+    def TryGetResumableNodeEnumerator(self) -> IResumableEnumerator[TNode]|None: return _RegisterEnumerator(self._GetCollectionRegistries(), self._GetResumableNodeEnumerator(self._GetNodeCookie().GetLinkedListCookie()))
     
     @final
     def AsNodeGenerator(self, order: EnumerationOrder = EnumerationOrder.FIFO) -> IIterator[TNode]:
@@ -833,8 +837,8 @@ class _ReversedListBase[TItem, TNode: IRemovableNode, TList, TReadOnly, TCookie]
 
 @final
 class _ReversedList[T](_ReversedListBase[T, IDoublyLinkedNode[T], IList[T], IReadOnlyEnumerableList[T], IEnumerableListCookieAbstract[T, IDoublyLinkedNode[T], IReadOnlyEnumerableList[T]]], IList[T], IGenericConstraintImplementation[IDoublyLinkedNode[T]]):
-    def __init__(self, items: IList[T], cookie: ICookieProvider[T, IDoublyLinkedNode[T]]) -> None:
-        super().__init__(items, cookie)
+    def __init__(self, items: IList[T], cookie: ICookieProvider[T, IDoublyLinkedNode[T]], registries: ICollectionRegistries) -> None:
+        super().__init__(items, cookie, registries)
 
         self.__cursorProvider: _CursorProvider[T] = _CursorProvider[T](self)
     
@@ -851,9 +855,9 @@ class _ReversedList[T](_ReversedListBase[T, IDoublyLinkedNode[T], IList[T], IRea
     
     def _GetNextNode(self, node: IDoublyLinkedNode[T]) -> IDoublyLinkedNode[T]|None: return node.GetPrevious()
     
-    def _GetNodeEnumerator(self, cookie: ITwoWayLinkedListCookie[IDoublyLinkedNode[T]]) -> IEnumerator[IDoublyLinkedNode[T]]:
+    def _GetNodeEnumerator(self, cookie: ITwoWayLinkedListCookie[IDoublyLinkedNode[T]]) -> IInvalidatableEnumerator[IDoublyLinkedNode[T]]:
         return DoublyLinkedNodeEnumerator[T](cookie, EnumerationOrder.LIFO)
-    def _GetResumableNodeEnumerator(self, cookie: ITwoWayLinkedListCookie[IDoublyLinkedNode[T]]) -> IResumableEnumerator[IDoublyLinkedNode[T]]:
+    def _GetResumableNodeEnumerator(self, cookie: ITwoWayLinkedListCookie[IDoublyLinkedNode[T]]) -> IInvalidatableResumableEnumerator[IDoublyLinkedNode[T]]:
         return ResumableDoublyLinkedNodeEnumerator[T](cookie, EnumerationOrder.LIFO)
     
     def AsReadOnly(self) -> IReadOnlyEnumerableList[T]: return self._AsReadOnly()
@@ -866,8 +870,8 @@ class _ReversedList[T](_ReversedListBase[T, IDoublyLinkedNode[T], IList[T], IRea
     def AsStackedCursor(self) -> IEnumerableStack[T]: return self.__cursorProvider.AsStackedCursor()
 @final
 class _ReversedCountableListBase[T](_ReversedListBase[T, ICountableLinkedListNode[T], ICountableList[T], IReadOnlyCountableEnumerableList[T], ICountableEnumerableListCookieAbstract[T, ICountableLinkedListNode[T], IReadOnlyCountableEnumerableList[T]]], ICountableList[T], IGenericConstraintImplementation[ICountableLinkedListNode[T]]):
-    def __init__(self, items: ICountableList[T], cookie: ICookieProvider[T, ICountableLinkedListNode[T]]) -> None:
-        super().__init__(items, cookie)
+    def __init__(self, items: ICountableList[T], cookie: ICookieProvider[T, ICountableLinkedListNode[T]], registries: ICollectionRegistries) -> None:
+        super().__init__(items, cookie, registries)
 
         self.__cursorProvider: _CountableCursorProvider[T] = _CountableCursorProvider[T](self)
     
@@ -884,9 +888,9 @@ class _ReversedCountableListBase[T](_ReversedListBase[T, ICountableLinkedListNod
     
     def _GetNextNode(self, node: ICountableLinkedListNode[T]) -> ICountableLinkedListNode[T]|None: return node.GetPrevious()
     
-    def _GetNodeEnumerator(self, cookie: ITwoWayLinkedListCookie[ICountableLinkedListNode[T]]) -> IEnumerator[ICountableLinkedListNode[T]]:
+    def _GetNodeEnumerator(self, cookie: ITwoWayLinkedListCookie[ICountableLinkedListNode[T]]) -> IInvalidatableEnumerator[ICountableLinkedListNode[T]]:
         return CountableLinkedListNodeEnumerator[T](cookie, EnumerationOrder.LIFO)
-    def _GetResumableNodeEnumerator(self, cookie: ITwoWayLinkedListCookie[ICountableLinkedListNode[T]]) -> IResumableEnumerator[ICountableLinkedListNode[T]]:
+    def _GetResumableNodeEnumerator(self, cookie: ITwoWayLinkedListCookie[ICountableLinkedListNode[T]]) -> IInvalidatableResumableEnumerator[ICountableLinkedListNode[T]]:
         return ResumableCountableLinkedListNodeEnumerator[T](cookie, EnumerationOrder.LIFO)
     
     def GetCount(self) -> int: return self._GetInnerList().GetCount()
@@ -904,13 +908,14 @@ class _ReversedCountableListBase[T](_ReversedListBase[T, ICountableLinkedListNod
 
 @final
 class _ReversedUpdater[T](ValueFunctionUpdater[IList[T]]):
-    def __init__(self, items: IList[T], cookie: ICookieProvider[T, IDoublyLinkedNode[T]], updater: Method[IFunction[IList[T]]]) -> None:
+    def __init__(self, items: IList[T], cookie: ICookieProvider[T, IDoublyLinkedNode[T]], registries: ICollectionRegistries, updater: Method[IFunction[IList[T]]]) -> None:
         super().__init__(updater)
 
         self.__items: IList[T] = items
         self.__cookie: ICookieProvider[T, IDoublyLinkedNode[T]] = cookie
+        self.__registries: ICollectionRegistries = registries
     
-    def _GetValue(self) -> IList[T]: return _ReversedList[T](self.__items, self.__cookie)
+    def _GetValue(self) -> IList[T]: return _ReversedList[T](self.__items, self.__cookie, self.__registries)
 
 @final
 class _List[T](ListAbstract[T, _Node[T], IDoublyLinkedNode[T]], IViewProvider, IGenericConstraintImplementation[IDoublyLinkedNode[T]]):
@@ -1292,7 +1297,7 @@ class List[T](ListBase[T, _Node[T]]):
         
         super().__init__(items)
 
-        self.__reversed: IFunction[IList[T]] = _ReversedUpdater[T](self, self._GetNodeCookie(), update) # type: ignore[no-redef]
+        self.__reversed: IFunction[IList[T]] = _ReversedUpdater[T](self, self._GetNodeCookie(), self._GetCollectionRegistries(), update) # type: ignore[no-redef]
         self.__cursorProvider: _CursorProvider[T] = _CursorProvider[T](self)
     
     @final
@@ -1526,10 +1531,10 @@ class CountableListBase[TItem, TNode: _INode](_Enumerable[TItem, TNode, ICountab
 
 @final
 class _ReversedCountableList[T](CountableEnumerable[T], _EnumerableListAbstract[T, ICountableLinkedListNode[T]], ICountableList[T], IGenericConstraintImplementation[ICountableLinkedListNode[T]]):
-    def __init__(self, items: ICountableList[T], cookie: ICookieProvider[T, ICountableLinkedListNode[T]]) -> None:
+    def __init__(self, items: ICountableList[T], cookie: ICookieProvider[T, ICountableLinkedListNode[T]], registries: ICollectionRegistries) -> None:
         super().__init__()
 
-        self.__items: ICountableList[T] = _ReversedCountableListBase[T](items, cookie)
+        self.__items: ICountableList[T] = _ReversedCountableListBase[T](items, cookie, registries)
         self.__countable: ICountable = items
     
     def _GetNextNode(self, node: ICountableLinkedListNode[T]) -> ICountableLinkedListNode[T]|None: return node.GetPrevious()
@@ -1567,13 +1572,14 @@ class _ReversedCountableList[T](CountableEnumerable[T], _EnumerableListAbstract[
     def AsStackedCursor(self) -> ICountableEnumerableStack[T]: return self.__items.AsStackedCursor()
 @final
 class _ReversedCountableUpdater[T](ValueFunctionUpdater[ICountableList[T]]):
-    def __init__(self, items: ICountableList[T], cookie: ICookieProvider[T, ICountableLinkedListNode[T]], updater: Method[IFunction[ICountableList[T]]]) -> None:
+    def __init__(self, items: ICountableList[T], cookie: ICookieProvider[T, ICountableLinkedListNode[T]], registries: ICollectionRegistries, updater: Method[IFunction[ICountableList[T]]]) -> None:
         super().__init__(updater)
 
         self.__items: ICountableList[T] = items
         self.__cookie: ICookieProvider[T, ICountableLinkedListNode[T]] = cookie
+        self.__registries: ICollectionRegistries = registries
     
-    def _GetValue(self) -> ICountableList[T]: return _ReversedCountableList[T](self.__items, self.__cookie)
+    def _GetValue(self) -> ICountableList[T]: return _ReversedCountableList[T](self.__items, self.__cookie, self.__registries)
 
 @final
 class _CountableInnerList[T](CountableListBase[T, _CountableListNode[T]]):
@@ -1587,7 +1593,7 @@ class _CountableInnerList[T](CountableListBase[T, _CountableListNode[T]]):
         
         super().__init__()
 
-        self.__reversed: IFunction[ICountableList[T]] = _ReversedCountableUpdater[T](self, self._GetNodeCookie(), update) # type: ignore[no-redef]
+        self.__reversed: IFunction[ICountableList[T]] = _ReversedCountableUpdater[T](self, self._GetNodeCookie(), self._GetCollectionRegistries(), update) # type: ignore[no-redef]
         self.__cursorProvider: _CountableCursorProvider[T] = _CountableCursorProvider[T](self)
     
     def _CreateList(self) -> _CountableInnerListBase[T]:
