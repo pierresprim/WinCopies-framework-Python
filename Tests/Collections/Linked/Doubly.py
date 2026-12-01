@@ -3,7 +3,8 @@ Unit tests for doubly linked lists (WinCopies.Collections.Linked.Doubly)
 """
 
 import unittest
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
+from contextlib import ExitStack
 from typing import Any, List as PyList, cast
 from unittest import mock
 
@@ -13,8 +14,10 @@ import WinCopies.Collections.Linked.Enumeration as LinkedEnumeration
 from WinCopies import Abstract
 from WinCopies.Collections import Generator, EnumerationOrder
 from WinCopies.Collections.Abstraction.Collection import CreateList
+from WinCopies.Collections.Core import ICountable
 from WinCopies.Collections.Enumeration.Core import IEnumerator
 from WinCopies.Collections.Extensions.Enumeration import ResumableTupleEnumerator
+from WinCopies.Collections.Generation.Iteration import IIterator
 from WinCopies.Collections.Linked.Doubly import IReadOnlyList
 from WinCopies.Collections.Linked.Doubly.Core import IReadWriteList
 from WinCopies.Collections.Linked.Doubly.Node import INode, DoublyLinkedNodeAbstract, DoublyLinkedNodeBase
@@ -23,6 +26,7 @@ from WinCopies.Collections.Linked.Doubly.Welded import (
     IList, ICountableList,
     List, CountableList)
 from WinCopies.Collections.Linked.Node import ITwoWayLinkedListCookie, IEnumerableLinkedListCookie, ITwoWayEnumerableLinkedListCookie
+from WinCopies.Collections.Linked.Tree import Tree
 from WinCopies.Delegates import Self
 from WinCopies.Typing import INullable
 from WinCopies.Typing.Delegate import Method, Function, Converter, NullableSelector, IndexedValueFunction, RichOperator
@@ -923,38 +927,44 @@ _LINKED_SIDES: tuple[tuple[str, Converter[IList[int]|ICountableList[int], IList[
     ("the list", lambda items: items, False),
     ("its reversed view", lambda items: items.AsReversed(), True))
 
+type _Started = IList[int]|ICountableList[int]|Tree[int]
+
+_STARTED_SIDES: tuple[tuple[str, Converter[Iterable[int], _Started], str, Converter[Any, _Started], bool], ...] = (
+    *((kind, create, side, view, backwards) for kind, create in _LINKED_LISTS for side, view, backwards in _LINKED_SIDES),
+    ("Tree", Tree[int], "the tree", lambda items: items, False))
+"""The lists, each read from itself and from its reversed view, and the tree, which has no reversed view."""
+
 class TestALinkedEnumeratorReadsItsListWhenItStarts(unittest.TestCase):
     """Since 30cf3815, a node enumerator holds a cookie of its list and reads the first or the last node
     when it starts, not when it is built: E1 and E2 of Enumeration.6, which no bench read. The mutations
-    are made before the start, so that no invalidation is ever involved. On both doubly linked lists, and
-    on their reversed views, which start from the last node."""
+    are made before the start, so that no invalidation is ever involved. On both doubly linked lists, on
+    their reversed views, which start from the last node, and on Tree, for its flat enumeration, whose node
+    enumerator derives from NodeEnumeratorBase rather than from TwoWayNodeEnumeratorBase."""
 
     def test_an_enumerator_built_on_an_empty_list_reads_what_was_added_before_it_started(self) -> None:
-        for kind, create in _LINKED_LISTS:
-            for side, view, backwards in _LINKED_SIDES:
-                with self.subTest(type = kind, side = side):
-                    items: IList[int]|ICountableList[int] = create(())
-                    enumerator: IEnumerator[int]|None = view(items).TryGetEnumerator()
+        for kind, create, side, view, backwards in _STARTED_SIDES:
+            with self.subTest(type = kind, side = side):
+                items: _Started = create(())
+                enumerator: IEnumerator[int]|None = view(items).TryGetEnumerator()
 
-                    items.AddLast(1)
-                    items.AddLast(2)
+                items.AddLast(1)
+                items.AddLast(2)
 
-                    self.assertEqual(_read(enumerator), (2, 1) if backwards else (1, 2))
+                self.assertEqual(_read(enumerator), (2, 1) if backwards else (1, 2))
 
     def test_a_reset_reads_from_the_node_that_ends_the_list_when_it_starts_again(self) -> None:
-        for kind, create in _LINKED_LISTS:
-            for side, view, backwards in _LINKED_SIDES:
-                with self.subTest(type = kind, side = side):
-                    items: IList[int]|ICountableList[int] = create((1, 2))
-                    enumerator: IEnumerator[int] = cast(IEnumerator[int], view(items).TryGetEnumerator())
+        for kind, create, side, view, backwards in _STARTED_SIDES:
+            with self.subTest(type = kind, side = side):
+                items: _Started = create((1, 2))
+                enumerator: IEnumerator[int] = cast(IEnumerator[int], view(items).TryGetEnumerator())
 
-                    _read(enumerator)
+                _read(enumerator)
 
-                    items.AddFirst(0)
-                    items.AddLast(3)
+                items.AddFirst(0)
+                items.AddLast(3)
 
-                    self.assertTrue(enumerator.TryReset())
-                    self.assertEqual(_read(enumerator), (3, 2, 1, 0) if backwards else (0, 1, 2, 3))
+                self.assertTrue(enumerator.TryReset())
+                self.assertEqual(_read(enumerator), (3, 2, 1, 0) if backwards else (0, 1, 2, 3))
 
 def _directions(items: Any) -> tuple[PyList[Any], PyList[Any]]:
     """The values of a list read from its head forwards, then from its tail backwards."""
@@ -1156,15 +1166,30 @@ class TestTheCountableAndReversalBenchesCanFail(unittest.TestCase):
 
     def test_the_start_benches_fall_when_the_enumerator_fixes_its_nodes_at_construction(self) -> None:
         """As before 30cf3815: the node enumerator held the node it was given when it was built. Rebuilt on
-        TwoWayNodeEnumeratorBase, which every node enumerator of the doubly linked lists derives from: the
-        cookie it is given is read once, at construction."""
+        TwoWayNodeEnumeratorBase, which every node enumerator of the doubly linked lists derives from, and on
+        NodeEnumeratorBase, which that of Tree derives from, each alone: the cookie it is given is read once,
+        at construction, and the benches fall on the types whose enumerators derive from it, and only on
+        them."""
 
-        original: Any = getattr(LinkedEnumeration.TwoWayNodeEnumeratorBase, "__init__")
+        twoWay: Any = getattr(LinkedEnumeration.TwoWayNodeEnumeratorBase, "__init__")
+        oneWay: Any = getattr(LinkedEnumeration.NodeEnumeratorBase, "__init__")
 
-        def fixedAtConstruction(self: Any, cookie: ITwoWayLinkedListCookie[Any], order: EnumerationOrder = EnumerationOrder.FIFO) -> None: original(self, _FixedAtConstruction(cookie), order)
+        def fixedAtConstruction(self: Any, cookie: ITwoWayLinkedListCookie[Any], order: EnumerationOrder = EnumerationOrder.FIFO) -> None: twoWay(self, _FixedAtConstruction(cookie), order)
+        def fixedAtConstructionOneWay(self: Any, cookie: ITwoWayLinkedListCookie[Any]) -> None: oneWay(self, _FixedAtConstruction(cookie))
+
+        rebuilt: tuple[tuple[type, Any, set[str]], ...] = (
+            (LinkedEnumeration.TwoWayNodeEnumeratorBase, fixedAtConstruction, {"List", "CountableList"}),
+            (LinkedEnumeration.NodeEnumeratorBase, fixedAtConstructionOneWay, {"Tree"}))
 
         for name in ("test_an_enumerator_built_on_an_empty_list_reads_what_was_added_before_it_started", "test_a_reset_reads_from_the_node_that_ends_the_list_when_it_starts_again"):
-            with self.subTest(bench = name): self.__assertFalls(TestALinkedEnumeratorReadsItsListWhenItStarts, name, LinkedEnumeration.TwoWayNodeEnumeratorBase, {"__init__": fixedAtConstruction})
+            for target, substitute, types in rebuilt:
+                with self.subTest(bench = name, base = target.__name__):
+                    self.assertTrue(_runLinkedBench(TestALinkedEnumeratorReadsItsListWhenItStarts, name).wasSuccessful(), f"{name} is expected to pass on the intact tree")
+
+                    with mock.patch.multiple(target, __init__ = substitute): broken: unittest.TestResult = _runLinkedBench(TestALinkedEnumeratorReadsItsListWhenItStarts, name)
+
+                    self.assertEqual(broken.errors, [], f"{name} fell on an error rather than on its assertions")
+                    self.assertEqual({getattr(test, "params")["type"] for test, _ in broken.failures}, types, f"{name} did not fall on the types whose enumerators derive from {target.__name__}, and only on them")
 
 class TestTheRangeRemovalBenchesCanFail(unittest.TestCase):
     """The benches of D-137 and D-144, run against the range removals as they stood before 78b92bc4:
@@ -1338,5 +1363,274 @@ class TestTheMoveBenchesCanFail(unittest.TestCase):
                 with mock.patch.multiple(DoublyLinkedNodeBase, TryMoveToTop = top, TryMoveToBottom = bottom): broken: unittest.TestResult = _runLinkedBench(TestAMovedNodeStaysInItsList, name)
 
                 self.assertFalse(broken.wasSuccessful(), f"{name} did not fall on the moves as they were")
+
+def _readNodes(enumerator: IEnumerator[Any]|None) -> tuple[Any, ...]:
+    """The values of the nodes that a node enumerator reads."""
+
+    found: PyList[Any] = []
+
+    if enumerator is not None:
+        while enumerator.TryMoveNext(): found.append(enumerator.GetCurrent().GetValue())
+
+    return tuple(found)
+
+_REVERSED_NODE_PATHS: tuple[tuple[str, Converter[IList[int]|ICountableList[int], IEnumerator[Any]|None]], ...] = (
+    ("TryGetNodeEnumerator()", lambda items: items.TryGetNodeEnumerator()),
+    ("TryGetResumableNodeEnumerator()", lambda items: items.TryGetResumableNodeEnumerator()),
+    ("AsNodeEnumerable()", lambda items: items.AsNodeEnumerable().TryGetEnumerator()))
+
+def _resumed(items: IList[int]|ICountableList[int]) -> tuple[object, ...]:
+    """What the resumable node enumerator of a list reads through the sequence of Enumeration 8.6 §2.2:
+    two steps, a cursor placed and a step, the resumption at the cursor and a step, the return of the
+    cursor to the top and a step; then whether it steps past the end."""
+
+    enumerator: Any = items.TryGetResumableNodeEnumerator()
+    read: PyList[object] = []
+
+    def current() -> None:
+        read.append(enumerator.GetCurrent().GetValue())
+    def step() -> None:
+        enumerator.MoveNext()
+        current()
+
+    enumerator.MoveNext()
+    step()
+
+    cursor: Any = enumerator.PlaceCursor()
+
+    step()
+    enumerator.Resume(cursor)
+    current()
+    step()
+    enumerator.MoveToTop(cursor)
+    current()
+    step()
+
+    return (*read, enumerator.MoveNext())
+
+class TestTheNodesOfAReversedListAreReadBackwards(unittest.TestCase):
+    """D-145. The node enumerators of a reversed view were built without an order, so they read its
+    source forwards: the reversed view of [1, 2, 3] read [3, 2, 1] by value, but [1, 2, 3] by node, from
+    TryGetNodeEnumerator(), TryGetResumableNodeEnumerator() and AsNodeEnumerable(), on both welded
+    lists. Since 9d58d94a, the four factories of the reversed views build them with
+    EnumerationOrder.LIFO (Enumeration 8.6 §2.2)."""
+
+    def test_its_node_enumerators_read_the_list_backwards(self) -> None:
+        for kind, create in _LINKED_LISTS:
+            for path, obtain in _REVERSED_NODE_PATHS:
+                for count in range(5):
+                    with self.subTest(type = kind, path = path, count = count): self.assertEqual(_readNodes(obtain(create(range(count)).AsReversed())), tuple(reversed(range(count))), f"the nodes of the reversed {kind} of {tuple(range(count))}, read from {path}, come in another order")
+
+    def test_its_resumable_enumerator_behaves_as_in_the_direct_order(self) -> None:
+        """The reversed view of [1, 2, 3, 4] against the direct order of [4, 3, 2, 1], operation by
+        operation, cursors included: both read 3, 2, 3, 2, 2, 1, then end."""
+
+        for kind, create in _LINKED_LISTS:
+            with self.subTest(type = kind):
+                self.assertEqual(_resumed(create((4, 3, 2, 1))), (3, 2, 3, 2, 2, 1, False), f"the resumable node enumerator of the {kind} of (4, 3, 2, 1) reads another sequence")
+                self.assertEqual(_resumed(create((1, 2, 3, 4)).AsReversed()), (3, 2, 3, 2, 2, 1, False), f"the resumable node enumerator of the reversed {kind} of (1, 2, 3, 4) does not read as in the direct order")
+
+class TestTheViewsOfAReversedListFollowIt(unittest.TestCase):
+    """D-146. The read-only view and the node enumerable of a reversed CountableList were built over the
+    inner list of its source rather than over the reversed view: CountableList.AsReversed().AsReadOnly()
+    and AsReversed().AsNodeEnumerable() read [1, 2, 3] forwards, where those of List read it backwards.
+    Since cfd3fb40, the reversed countable view builds its enumeration cookie over itself, as the
+    reversed List does (Enumeration 8.6 §2.1). Both welded lists are read, so that they are seen to
+    agree."""
+
+    def test_its_read_only_view_and_its_node_enumerable_read_the_list_backwards(self) -> None:
+        for kind, create in _LINKED_LISTS:
+            for count in range(5):
+                with self.subTest(type = kind, count = count):
+                    reversedItems: IList[int]|ICountableList[int] = create(range(count)).AsReversed()
+                    backward: tuple[int, ...] = tuple(reversed(range(count)))
+
+                    self.assertEqual(tuple(reversedItems.AsReadOnly().AsIterable()), backward, f"the read-only view of the reversed {kind} of {tuple(range(count))} reads another sequence")
+                    self.assertEqual(tuple(node.GetValue() for node in reversedItems.AsNodeEnumerable().AsIterable()), backward, f"the node enumerable of the reversed {kind} of {tuple(range(count))} reads another sequence")
+
+_READ_ONLY_REVERSALS: tuple[tuple[str, Converter[IList[int]|ICountableList[int], Any], tuple[int, ...]], ...] = (
+    ("AsReadOnly().AsReversed()", lambda items: items.AsReadOnly().AsReversed(), (3, 2, 1)),
+    ("AsReversed().AsReadOnly().AsReversed()", lambda items: items.AsReversed().AsReadOnly().AsReversed(), (1, 2, 3)),
+    ("AsReadOnly().AsReversed().AsReversed()", lambda items: items.AsReadOnly().AsReversed().AsReversed(), (1, 2, 3)))
+"""The paths that reverse a read-only view, each with what it reads over [1, 2, 3]."""
+_WRITERS: tuple[str, ...] = ("AddFirst", "AddLast", "TryRemoveFirst", "TryRemoveLast", "Clear")
+
+def _end(found: INullable[int]) -> int|None:
+    return found.GetValue() if found.HasValue() else None
+
+class TestAReversedReadOnlyViewAgreesWithItsEnds(unittest.TestCase):
+    """D-147, and a fifth defect found on the way. The reversed view of a read-only view took its ends
+    from the list it wrapped and its order from the source of that list: over [1, 2, 3],
+    AsReversed().AsReadOnly().AsReversed() read [3, 2, 1], with 1 first and 3 last. Reversed again, it
+    gave back the list it wrapped: AsReadOnly().AsReversed().AsReversed() was the writable list itself,
+    and for CountableList its private inner list. Since 731c5ff5, the reversed view of a read-only view
+    is the read-only view of the reversed view, so the paths meet on the same views (Enumeration 8.6
+    §3.2)."""
+
+    def test_each_path_reads_in_the_order_of_its_ends(self) -> None:
+        for kind, create in _LINKED_LISTS:
+            for path, obtain, expected in _READ_ONLY_REVERSALS:
+                with self.subTest(type = kind, path = path):
+                    view: Any = obtain(create((1, 2, 3)))
+
+                    self.assertEqual((tuple(view.AsIterable()), _end(view.TryGetFirst()), _end(view.TryGetLast())), (expected, expected[0], expected[-1]), f"{path} of the {kind} of (1, 2, 3) does not read from its first item to its last")
+
+    def test_each_path_stays_read_only(self) -> None:
+        for kind, create in _LINKED_LISTS:
+            for path, obtain, _ in _READ_ONLY_REVERSALS:
+                with self.subTest(type = kind, path = path):
+                    items: IList[int]|ICountableList[int] = create((1, 2, 3))
+                    view: Any = obtain(items)
+
+                    self.assertIsNot(view, items, f"{path} of the {kind} gave back the list itself")
+                    self.assertEqual(tuple(member for member in _WRITERS if hasattr(view, member)), (), f"{path} of the {kind} can write")
+
+    def test_the_paths_meet_on_the_same_views(self) -> None:
+        """AsReadOnly().AsReversed() is AsReversed().AsReadOnly(), and AsReadOnly().AsReversed().AsReversed()
+        is AsReadOnly()."""
+
+        for kind, create in _LINKED_LISTS:
+            with self.subTest(type = kind):
+                items: IList[int]|ICountableList[int] = create((1, 2, 3))
+
+                self.assertIs(items.AsReadOnly().AsReversed(), items.AsReversed().AsReadOnly(), f"the reversed view of the read-only view of the {kind} is not the read-only view of its reversed view")
+                self.assertIs(items.AsReadOnly().AsReversed().AsReversed(), items.AsReadOnly(), f"the read-only view of the {kind}, reversed twice, is not that read-only view")
+
+_FILTERS: tuple[tuple[str, Callable[[int], bool], tuple[int, ...]], ...] = (
+    ("every item", lambda value: True, (3, 2, 1, 0)),
+    ("the odd items", lambda value: value % 2 == 1, (3, 1)))
+"""The filters that the generators are read through, each with what it yields over [3, 2, 1, 0]."""
+_GENERATORS: tuple[tuple[str, bool], ...] = (("AsGenerator()", False), ("AsNodeGenerator()", True))
+_BACKWARDS: tuple[tuple[str, Callable[[IList[int]|ICountableList[int], bool], IIterator[Any]]], ...] = (
+    ("its reversed view", lambda items, nodes: items.AsReversed().AsNodeGenerator() if nodes else items.AsReversed().AsGenerator()),
+    ("EnumerationOrder.LIFO", lambda items, nodes: items.AsNodeGenerator(EnumerationOrder.LIFO) if nodes else items.AsGenerator(EnumerationOrder.LIFO)))
+"""The two ways of consuming a list backwards: from its reversed view, and in the LIFO order, which
+delegates to it."""
+
+def _generated(generator: IIterator[Any], predicate: Callable[[int], bool], nodes: bool) -> tuple[int, ...]:
+    """What a generator of the welded lists yields through a filter, the values of the nodes for a node
+    generator."""
+
+    if nodes: return tuple(node.GetValue() for node in generator.Include(lambda node: predicate(node.GetValue())))
+
+    return tuple(generator.Include(predicate))
+
+class TestTheGeneratorsOfAReversedListWalkBackwards(unittest.TestCase):
+    """D-148. The consuming generators of a reversed view started from the last node of its source and
+    walked by GetNext(), which finds none there: over [0, 1, 2, 3], AsGenerator() of the reversed view
+    yielded [3] and left [2, 1, 0], and so did AsGenerator(EnumerationOrder.LIFO) of the list, which
+    delegates to it, and the count of CountableList stayed at 3. Since 2b24e54d, the reversed views walk
+    by GetPrevious(), and their generators behave as those of the direct order over [3, 2, 1, 0],
+    filtered or not, the count included (Enumeration 8.6 §3.1)."""
+
+    def test_its_generators_yield_and_leave_as_in_the_direct_order(self) -> None:
+        for kind, create in _LINKED_LISTS:
+            for generator, nodes in _GENERATORS:
+                for way, obtain in _BACKWARDS:
+                    for selection, predicate, expected in _FILTERS:
+                        with self.subTest(type = kind, generator = generator, way = way, selection = selection):
+                            items: IList[int]|ICountableList[int] = create((0, 1, 2, 3))
+                            direct: IList[int]|ICountableList[int] = create((3, 2, 1, 0))
+                            reference: tuple[int, ...] = _generated(direct.AsNodeGenerator() if nodes else direct.AsGenerator(), predicate, nodes)
+
+                            self.assertEqual((_generated(obtain(items, nodes), predicate, nodes), reference), (expected, expected), f"{generator} of the {kind} of (0, 1, 2, 3), through {way}, does not yield {selection} as in the direct order")
+                            self.assertEqual(tuple(items.AsReversed().AsIterable()), tuple(direct.AsIterable()), f"{generator} of the {kind} of (0, 1, 2, 3), through {way}, leaves another sequence than in the direct order")
+
+                            if isinstance(items, ICountable) and isinstance(direct, ICountable): self.assertEqual(items.GetCount(), direct.GetCount(), f"{generator} of the {kind} of (0, 1, 2, 3), through {way}, leaves another count than in the direct order")
+
+class _ReversedReadOnlyAsBefore:
+    """The reversed view of a read-only view as _ReversedReadOnlyList stood before 731c5ff5, reduced to
+    what the benches read: its ends were those of the list it wrapped, swapped; it enumerated the source
+    of that list backwards, whatever that list was; and reversed again, it gave that list back. The
+    class was removed by 8d6806dc, and the cookies that it read the source through by 67ab91fc."""
+
+    def __init__(self, items: Any) -> None:
+        self.__items: Any = items
+        self.__source: Any = items._GetInnerList() if isinstance(items, getattr(Welded, "_ReversedReadOnlyListAbstract")) else items
+
+    def TryGetFirst(self) -> Any: return self.__items.TryGetLast()
+    def TryGetLast(self) -> Any: return self.__items.TryGetFirst()
+    def AsIterable(self) -> Iterable[Any]:
+        values: PyList[Any] = list(self.__source.AsIterable())
+
+        values.reverse()
+
+        return values
+    def AsReversed(self) -> Any: return self.__items
+
+def _unordered(enumerator: str) -> Any:
+    """A factory of node enumerators of a reversed view, as before 9d58d94a: without an order."""
+
+    built: Any = getattr(Welded, enumerator)
+
+    def unordered(self: Any, cookie: Any) -> Any:
+        return built(cookie)
+
+    return unordered
+
+class TestTheReversedViewBenchesCanFail(unittest.TestCase):
+    """The benches of D-145 to D-148, run against the code as it stood before their fix: green on the
+    intact tree, red on the rebuilt one, on their assertions rather than on an error, and on the types
+    where the defect lies, and only on them. A class is reached by name when private."""
+
+    def __assertFallsOn(self, bench: type[unittest.TestCase], rebuilt: tuple[tuple[Any, dict[str, Any]], ...], types: set[str]) -> None:
+        for name in unittest.defaultTestLoader.getTestCaseNames(bench):
+            with self.subTest(bench = name):
+                self.assertTrue(_runLinkedBench(bench, name).wasSuccessful(), f"{name} is expected to pass on the intact tree")
+
+                with ExitStack() as patches:
+                    for target, members in rebuilt: patches.enter_context(mock.patch.multiple(target, **members))
+
+                    broken: unittest.TestResult = _runLinkedBench(bench, name)
+
+                self.assertEqual(broken.errors, [], f"{name} fell on an error rather than on its assertions")
+                self.assertEqual({getattr(test, "params")["type"] for test, _ in broken.failures}, types, f"{name} did not fall on the types where the rebuilt defect lies, and only on them")
+
+    def test_the_node_benches_fall_when_the_reversed_views_build_their_node_enumerators_without_an_order(self) -> None:
+        """As before 9d58d94a (D-145): the four factories of the reversed views, in _ReversedList and
+        _ReversedCountableListBase."""
+
+        rebuilt: tuple[tuple[Any, dict[str, Any]], ...] = (
+            (getattr(Welded, "_ReversedList"), {"_GetNodeEnumerator": _unordered("DoublyLinkedNodeEnumerator"), "_GetResumableNodeEnumerator": _unordered("ResumableDoublyLinkedNodeEnumerator")}),
+            (getattr(Welded, "_ReversedCountableListBase"), {"_GetNodeEnumerator": _unordered("CountableLinkedListNodeEnumerator"), "_GetResumableNodeEnumerator": _unordered("ResumableCountableLinkedListNodeEnumerator")}))
+
+        self.__assertFallsOn(TestTheNodesOfAReversedListAreReadBackwards, rebuilt, {"List", "CountableList"})
+
+    def test_the_view_bench_falls_when_the_reversed_countable_view_builds_its_cookie_over_its_source(self) -> None:
+        """As before cfd3fb40 (D-146): _ReversedCountableListBase built its enumeration cookie over the
+        inner list of its source. The reversed List was right: only CountableList falls."""
+
+        readOnly: Any = getattr(Welded, "_ReadOnlyCountableEnumerableListBase")
+
+        def overItsSource(self: Any, cookie: Any) -> Any: return readOnly(self._GetInnerList(), cookie)
+
+        self.__assertFallsOn(TestTheViewsOfAReversedListFollowIt, ((getattr(Welded, "_ReversedCountableListBase"), {"_CreateEnumerationCookie": overItsSource}),), {"CountableList"})
+
+    def test_the_read_only_benches_fall_on_the_reversed_read_only_view_as_it_was(self) -> None:
+        """As before 731c5ff5 (D-147 and the fifth defect): the two updaters that build the reversed view
+        of a read-only view build _ReversedReadOnlyAsBefore instead. Each bench falls on its own path:
+        the order on the second, the writable list on the third, the identities on both."""
+
+        def asBefore(attribute: str) -> Any:
+            def build(self: Any) -> Any:
+                return _ReversedReadOnlyAsBefore(getattr(self, attribute))
+
+            return build
+
+        rebuilt: tuple[tuple[Any, dict[str, Any]], ...] = (
+            (getattr(Welded, "_ReversedReadOnlyListUpdater"), {"_GetValue": asBefore("_ReversedReadOnlyListUpdater__items")}),
+            (getattr(Welded, "_ReversedReadOnlyCountableListUpdater"), {"_GetValue": asBefore("_ReversedReadOnlyCountableListUpdater__items")}))
+
+        self.__assertFallsOn(TestAReversedReadOnlyViewAgreesWithItsEnds, rebuilt, {"List", "CountableList"})
+
+    def test_the_generator_bench_falls_when_the_reversed_views_walk_forwards(self) -> None:
+        """As before 2b24e54d (D-148): the three _GetNextNode() of the reversed views answering GetNext(),
+        in _ReversedList, _ReversedCountableListBase and _ReversedCountableList."""
+
+        def forwards(self: Any, node: Any) -> Any: return node.GetNext()
+
+        rebuilt: tuple[tuple[Any, dict[str, Any]], ...] = tuple((getattr(Welded, name), {"_GetNextNode": forwards}) for name in ("_ReversedList", "_ReversedCountableListBase", "_ReversedCountableList"))
+
+        self.__assertFallsOn(TestTheGeneratorsOfAReversedListWalkBackwards, rebuilt, {"List", "CountableList"})
 
 if __name__ == '__main__': unittest.main()
