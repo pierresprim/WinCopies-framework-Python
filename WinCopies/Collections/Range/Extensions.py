@@ -1,5 +1,5 @@
 from collections.abc import Container, Iterable
-from typing import SupportsIndex, overload
+from typing import cast, overload, SupportsIndex
 
 from WinCopies.Collections.Abstraction.Mapping import Set
 from WinCopies.Collections.Core import IList as IListBase
@@ -153,9 +153,8 @@ def SetOrderedValue[T: HashableProtocol](lst: IListBase[T], s: set[T], index: in
 def SetOrderedItems[T: HashableProtocol](lst: IListBase[T], s: set[T], index: SupportsIndex, value: T) -> None:
     ...
 @overload
-def SetOrderedItems[T: HashableProtocol](lst: IListBase[T], s: set[T], index: slice, value: Iterable[T]) -> None:
+def SetOrderedItems[T: HashableProtocol](lst: IList[T], s: set[T], index: slice, value: Iterable[T]) -> None:
     ...
 
 def SetOrderedItems[T: HashableProtocol](lst: IListBase[T], s: set[T], index: SupportsIndex|slice, value: T|Iterable[T]) -> None:
-    if isinstance(index, SupportsIndex): SetOrderedValue(lst, s, GetSequenceIndex(index, lst.GetCount()), value) # type: ignore
-    else: SetOrderedValues(lst, s, index, value) # type: ignore
+    SetOrderedValue(lst, s, GetSequenceIndex(index, lst.GetCount()), cast(T, value)) if isinstance(index, SupportsIndex) else SetOrderedValues(cast(IList[T], lst), s, index, cast(Iterable[T], value))

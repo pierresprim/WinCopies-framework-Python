@@ -659,11 +659,9 @@ class ISortedTuple[T: SupportsEqualityAndRichComparison](ITuple[T]):
         return self.TryBisectWithKey(item, converter, right).GetKey()
     
     @overload
-    def ContainsValue(self, value: T, converter: None = None) -> bool:
-        ...
+    def ContainsValue(self, value: T, converter: None = None) -> bool: ...
     @overload
-    def ContainsValue[_T: SupportsEqualityAndRichComparison](self, value: _T, converter: Converter[T, _T]) -> bool:
-        ...
+    def ContainsValue[_T: SupportsEqualityAndRichComparison](self, value: _T, converter: Converter[T, _T]) -> bool: ...
     
     @final
     def ContainsValue[_T: SupportsEqualityAndRichComparison](self, value: T|_T, converter: Converter[T, _T]|None = None) -> bool:

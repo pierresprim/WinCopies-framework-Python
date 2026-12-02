@@ -19,7 +19,7 @@ import unittest
 
 from collections.abc import Callable, Generator, Iterable, Iterator, Sequence
 from contextlib import nullcontext
-from typing import Any
+from typing import overload, Any
 from unittest import mock
 
 import WinCopies.Collections.Abstraction.Mapping.Extensions as MappingExtensions
@@ -35,7 +35,7 @@ from WinCopies.Collections.Extensions import IEquatableTuple
 from WinCopies.Collections.Iteration import IncludeWhileTrue
 from WinCopies.Collections.Iteration.Enumeration import IZipInfo
 from WinCopies.Typing import INullable, InvalidOperationError, GetNullValue, GetNullable, GetNullableValue
-from WinCopies.Typing.Delegate import Method, Converter
+from WinCopies.Typing.Delegate import Method, Converter, NullableConverter
 from WinCopies.Typing.Pairing import IKeyValuePair, CreateDualResult
 
 type _Items = IEnumerable[int]|Iterable[int]
@@ -294,7 +294,12 @@ def _areEqualsAsAtE69a028[T1, T2](x: IEnumerable[T1]|Iterable[T1], y: IEnumerabl
                                                          or (isinstance(y, Sequence) and sequenceEquals(x, y))))
             or iterableEquals(x, y))
 
-def _enumeratorOf(items: Iterable[Any]|IEnumerable[Any]) -> IEnumerator[Any]|None:
+@overload
+def _enumeratorOf[T](items: Iterator[T]|Iterable[T]) -> IEnumerator[T]: ...
+@overload
+def _enumeratorOf[T](items: IEnumerable[T]) -> IEnumerator[T]|None: ...
+
+def _enumeratorOf[T](items: Iterator[T]|Iterable[T]|IEnumerable[T]) -> IEnumerator[T]|None:
     """How TryZip obtained y's enumerator up to b3586b93, unchanged by every commit rebuilt below.
     b3586b93 takes GetEnumerator() for an IEnumerable, in a branch placed before the Iterable one."""
 
@@ -373,7 +378,7 @@ def _tryZipAsAtD4c9197(x: Iterable[Any]|IEnumerable[Any]|None, y: Iterable[Any]|
 
     return None if enumerator is None else pairs(enumerator)
 
-def _tryZipHolding(contextOf: Callable[[Any, IEnumerator[Any]], Any], enumeratorOf: Callable[[Any], IEnumerator[Any]|None] = _enumeratorOf) -> Any:
+def _tryZipHolding(contextOf: Callable[[Any, IEnumerator[Any]], Any], enumeratorOf: NullableConverter[Any, IEnumerator[Any]] = _enumeratorOf) -> Any:
     """TryZip with its report as it is today, holding during the zip the context that contextOf gives
     for y and for the enumerator that the zip advances. The code before b3586b93 and the drafts of
     that commit differ only there, and in how they obtain the enumerator of y."""
