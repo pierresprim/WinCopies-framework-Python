@@ -1,7 +1,7 @@
 from abc import abstractmethod
 from collections.abc import Iterable as SystemIterable, Iterator as SystemIterator, Sized, Collection, Sequence, Mapping
 from types import TracebackType
-from typing import final, Any, NoReturn, Self
+from typing import overload, final, Any, NoReturn, Self
 
 from WinCopies import IInterface, IContextManager, Abstract
 from WinCopies.Collections import Generator as _Generator
@@ -892,7 +892,7 @@ class IterableAbstract[TItem, TIterable](Enumerable[TItem], _IterableBase[TItem]
         Returns:
             An enumerator over the items, or None if there is nothing to enumerate, including when the iterable is an enumerator empty by design.
         """
-        enumerator: IEnumerator[TItem]|None = TryAsEnumerator(self._TryGetIterator())
+        enumerator: IEnumerator[TItem]|None = AsEnumerator(self._TryGetIterator())
 
         return None if enumerator is None or enumerator.GetStatus().GetResult() == IterationResult.NoData else enumerator
 class IterableBase[T](IterableAbstract[T, SystemIterable[T]]):
@@ -962,7 +962,7 @@ class IteratorProvider[T](IteratorProviderBase[T]):
     def _TryGetIterator(self) -> SystemIterator[T]|None: return self.__iteratorProvider()
     
     @final
-    def TryGetEnumerator(self) -> IEnumerator[T]|None: return TryAsEnumerator(self._TryGetIterator())
+    def TryGetEnumerator(self) -> IEnumerator[T]|None: return AsEnumerator(self._TryGetIterator())
 
     @final
     def GetIterationContext(self) -> IIterationContext[T]: return GetIterationContext(self._TryGetIterator(), True)
@@ -1009,35 +1009,65 @@ def TryGetEnumerator[T](enumerable: IEnumerable[T]|None) -> IEnumerator[T]|None:
 def GetIterator[T](iterator: SystemIterator[T]|None) -> SystemIterator[T]:
     return GetEmptyEnumerator().AsIterator() if iterator is None else iterator # pyright: ignore[reportUnknownVariableType]
 
-def AsEnumerable[T](iterable: IEnumerable[T]|SystemIterable[T]) -> IEnumerable[T]:
-    return iterable if isinstance(iterable, IEnumerable) else Iterable[T](iterable)
-def TryAsEnumerable[T](iterable: IEnumerable[T]|SystemIterable[T]|None) -> IEnumerable[T]|None:
-    return None if iterable is None else AsEnumerable(iterable)
+@overload
+def AsEnumerable[T](iterable: IEnumerable[T]|SystemIterable[T]) -> IEnumerable[T]: ...
+@overload
+def AsEnumerable(iterable: None) -> None: ...
 
-def AsIterable[T](enumerable: IEnumerable[T]|SystemIterable[T]) -> SystemIterable[T]:
-    return enumerable if isinstance(enumerable, SystemIterable) else enumerable.AsIterable()
-def TryAsIterable[T](enumerable: IEnumerable[T]|SystemIterable[T]|None) -> SystemIterable[T]|None:
-    return None if enumerable is None else AsIterable(enumerable)
+def AsEnumerable[T](iterable: IEnumerable[T]|SystemIterable[T]|None) -> IEnumerable[T]|None:
+    match iterable:
+        case None: return None
+        case IEnumerable(): return iterable
+        case _: return Iterable[T](iterable)
 
-def AsEnumerator[T](iterator: IEnumerator[T]|SystemIterator[T]) -> IEnumerator[T]:
-    return iterator if isinstance(iterator, IEnumerator) else Iterator[T](iterator)
-def TryAsEnumerator[T](iterator: IEnumerator[T]|SystemIterator[T]|None) -> IEnumerator[T]|None:
-    return None if iterator is None else AsEnumerator(iterator)
+@overload
+def AsIterable[T](enumerable: IEnumerable[T]|SystemIterable[T]) -> SystemIterable[T]: ...
+@overload
+def AsIterable(enumerable: None) -> None: ...
 
-def AsIterator[T](enumerator: IEnumerator[T]|SystemIterator[T]) -> SystemIterator[T]:
-    return enumerator if isinstance(enumerator, SystemIterator) else enumerator.AsIterator()
-def TryAsIterator[T](enumerator: IEnumerator[T]|SystemIterator[T]|None) -> SystemIterator[T]|None:
-    return None if enumerator is None else AsIterator(enumerator)
+def AsIterable[T](enumerable: IEnumerable[T]|SystemIterable[T]|None) -> SystemIterable[T]|None:
+    match enumerable:
+        case None: return None
+        case SystemIterable(): return enumerable
+        case _: return enumerable.AsIterable()
 
-def CreateIteratorProvider[T](iteratorProvider: Function[SystemIterator[T]|None]) -> Enumerable[T]:
-    return IteratorProvider[T](iteratorProvider)
-def TryCreateIteratorProvider[T](iteratorProvider: Function[SystemIterator[T]|None]|None) -> Enumerable[T]|None:
-    return None if iteratorProvider is None else CreateIteratorProvider(iteratorProvider)
+@overload
+def AsEnumerator[T](iterator: IEnumerator[T]|SystemIterator[T]) -> IEnumerator[T]: ...
+@overload
+def AsEnumerator(iterator: None) -> None: ...
 
-def CreateEnumeratorProvider[T](enumeratorProvider: Function[IEnumerator[T]|None]) -> Enumerable[T]:
-    return EnumeratorProvider[T](enumeratorProvider)
-def TryCreateEnumeratorProvider[T](enumeratorProvider: Function[IEnumerator[T]|None]|None) -> Enumerable[T]|None:
-    return None if enumeratorProvider is None else CreateEnumeratorProvider(enumeratorProvider)
+def AsEnumerator[T](iterator: IEnumerator[T]|SystemIterator[T]|None) -> IEnumerator[T]|None:
+    match iterator:
+        case None: return None
+        case IEnumerator(): return iterator
+        case _: return Iterator[T](iterator)
+
+@overload
+def AsIterator[T](enumerator: IEnumerator[T]|SystemIterator[T]) -> SystemIterator[T]: ...
+@overload
+def AsIterator(enumerator: None) -> None: ...
+
+def AsIterator[T](enumerator: IEnumerator[T]|SystemIterator[T]|None) -> SystemIterator[T]|None:
+    match enumerator:
+        case None: return None
+        case SystemIterator(): return enumerator
+        case _: return enumerator.AsIterator()
+
+@overload
+def CreateIteratorProvider[T](iteratorProvider: Function[SystemIterator[T]|None]) -> Enumerable[T]: ...
+@overload
+def CreateIteratorProvider(iteratorProvider: None) -> None: ...
+
+def CreateIteratorProvider[T](iteratorProvider: Function[SystemIterator[T]|None]|None) -> Enumerable[T]|None:
+    return None if iteratorProvider is None else IteratorProvider[T](iteratorProvider)
+
+@overload
+def CreateEnumeratorProvider[T](enumeratorProvider: Function[IEnumerator[T]|None]) -> Enumerable[T]: ...
+@overload
+def CreateEnumeratorProvider(enumeratorProvider: None) -> None: ...
+
+def CreateEnumeratorProvider[T](enumeratorProvider: Function[IEnumerator[T]|None]|None) -> Enumerable[T]|None:
+    return None if enumeratorProvider is None else EnumeratorProvider[T](enumeratorProvider)
 
 def CreateCountableIterable[T](items: Collection[T]) -> ICountableEnumerable[T]:
     return CountableIterable[T](items)

@@ -1,5 +1,5 @@
 from collections.abc import Iterable, Iterator
-from typing import Final
+from typing import overload, Final
 
 from WinCopies.Collections import Generator
 from WinCopies.Collections.Enumeration import GetIterationContext
@@ -11,17 +11,29 @@ from WinCopies.Typing.Pairing import DualResult, CreateDualResult
 
 _NONE: Final = object()
 
-def Loop[T](items: Iterable[T], action: Method[T]) -> bool:
+@overload
+def Loop[T](items: Iterable[T], action: Method[T]) -> bool: ...
+@overload
+def Loop[T](items: None, action: Method[T]) -> None: ...
+
+def Loop[T](items: Iterable[T]|None, action: Method[T]) -> bool|None:
+    if items is None: return None
+
     item: object = _NONE
 
     with GetIterationContext(items) as context:
         for item in context.AsIterator(): action(item)
 
     return item is not _NONE
-def TryLoop[T](items: Iterable[T]|None, action: Method[T]) -> bool|None:
-    return None if items is None else Loop(items, action)
 
-def Enumerate[T](items: Iterable[T]) -> DualResult[Iterator[T], Function[bool]]:
+@overload
+def Enumerate[T](items: Iterable[T]) -> DualResult[Iterator[T], Function[bool]]: ...
+@overload
+def Enumerate(items: None) -> None: ...
+
+def Enumerate[T](items: Iterable[T]|None) -> DualResult[Iterator[T], Function[bool]]|None:
+    if items is None: return None
+    
     item: object = _NONE
 
     def loop() -> Generator[T]:
@@ -31,43 +43,47 @@ def Enumerate[T](items: Iterable[T]) -> DualResult[Iterator[T], Function[bool]]:
             for item in context.AsIterator(): yield item
 
     return CreateDualResult(loop(), lambda: item is not _NONE)
-def TryEnumerate[T](items: Iterable[T]|None) -> DualResult[Iterator[T], Function[bool]]|None:
-    return None if items is None else Enumerate(items)
 
-def Iterate[T](items: Iterable[T], action: Method[Iterable[T]], firstAction: Predicate[T]|None) -> bool:
-    def enumerate() -> bool:
-        item: object = _NONE
+@overload
+def Iterate[T](items: Iterable[T], action: Method[Iterable[T]], firstAction: Predicate[T]|None) -> bool: ...
+@overload
+def Iterate[T](items: None, action: Method[Iterable[T]], firstAction: Predicate[T]|None) -> None: ...
 
-        def loop() -> Generator[T]:
-            nonlocal item
+def Iterate[T](items: Iterable[T]|None, action: Method[Iterable[T]], firstAction: Predicate[T]|None) -> bool|None:
+    def iterate(items: Iterable[T]) -> bool:
+        def enumerate() -> bool:
+            item: object = _NONE
 
-            with GetIterationContext(items) as context:
-                for item in context.AsIterator(): yield item
+            def loop() -> Generator[T]:
+                nonlocal item
 
-        action(loop())
+                with GetIterationContext(items) as context:
+                    for item in context.AsIterator(): yield item
 
-        return item is not _NONE
+            action(loop())
 
-    def iterate(firstAction: Predicate[T]) -> bool:
-        def iterate(first: T) -> bool:
-            if firstAction(first):
-                action(PrependItem(items, first))
+            return item is not _NONE
 
-                return True
+        def iterate(firstAction: Predicate[T]) -> bool:
+            def iterate(first: T) -> bool:
+                if firstAction(first):
+                    action(PrependItem(items, first))
 
-            return False
+                    return True
 
-        nonlocal items
+                return False
 
-        first: INullable[T] = GetFirst(items := iter(items))
-        
-        return first.HasValue() and iterate(first.GetValue())
+            nonlocal items
 
-    return enumerate() if firstAction is None else iterate(firstAction)
-def TryIterate[T](items: Iterable[T]|None, action: Method[Iterable[T]], firstAction: Predicate[T]|None) -> bool|None:
-    return None if items is None else Iterate(items, action, firstAction)
+            first: INullable[T] = GetFirst(items := iter(items))
+            
+            return first.HasValue() and iterate(first.GetValue())
 
-def ForEachItemUntil[T](items: Iterable[T], predicate: Predicate[T]) -> bool|None:
+        return enumerate() if firstAction is None else iterate(firstAction)
+
+    return None if items is None else iterate(items)
+
+def ForEachItemUntil[T](items: Iterable[T], predicate: Predicate[T], safe: bool|Method[bool] = False) -> bool|None:
     """
     Iterates over items until the given predicate returns True.
 
@@ -92,7 +108,7 @@ def __ProcessSafe(func: Predicate[Method[Exception]], finalizer: Method[bool]|No
     exceptions: IExceptionGroupBuilder = ExceptionGroupBuilder()
     
     result: bool = func(exceptions.Push)
-
+    
     if finalizer is not None: finalizer(exceptions.HasItems())
 
     exceptions.TryThrow()
@@ -108,12 +124,18 @@ def IterateSafe(iterator: Predicate[Action], action: Action, safe: bool|Method[b
         return __ProcessSafe(lambda onError: iterator(lambda: process(onError)), finalizer)
     
     return (iterate() if safe else iterator(action)) if isinstance(safe, bool) else iterate(safe)
-def EnumerateSafe[T](items: Iterable[T], action: Method[T], safe: bool|Method[bool]) -> bool:
-    def iterate(finalizer: Method[bool]|None = None) -> bool:
+
+@overload
+def EnumerateSafe[T](items: Iterable[T], action: Method[T], safe: bool|Method[bool]) -> bool: ...
+@overload
+def EnumerateSafe[T](items: None, action: Method[T], safe: bool|Method[bool]) -> None: ...
+
+def EnumerateSafe[T](items: Iterable[T]|None, action: Method[T], safe: bool|Method[bool]) -> bool|None:
+    def iterate(items: Iterable[T], finalizer: Method[bool]|None = None) -> bool:
         def process(item: T, onError: Method[Exception]) -> None:
             try: action(item)
             except Exception as e: onError(e)
 
         return __ProcessSafe(lambda onError: Loop(items, lambda item: process(item, onError)), finalizer)
 
-    return (iterate() if safe else Loop(items, action)) if isinstance(safe, bool) else iterate(safe)
+    return None if items is None else (iterate(items) if safe else Loop(items, action)) if isinstance(safe, bool) else iterate(items, safe)

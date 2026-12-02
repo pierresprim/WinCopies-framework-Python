@@ -233,8 +233,7 @@ class InvalidationNotifier(Abstract, IInvalidationNotifierProvider):
         Raises:
             Exception: The exception raised by a subscriber during the operation or the operations it played, or an ExceptionGroup of all of them.
         """
-        if self.__monitor.TryInitialize(): self.__Run(operation)
-        else: self.__queue.append(operation)
+        self.__Run(operation) if self.__monitor.TryInitialize() else self.__queue.append(operation)
 
     def __Unlink(self, node: _Node) -> None:
         """
