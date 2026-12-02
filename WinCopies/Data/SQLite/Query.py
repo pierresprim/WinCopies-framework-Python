@@ -8,7 +8,7 @@ import sqlite3
 
 
 from WinCopies import String, Abstract
-from WinCopies.Collections.Enumeration.Core import IEnumerable, ICountableEnumerable, IEnumerator, Enumerable, Iterator, TryAsIterable
+from WinCopies.Collections.Enumeration.Core import IEnumerable, ICountableEnumerable, IEnumerator, Enumerable, Iterator, AsIterable
 from WinCopies.Collections.Extensions.Mapping import IDictionary
 from WinCopies.Collections.Util import CreateList
 from WinCopies.Typing.Delegate import Action, Method, IFunction, ValueFunctionUpdater, GetDefaultFunction
@@ -40,7 +40,7 @@ class QueryResultBase(Abstract):
     
     @final
     def __ExecuteQuery(self, connection: sqlite3.Connection, query: QueryResult) -> sqlite3.Cursor:
-        return connection.execute(query.GetKey(), CreateList(TryAsIterable(query.GetValue())))
+        return connection.execute(query.GetKey(), CreateList(AsIterable(query.GetValue())))
     
     @final
     def _GetCursor(self) -> sqlite3.Cursor:

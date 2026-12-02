@@ -9,7 +9,7 @@ from WinCopies.Collections.Abstract.Enumeration import EnumerableAbstract, Enume
 from WinCopies.Collections.Abstract.Selection import ISelector, IAbstractionSetter
 from WinCopies.Collections.Abstraction.Mapping import GetSet, GetDictionary
 from WinCopies.Collections.Core import ISetter
-from WinCopies.Collections.Enumeration.Core import IEnumerable, ICountableEnumerable, IEnumerator, CountableEnumerable, TryAsEnumerator
+from WinCopies.Collections.Enumeration.Core import IEnumerable, ICountableEnumerable, IEnumerator, CountableEnumerable, AsEnumerator
 from WinCopies.Collections.Extensions import GetCollectionString
 from WinCopies.Collections.Extensions.Mapping import ISet, IDictionary, Set as SetBase, DictionaryBase
 from WinCopies.Collections.Iteration import Select
@@ -75,7 +75,7 @@ class _ValueEnumerable[TKey: HashableProtocol, TValueIn, TValueOut](CountableEnu
 
     def IsResumable(self) -> bool|None: return True
     
-    def TryGetEnumerator(self) -> IEnumerator[TValueOut]|None: return TryAsEnumerator(self._TryGetIterator())
+    def TryGetEnumerator(self) -> IEnumerator[TValueOut]|None: return AsEnumerator(self._TryGetIterator())
 @final
 class _Enumerator[TKey: EquatableProtocol, TValueIn, TValueOut](Enumerator[IKeyValuePair[TKey, TValueIn], IKeyValuePair[TKey, TValueOut]]):
     def __init__(self, dictionary: _ICookie[TValueIn, TValueOut], enumerator: IEnumerator[IKeyValuePair[TKey, TValueIn]]) -> None:

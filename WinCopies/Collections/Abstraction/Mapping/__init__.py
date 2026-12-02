@@ -6,7 +6,7 @@ from typing import overload, final, Callable
 
 from WinCopies import Abstract
 from WinCopies.Collections.Enumeration import IIterationContext, GetIterationContext
-from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumerator, CountableEnumerable, EnumeratorBase, Iterator, TryAsEnumerator
+from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumerator, CountableEnumerable, EnumeratorBase, Iterator, AsEnumerator
 from WinCopies.Collections.Extensions.Mapping import ISet, IDictionary, Set as _Set, Dictionary as _Dictionary
 from WinCopies.Collections.Iteration import GetFirstItemExclusive
 from WinCopies.Collections.Iteration.Enumeration import Any
@@ -78,7 +78,7 @@ class Set[T: HashableProtocol](_Set[T]):
         return self.GetCount() < count
     
     @final
-    def TryGetEnumerator(self) -> IEnumerator[T]|None: return TryAsEnumerator(item for item in self._GetItems())
+    def TryGetEnumerator(self) -> IEnumerator[T]|None: return AsEnumerator(item for item in self._GetItems())
     
     @final
     def Clear(self) -> None: self._GetItems().clear()
@@ -161,7 +161,7 @@ class DictionaryEnumerable[TKey: HashableProtocol, TValue, TItem](CountableEnume
     def GetCount(self) -> int: return self._GetDictionary().GetCount()
     
     @final
-    def TryGetEnumerator(self) -> IEnumerator[TItem]|None: return TryAsEnumerator(self._TryGetIterator())
+    def TryGetEnumerator(self) -> IEnumerator[TItem]|None: return AsEnumerator(self._TryGetIterator())
 
 @final
 class _None(Abstract):

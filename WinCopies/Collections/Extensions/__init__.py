@@ -13,7 +13,7 @@ from WinCopies.Collections.Core import (Mutability, ICountable, IContainer,
                                         IListBase as IListAbstractBase, IList as IListAbstract,
                                         ISortedTuple as ISortedTupleBase, ISortedList as ISortedListBase,
                                         ICountableList as ICountableListBase)
-from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEquatableEnumerable, IHashableEnumerable, IReversableCountableEnumerable, GetIterator, TryAsIterator
+from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEquatableEnumerable, IHashableEnumerable, IReversableCountableEnumerable, GetIterator, AsIterator
 from WinCopies.Collections.Enumeration.Resumable import IResumableCountableEnumerable
 from WinCopies.Collections.Linked.Singly import (IReadOnlyCountableEnumerableQueue, IReadOnlyCountableEnumerableStack,
                                                  ICountableEnumerableQueue, ICountableEnumerableStack)
@@ -75,7 +75,7 @@ class IMutableSequence[T](ISequence[T], ICollection[T]):
 class ReadOnlyCollectionBase[T](CollectionBase[T], IReadOnlyCollection[T]):
     def __init__(self) -> None: super().__init__()
     
-    def _TryGetIterator(self) -> Iterator[T]|None: return TryAsIterator(self.TryGetEnumerator())
+    def _TryGetIterator(self) -> Iterator[T]|None: return AsIterator(self.TryGetEnumerator())
     
     @final
     def __len__(self) -> int: return self.GetCount()

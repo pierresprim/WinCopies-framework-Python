@@ -7,7 +7,7 @@ from typing import final
 from WinCopies import IInterface, Abstract
 
 from WinCopies.Collections import Generator as _Generator
-from WinCopies.Collections.Enumeration.Core import IEnumerable, IEnumerator, Enumerable, Generator, IsResumable, TryGetEnumerator, TryAsEnumerable
+from WinCopies.Collections.Enumeration.Core import IEnumerable, IEnumerator, Enumerable, Generator, IsResumable, TryGetEnumerator, AsEnumerable
 from WinCopies.Collections.Iteration import Select
 
 from WinCopies.Data import IColumn, Column, TableColumn, IOperandValue, IOperand, Operand, GetNullOperand, GetNotNullOperand, IColumnOperand, ColumnOperand, Operator, IQueryBuilder
@@ -190,7 +190,7 @@ class TableParameter[T](Enumerable[ITableArgument[T]], ITableParameter[T]):
         super().__init__()
 
         self.__alias: str|None = alias
-        self.__arguments: IEnumerable[ITableArgument[T]]|None = TryAsEnumerable(arguments)
+        self.__arguments: IEnumerable[ITableArgument[T]]|None = AsEnumerable(arguments)
     
     @final
     def GetAlias(self) -> str|None: return self.__alias

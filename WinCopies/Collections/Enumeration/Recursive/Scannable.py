@@ -9,7 +9,7 @@ from WinCopies import IInterface, IDisposable, Abstract
 from WinCopies.Collections import Generator, EnumerationOrder
 from WinCopies.Collections.Enumeration import GetIterationInactiveError
 from WinCopies.Collections.Enumeration.Abstraction import Selector
-from WinCopies.Collections.Enumeration.Core import IEnumerator, Enumerable, EnumeratorProvider, IteratorProvider, TryAsEnumerator
+from WinCopies.Collections.Enumeration.Core import IEnumerator, Enumerable, EnumeratorProvider, IteratorProvider, AsEnumerator
 from WinCopies.Collections.Enumeration.Recursive import IRecursivelyScannable, IRecursiveEnumerationHandler, IRecursiveStackedEnumerationHandler, TryAsStackHandler
 from WinCopies.Collections.Iteration import Select, WhereSelect
 from WinCopies.Delegates import BoolFalse
@@ -312,7 +312,7 @@ class RecursivelyScannable[T](Abstract, IRecursivelyScannable[T]):
             
             return getGeneratorProvider().GetIterator(enumerator) if enumerationOrder == EnumerationOrder.Both else getGeneratorProvider().GetFIFOIterator(enumerator)
         
-        return TryAsEnumerator(getIterator())
+        return AsEnumerator(getIterator())
     
     @final
     def TryGetRecursiveEnumerator(self, enumerationOrder: EnumerationOrder = EnumerationOrder.FIFO, handler: IRecursiveEnumerationHandler[T]|None = None) -> IEnumerator[T]|None:

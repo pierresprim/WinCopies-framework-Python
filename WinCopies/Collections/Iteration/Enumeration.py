@@ -9,7 +9,7 @@ from WinCopies import IInterface, Abstract
 from WinCopies.Bool import BooleanableEnum, NullableBoolean
 from WinCopies.Collections import Generator
 from WinCopies.Collections.Enumeration import IIterationContext, GetIterationContext
-from WinCopies.Collections.Enumeration.Core import IEnumerable, IEnumerator, ICountableEnumerable, TryAsIterable, AsIterable, AsEnumerable, AsEnumerator
+from WinCopies.Collections.Enumeration.Core import IEnumerable, IEnumerator, ICountableEnumerable, AsIterable, AsEnumerable, AsEnumerator
 from WinCopies.Collections.Iteration import Concatenate, Select, Include, IterateWith
 from WinCopies.Collections.Util import MakeGenerator
 from WinCopies.Delegates import Self, GetNotPredicate
@@ -41,7 +41,7 @@ class ScanResult(BooleanableEnum):
     def ToNullableBoolean(self) -> NullableBoolean: return NullableBoolean.BoolTrue if self == ScanResult.Success else (NullableBoolean.Null if self.IsSuccessful() else NullableBoolean.BoolFalse)
 
 def TryAsIterables[T](collection: Iterable[IEnumerable[T]|None]|None) -> Generator[Iterable[T]|None]:
-    return Select(collection, TryAsIterable)
+    return Select(collection, AsIterable)
 def AsIterables[T](collection: Iterable[IEnumerable[T]]|None) -> Generator[Iterable[T]]:
     return Select(collection, lambda collection: collection.AsIterable())
 
