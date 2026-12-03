@@ -4,8 +4,9 @@ from abc import abstractmethod
 from collections.abc import Iterable
 from typing import final
 
-from WinCopies import IInterface, Abstract
+from WinCopies import Abstract
 from WinCopies.Collections import Generator
+from WinCopies.Collections.Core import IReadOnlyCollection
 from WinCopies.Collections.Iteration import PrependValues, Select
 from WinCopies.Collections.Util import MakeSequence
 from WinCopies.Typing import INullable, GetNullable, GetNullValue
@@ -41,12 +42,11 @@ class _BuilderNode[T](Abstract):
 
 type BuildResult[T] = tuple[T, Iterable[T]|None]
 
-class IBuilderBase[T](IInterface):
+class IBuilderBase[T](IReadOnlyCollection):
     def __init__(self) -> None: super().__init__()
 
-    @abstractmethod
-    def HasItems(self) -> bool:
-        ...
+    @final
+    def HasItems(self) -> bool: return super().HasItems()
 
     @abstractmethod
     def Push(self, value: T) -> None:
@@ -114,7 +114,7 @@ class Builder[T](Abstract, IBuilder[T]):
         return build(first)
 
     @final
-    def HasItems(self) -> bool: return self.__first is not None
+    def IsEmpty(self) -> bool: return self.__first is None
 
     @final
     def Push(self, value: T) -> None:
@@ -159,7 +159,7 @@ class AbstractionBuilder[TItem, TList](Abstract, IAbstractionBuilder[TItem, TLis
         return self.__builder
 
     @final
-    def HasItems(self) -> bool: return self._GetBuilder().HasItems()
+    def IsEmpty(self) -> bool: return self._GetBuilder().IsEmpty()
 
     @final
     def Push(self, value: TItem) -> None: return self._GetBuilder().Push(value)
