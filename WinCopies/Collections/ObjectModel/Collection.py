@@ -10,11 +10,12 @@ from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumer
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
 from WinCopies.Collections.Extensions import ICollectionMonitors, IReadOnlyLinkedCursorProvider, ILinkedCursorProvider, ITuple, IArray, IList, MutableSequence, SequenceAbstract, GetViewString
 from WinCopies.Collections.Extensions.Collection import KeyableBase, CollectionAbstract, IReadOnlyCursorProvider, ICursorProvider
+from WinCopies.Collections.Generation import IRemovable
 from WinCopies.Collections.Range import SetItems, RemoveItems
 from WinCopies.Collections.Util import GetSequenceIndex, GetSequenceInsertionIndex
 from WinCopies.Typing import INullable
 from WinCopies.Typing.Delegate import Method, IFunction, EqualityComparison, ValueFunctionUpdater
-from WinCopies.Typing.Delegate.Event import IEvent, IEventManager, IEventInvoker, EventHandler, EventManager, EventMonitor
+from WinCopies.Typing.Delegate.Event import IEventManager, IEventInvoker, EventHandler, EventManager, EventMonitor
 from WinCopies.Typing.Enum import UnorderedIntEnum
 from WinCopies.Typing.Generic import IGenericConstraintImplementation, GenericConstraint
 
@@ -184,22 +185,22 @@ class IObservableCollectionEvents[T](IInterface):
     def __init__(self) -> None: super().__init__()
 
     @abstractmethod
-    def OnItemAdded(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IEvent:
+    def OnItemAdded(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IRemovable:
         ...
     @abstractmethod
-    def OnItemUpdated(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IEvent:
+    def OnItemUpdated(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IRemovable:
         ...
     @abstractmethod
-    def OnItemsSwapped(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IEvent:
+    def OnItemsSwapped(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IRemovable:
         ...
     @abstractmethod
-    def OnItemMoved(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IEvent:
+    def OnItemMoved(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IRemovable:
         ...
     @abstractmethod
-    def OnItemsReversed(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IEvent:
+    def OnItemsReversed(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IRemovable:
         ...
     @abstractmethod
-    def OnItemRemoved(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IEvent:
+    def OnItemRemoved(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IRemovable:
         ...
 
 @final
@@ -233,12 +234,12 @@ class _ObservableCollectionEventManager[T](Abstract, IObservableCollectionEvents
 
         self.__events: _ObservableCollectionEvents[T] = events
 
-    def OnItemAdded(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IEvent: return self.__events.OnItemAdded(handler)
-    def OnItemUpdated(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IEvent: return self.__events.OnItemUpdated(handler)
-    def OnItemsSwapped(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IEvent: return self.__events.OnItemsSwapped(handler)
-    def OnItemMoved(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IEvent: return self.__events.OnItemMoved(handler)
-    def OnItemsReversed(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IEvent: return self.__events.OnItemsReversed(handler)
-    def OnItemRemoved(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IEvent: return self.__events.OnItemRemoved(handler)
+    def OnItemAdded(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IRemovable: return self.__events.OnItemAdded(handler)
+    def OnItemUpdated(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IRemovable: return self.__events.OnItemUpdated(handler)
+    def OnItemsSwapped(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IRemovable: return self.__events.OnItemsSwapped(handler)
+    def OnItemMoved(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IRemovable: return self.__events.OnItemMoved(handler)
+    def OnItemsReversed(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IRemovable: return self.__events.OnItemsReversed(handler)
+    def OnItemRemoved(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IRemovable: return self.__events.OnItemRemoved(handler)
 @final
 class _ObservableCollectionEventInvoker[T](Abstract):
     def __init__(self, monitor: IEventInvoker, sender: IObservableCollection[T], events: _ObservableCollectionEvent[T]) -> None:
@@ -277,12 +278,12 @@ class _ObservableCollectionEvents[T](EventMonitor, IObservableCollectionEvents[T
     def AsInvoker(self) -> _ObservableCollectionEventInvoker[T]:
         return self.__invoker
 
-    def OnItemAdded(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IEvent: return self._AddHandler(self.__events.GetAdded(), handler)
-    def OnItemUpdated(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IEvent: return self._AddHandler(self.__events.GetUpdated(), handler)
-    def OnItemsSwapped(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IEvent: return self._AddHandler(self.__events.GetSwapped(), handler)
-    def OnItemMoved(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IEvent: return self._AddHandler(self.__events.GetMoved(), handler)
-    def OnItemsReversed(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IEvent: return self._AddHandler(self.__events.GetReversed(), handler)
-    def OnItemRemoved(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IEvent: return self._AddHandler(self.__events.GetRemoved(), handler)
+    def OnItemAdded(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IRemovable: return self._AddHandler(self.__events.GetAdded(), handler)
+    def OnItemUpdated(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IRemovable: return self._AddHandler(self.__events.GetUpdated(), handler)
+    def OnItemsSwapped(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IRemovable: return self._AddHandler(self.__events.GetSwapped(), handler)
+    def OnItemMoved(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IRemovable: return self._AddHandler(self.__events.GetMoved(), handler)
+    def OnItemsReversed(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IRemovable: return self._AddHandler(self.__events.GetReversed(), handler)
+    def OnItemRemoved(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IRemovable: return self._AddHandler(self.__events.GetRemoved(), handler)
 
 class IReadOnlyObservableCollection[T](ITuple[T]):
     def __init__(self) -> None: super().__init__()

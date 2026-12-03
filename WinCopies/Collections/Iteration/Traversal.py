@@ -1,11 +1,12 @@
 from collections.abc import Iterable, Iterator
 from typing import overload, Final
 
+from WinCopies import IsTrue
 from WinCopies.Collections import Generator
 from WinCopies.Collections.Enumeration import GetIterationContext
 from WinCopies.Collections.Iteration import PrependItem, GetFirst
 from WinCopies.Typing import INullable
-from WinCopies.Typing.Delegate import Action, Method, Function, Predicate
+from WinCopies.Typing.Delegate import Action, Method, Function, Predicate, NullablePredicate
 from WinCopies.Typing.Extensions import IExceptionGroupBuilder, ExceptionGroupBuilder
 from WinCopies.Typing.Pairing import DualResult, CreateDualResult
 
@@ -89,7 +90,25 @@ def Iterate[T](items: Iterable[T]|None, action: Method[Iterable[T]], firstAction
 
     return None if items is None else iterate(items)
 
-def ForEachItemUntil[T](items: Iterable[T], predicate: Predicate[T], safe: bool|Method[bool] = False) -> bool|None:
+def __ProcessSafe(func: NullablePredicate[Method[Exception]], finalizer: Method[bool]|None) -> bool|None:
+    exceptions: IExceptionGroupBuilder = ExceptionGroupBuilder()
+    
+    try: result: bool|None = func(exceptions.Push)
+    
+    except BaseException as e:
+        try:
+            if finalizer is not None: finalizer(True)
+        finally: raise e
+    
+    if finalizer is not None: finalizer(exceptions.HasItems())
+
+    exceptions.TryThrow()
+
+    return result
+def __IterateSafe(func: Predicate[Method[Exception]], finalizer: Method[bool]|None) -> bool:
+    return IsTrue(__ProcessSafe(func, finalizer))
+
+def ForEachItemUntil[T](items: Iterable[T]|None, predicate: Predicate[T], safe: bool|Method[bool] = False) -> bool|None:
     """
     Iterates over items until the given predicate returns True.
 
@@ -102,24 +121,27 @@ def ForEachItemUntil[T](items: Iterable[T], predicate: Predicate[T], safe: bool|
         - True if predicate matched
         - False if completed without match.
     """
-    item: object = _NONE
+    def _enumerate(predicate: Predicate[T]) -> bool|None:
+        item: object = _NONE
 
-    with GetIterationContext(items) as context:
-        for item in context.AsIterator():
-            if predicate(item): return True
+        with GetIterationContext(items) as context:
+            for item in context.AsIterator():
+                if predicate(item): return True
+        
+        return None if item is _NONE else False
     
-    return None if item is _NONE else False
+    def enumerate() -> bool|None: return _enumerate(predicate)
 
-def __ProcessSafe(func: Predicate[Method[Exception]], finalizer: Method[bool]|None) -> bool:
-    exceptions: IExceptionGroupBuilder = ExceptionGroupBuilder()
-    
-    result: bool = func(exceptions.Push)
-    
-    if finalizer is not None: finalizer(exceptions.HasItems())
+    def iterate(finalizer: Method[bool]|None = None) -> bool|None:
+        def process(item: T, onError: Method[Exception]) -> bool:
+            try: return predicate(item)
+            except Exception as e: onError(e)
 
-    exceptions.TryThrow()
+            return False
 
-    return result
+        return __ProcessSafe(lambda onError: _enumerate(lambda item: process(item, onError)), finalizer)
+
+    return None if items is None else ((iterate() if safe else enumerate()) if isinstance(safe, bool) else iterate(safe))
 
 def IterateSafe(iterator: Predicate[Action], action: Action, safe: bool|Method[bool]) -> bool:
     def iterate(finalizer: Method[bool]|None = None) -> bool:
@@ -127,7 +149,7 @@ def IterateSafe(iterator: Predicate[Action], action: Action, safe: bool|Method[b
             try: action()
             except Exception as e: onError(e)
         
-        return __ProcessSafe(lambda onError: iterator(lambda: process(onError)), finalizer)
+        return __IterateSafe(lambda onError: iterator(lambda: process(onError)), finalizer)
     
     return (iterate() if safe else iterator(action)) if isinstance(safe, bool) else iterate(safe)
 
@@ -144,6 +166,6 @@ def EnumerateSafe[T](items: Iterable[T]|None, action: Method[T], safe: bool|Meth
             try: action(item)
             except Exception as e: onError(e)
 
-        return __ProcessSafe(lambda onError: Loop(items, lambda item: process(item, onError)), finalizer)
+        return __IterateSafe(lambda onError: Loop(items, lambda item: process(item, onError)), finalizer)
 
-    return None if items is None else (iterate(items) if safe else Loop(items, action)) if isinstance(safe, bool) else iterate(items, safe)
+    return None if items is None else ((iterate(items) if safe else Loop(items, action)) if isinstance(safe, bool) else iterate(items, safe))

@@ -3,9 +3,10 @@ from typing import final
 
 from WinCopies import IInterface, IDisposable, Abstract
 from WinCopies.Collections.Enumeration.Recursive import IRecursiveEnumerationHandlerBase, IRecursiveEnumerationHandler, IRecursiveStackedEnumerationHandler
+from WinCopies.Collections.Generation import IRemovable
 
 from WinCopies.Typing import InvalidOperationError
-from WinCopies.Typing.Delegate.Event import IEvent, ICancellableEvent, INotifyableEvent, IEventManager, CancellableEventArgs, NotifyableEventArgs, EventHandler, EventManager, CancellableEventManager
+from WinCopies.Typing.Delegate.Event import ICancellableEvent, INotifyableEvent, IEventManager, CancellableEventArgs, NotifyableEventArgs, EventHandler, EventManager, CancellableEventManager
 from WinCopies.Typing.Monitoring import IMonitor, Monitor
 from WinCopies.Typing.Pairing import DualValueNullableBool
 
@@ -64,7 +65,7 @@ class _EventManagerAbstract[TSender, TArgs](Abstract, _IEventManagerAbstract[TSe
         ...
     
     @final
-    def Add(self, handler: EventHandler[TSender, TArgs]) -> IEvent: return self.__eventManager.Add(handler)
+    def Add(self, handler: EventHandler[TSender, TArgs]) -> IRemovable: return self.__eventManager.Add(handler)
     
     @final
     def Invoke(self, sender: TSender, args: TArgs) -> bool|None: return self.__eventManager.Invoke(sender, args)
@@ -149,31 +150,31 @@ class IDelegateRecursiveEnumerationHandlerBase[TSender, TItem, TCookie](IRecursi
     def __init__(self) -> None: super().__init__()
     
     @abstractmethod
-    def OnStarting(self, handler: EventHandler[TSender, CancellableEventArgs]) -> IEvent:
+    def OnStarting(self, handler: EventHandler[TSender, CancellableEventArgs]) -> IRemovable:
         ...
     @abstractmethod
-    def OnStopped(self, handler: EventHandler[TSender, None]) -> IEvent:
-        ...
-    
-    @abstractmethod
-    def OnEnteringLevel(self, handler: EventHandler[TSender, EnteringLevelEventArgs[TItem]]) -> IEvent:
-        ...
-    @abstractmethod
-    def OnExitingLevel(self, handler: EventHandler[TSender, LevelChangedEventArgs[TCookie]]) -> IEvent:
+    def OnStopped(self, handler: EventHandler[TSender, None]) -> IRemovable:
         ...
     
     @abstractmethod
-    def OnEnteringMainLevel(self, handler: EventHandler[TSender, NotifyableEnteringLevelEventArgs[TItem]]) -> IEvent:
+    def OnEnteringLevel(self, handler: EventHandler[TSender, EnteringLevelEventArgs[TItem]]) -> IRemovable:
         ...
     @abstractmethod
-    def OnExitingMainLevel(self, handler: EventHandler[TSender, CancellableLevelChangedEventArgs[TCookie]]) -> IEvent:
+    def OnExitingLevel(self, handler: EventHandler[TSender, LevelChangedEventArgs[TCookie]]) -> IRemovable:
         ...
     
     @abstractmethod
-    def OnEnteringSublevel(self, handler: EventHandler[TSender, NotifyableEnteringLevelEventArgs[TItem]]) -> IEvent:
+    def OnEnteringMainLevel(self, handler: EventHandler[TSender, NotifyableEnteringLevelEventArgs[TItem]]) -> IRemovable:
         ...
     @abstractmethod
-    def OnExitingSublevel(self, handler: EventHandler[TSender, NotifyableLevelChangedEventArgs[TCookie]]) -> IEvent:
+    def OnExitingMainLevel(self, handler: EventHandler[TSender, CancellableLevelChangedEventArgs[TCookie]]) -> IRemovable:
+        ...
+    
+    @abstractmethod
+    def OnEnteringSublevel(self, handler: EventHandler[TSender, NotifyableEnteringLevelEventArgs[TItem]]) -> IRemovable:
+        ...
+    @abstractmethod
+    def OnExitingSublevel(self, handler: EventHandler[TSender, NotifyableLevelChangedEventArgs[TCookie]]) -> IRemovable:
         ...
 class IDelegateRecursiveEnumerationHandler[TSender, TItem](IDelegateRecursiveEnumerationHandlerBase[TSender, TItem, None], IRecursiveEnumerationHandler[TItem]):
     def __init__(self) -> None: super().__init__()
@@ -212,7 +213,7 @@ class RecursiveEnumerationHandlerBase[TSender, TItem, TCookie](Abstract, IDelega
         return self.__monitor
     
     @final
-    def __OnEvent[TArgs](self, eventManager: _EventManagerAbstract[TSender, TArgs], handler: EventHandler[TSender, TArgs]) -> IEvent:
+    def __OnEvent[TArgs](self, eventManager: _EventManagerAbstract[TSender, TArgs], handler: EventHandler[TSender, TArgs]) -> IRemovable:
         with self.__BlockReentrancy(): return eventManager.Add(handler)
         
         raise
@@ -231,24 +232,24 @@ class RecursiveEnumerationHandlerBase[TSender, TItem, TCookie](Abstract, IDelega
         return self.__sender
     
     @final
-    def OnStarting(self, handler: EventHandler[TSender, CancellableEventArgs]) -> IEvent: return self.__OnEvent(self.__starting, handler)
+    def OnStarting(self, handler: EventHandler[TSender, CancellableEventArgs]) -> IRemovable: return self.__OnEvent(self.__starting, handler)
     @final
-    def OnStopped(self, handler: EventHandler[TSender, None]) -> IEvent: return self.__OnEvent(self.__stopped, handler)
+    def OnStopped(self, handler: EventHandler[TSender, None]) -> IRemovable: return self.__OnEvent(self.__stopped, handler)
     
     @final
-    def OnEnteringLevel(self, handler: EventHandler[TSender, EnteringLevelEventArgs[TItem]]) -> IEvent: return self.__OnEvent(self.__enteringLevel, handler)
+    def OnEnteringLevel(self, handler: EventHandler[TSender, EnteringLevelEventArgs[TItem]]) -> IRemovable: return self.__OnEvent(self.__enteringLevel, handler)
     @final
-    def OnExitingLevel(self, handler: EventHandler[TSender, LevelChangedEventArgs[TCookie]]) -> IEvent: return self.__OnEvent(self.__exitingLevel, handler)
+    def OnExitingLevel(self, handler: EventHandler[TSender, LevelChangedEventArgs[TCookie]]) -> IRemovable: return self.__OnEvent(self.__exitingLevel, handler)
     
     @final
-    def OnEnteringMainLevel(self, handler: EventHandler[TSender, NotifyableEnteringLevelEventArgs[TItem]]) -> IEvent: return self.__OnEvent(self.__enteringMainLevel, handler)
+    def OnEnteringMainLevel(self, handler: EventHandler[TSender, NotifyableEnteringLevelEventArgs[TItem]]) -> IRemovable: return self.__OnEvent(self.__enteringMainLevel, handler)
     @final
-    def OnExitingMainLevel(self, handler: EventHandler[TSender, CancellableLevelChangedEventArgs[TCookie]]) -> IEvent: return self.__OnEvent(self.__exitingMainLevel, handler)
+    def OnExitingMainLevel(self, handler: EventHandler[TSender, CancellableLevelChangedEventArgs[TCookie]]) -> IRemovable: return self.__OnEvent(self.__exitingMainLevel, handler)
     
     @final
-    def OnEnteringSublevel(self, handler: EventHandler[TSender, NotifyableEnteringLevelEventArgs[TItem]]) -> IEvent: return self.__OnEvent(self.__enteringSublevel, handler)
+    def OnEnteringSublevel(self, handler: EventHandler[TSender, NotifyableEnteringLevelEventArgs[TItem]]) -> IRemovable: return self.__OnEvent(self.__enteringSublevel, handler)
     @final
-    def OnExitingSublevel(self, handler: EventHandler[TSender, NotifyableLevelChangedEventArgs[TCookie]]) -> IEvent: return self.__OnEvent(self.__exitingSublevel, handler)
+    def OnExitingSublevel(self, handler: EventHandler[TSender, NotifyableLevelChangedEventArgs[TCookie]]) -> IRemovable: return self.__OnEvent(self.__exitingSublevel, handler)
 
     def OnStartingEnumeration(self) -> bool:
         self.__AssertReentrancy()

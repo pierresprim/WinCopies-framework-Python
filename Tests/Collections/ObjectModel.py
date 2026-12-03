@@ -15,8 +15,9 @@ throughout.
 """
 
 import unittest
+
 from contextlib import ExitStack
-from typing import Any
+from typing import Any, NoReturn
 from unittest import mock
 
 from WinCopies.Collections import ReadOnlyArray
@@ -31,7 +32,7 @@ from WinCopies.Collections.ObjectModel.Collection import (CollectionChangedActio
 
 from WinCopies.Typing import INullable, InvalidOperationError
 from WinCopies.Typing.Delegate import Function, Converter, NullablePredicate
-from WinCopies.Typing.Delegate.Event import EventMonitor
+from WinCopies.Typing.Delegate.Event import EventMonitor, GetEventHandler
 from WinCopies.Typing.Monitoring import Monitor
 
 type _Call = NullablePredicate[ObservableCollection[int]]
@@ -729,8 +730,10 @@ class TestAHandlerCannotChangeTheCollectionItListensTo(unittest.TestCase):
         items: ObservableCollection[int] = _create()
         answers: dict[str, Any] = {}
 
-        def handle(sender: IObservableCollection[int], args: CollectionChangedEventArgs) -> None:
+        def handle(sender: IObservableCollection[int], args: CollectionChangedEventArgs) -> bool:
             for name, read in _HANDLER_READS: answers[name] = _attempt(items, read)
+
+            return False
 
         items.GetEventManager().OnItemRemoved(handle)
         items.TryRemoveAt(0)
@@ -750,7 +753,7 @@ class TestAHandlerCannotChangeTheCollectionItListensTo(unittest.TestCase):
         raised: list[bool] = []
         added: list[CollectionChangedAction] = []
 
-        def handle(sender: IObservableCollection[int], args: CollectionChangedEventArgs) -> None:
+        def handle(sender: IObservableCollection[int], args: CollectionChangedEventArgs) -> NoReturn:
             raised.append(True)
 
             raise ValueError("raised by the handler")
@@ -761,7 +764,7 @@ class TestAHandlerCannotChangeTheCollectionItListensTo(unittest.TestCase):
 
         self.assertEqual(raised, [True], "the removal did not reach the handler; the bench measures nothing")
 
-        items.GetEventManager().OnItemAdded(lambda sender, args: added.append(args.GetAction()))
+        items.GetEventManager().OnItemAdded(GetEventHandler(lambda sender, args: added.append(args.GetAction())))
         items.Add(9)
 
         self.assertEqual(tuple(items.AsIterable()), _CONTENT[1:] + (9,), "the write after a handler that raised did not go through")
@@ -775,11 +778,13 @@ class TestAHandlerCannotChangeTheCollectionItListensTo(unittest.TestCase):
         items: ObservableCollection[int] = _create()
         answers: dict[str, Any] = {}
 
-        def subscribe(o: ObservableCollection[int]) -> Any: return o.GetEventManager().OnItemAdded(lambda sender, args: None)
+        def subscribe(o: ObservableCollection[int]) -> Any: return o.GetEventManager().OnItemAdded(lambda sender, args: False)
 
-        def handle(sender: IObservableCollection[int], args: CollectionChangedEventArgs) -> None:
+        def handle(sender: IObservableCollection[int], args: CollectionChangedEventArgs) -> bool:
             answers["subscription"] = _attempt(items, subscribe)
             answers["write"] = _attempt(items, lambda o: o.Add(9))
+
+            return False
 
         items.GetEventManager().OnItemRemoved(handle)
 
@@ -798,11 +803,13 @@ class TestAHandlerCannotChangeTheCollectionItListensTo(unittest.TestCase):
         added: list[CollectionChangedAction] = []
         answers: dict[str, Any] = {}
 
-        def subscribe(o: ObservableCollection[int]) -> Any: return o.GetEventManager().OnItemAdded(lambda sender, args: added.append(args.GetAction()))
+        def subscribe(o: ObservableCollection[int]) -> Any: return o.GetEventManager().OnItemAdded(GetEventHandler(lambda sender, args: added.append(args.GetAction())))
 
-        def handle(sender: IObservableCollection[int], args: CollectionChangedEventArgs) -> None:
+        def handle(sender: IObservableCollection[int], args: CollectionChangedEventArgs) -> bool:
             answers["subscription"] = _attempt(other, subscribe)
             answers["write"] = _attempt(other, lambda o: o.Add(9))
+
+            return False
 
         items.GetEventManager().OnItemRemoved(handle)
         items.TryRemoveAt(0)

@@ -3,15 +3,28 @@ from __future__ import annotations
 from abc import abstractmethod
 from typing import final, Callable
 
-from WinCopies import IInterface, Abstract
-from WinCopies.Collections.Linked.Singly import IEnumerableList
+from WinCopies import IInterface, Abstract, IsTrue
+from WinCopies.Collections.Core import IReadOnlyCollection
+from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerable
+from WinCopies.Collections.Generation import IRemovable
+from WinCopies.Collections.Linked.Singly import IList as _IList, Queue
 from WinCopies.Collections.Linked.Doubly.Node import INode
 from WinCopies.Collections.Linked.Doubly.Welded import IList, List
+from WinCopies.Collections.Loop import ForEachItem, DoForEachItem
+from WinCopies.Delegates import GetActionAsMethod
 from WinCopies.Enums import ErrorMessages
 from WinCopies.Typing import InvalidOperationError
 from WinCopies.Typing.Monitoring import IWorker, IMonitor, Monitor
 
-type EventHandler[TSender, TArgs] = Callable[[TSender, TArgs], None]
+type EventHandler[TSender, TArgs] = Callable[[TSender, TArgs], bool]
+
+def GetEventHandler[TSender, TArgs](handler: Callable[[TSender, TArgs], None]) -> EventHandler[TSender, TArgs]:
+    def process(sender: TSender, args: TArgs) -> bool:
+        handler(sender, args)
+
+        return False
+
+    return process
 
 class ICancellableEvent(IInterface):
     def __init__(self) -> None: super().__init__()
@@ -44,14 +57,7 @@ class INotifyableEventArgsBase[T](ICancellableEventArgs, INotifyableEventBase[T]
 class INotifyableEventArgs(INotifyableEventArgsBase[bool|None], INotifyableEvent):
     def __init__(self) -> None: super().__init__()
 
-class IEvent(IInterface):
-    def __init__(self) -> None: super().__init__()
-    
-    @abstractmethod
-    def Remove(self) -> None:
-        ...
-
-class IReadOnlyEventManager[TSender, TArgs](IInterface):
+class IReadOnlyEventManager[TSender, TArgs](IReadOnlyCollection):
     def __init__(self) -> None: super().__init__()
     
     @abstractmethod
@@ -70,7 +76,7 @@ class IEventManagerBase[TSender, TArgs, TEvent](IReadOnlyEventManager[TSender, T
     @abstractmethod
     def Add(self, handler: EventHandler[TSender, TArgs]) -> TEvent:
         ...
-class IEventManager[TSender, TArgs](IEventManagerBase[TSender, TArgs, IEvent]):
+class IEventManager[TSender, TArgs](IEventManagerBase[TSender, TArgs, IRemovable]):
     def __init__(self) -> None: super().__init__()
 
 class CancellableEventArgsBase[T](Abstract, ICancellableEventArgs):
@@ -134,51 +140,68 @@ class NotifyableEventArgs(NotifyableEventArgsBase[bool|None], INotifyableEventAr
     def _IsProcessed(self, value: bool|None) -> bool:
         return value is None
 
-class EventManager[TSender, TArgs](Abstract, IEventManager[TSender, TArgs]):
-    @final
-    class __Event[_TSender, _TArgs](Abstract, IEvent):
-        def __init__(self, node: INode[EventHandler[_TSender, _TArgs]]) -> None:
-            super().__init__()
+@final
+class _Event[TSender, TArgs](Abstract, IRemovable):
+    def __init__(self, node: INode[EventHandler[TSender, TArgs]]) -> None:
+        super().__init__()
 
-            self.__node: INode[EventHandler[_TSender, _TArgs]] = node
-        
-        def Remove(self) -> None: self.__node.Remove()
+        self.__node: INode[EventHandler[TSender, TArgs]] = node
     
+    def Remove(self) -> None: self.__node.Remove()
+
+class EventManager[TSender, TArgs](Abstract, IEventManager[TSender, TArgs]):
     def __init__(self) -> None:
         super().__init__()
 
         self.__cookies: IList[EventHandler[TSender, TArgs]] = List[EventHandler[TSender, TArgs]]()
-        self.__events: IEnumerableList[EventHandler[TSender, TArgs]] = self.__cookies.AsQueuedCursor()
+        self.__events: IResumableEnumerable[INode[EventHandler[TSender, TArgs]]] = self.__cookies.AsNodeEnumerable()
     
     @final
-    def _GetEvents(self) -> IEnumerableList[EventHandler[TSender, TArgs]]:
+    def _GetEvents(self) -> IResumableEnumerable[INode[EventHandler[TSender, TArgs]]]:
         return self.__events
     
-    def _InvokeEvents(self, sender: TSender, args: TArgs, events: IEnumerableList[EventHandler[TSender, TArgs]]) -> bool:
-        with events.GetIterationContext() as handlers:
-            for event in handlers.AsIterator(): event(sender, args)
+    def _InvokeEvents(self, sender: TSender, args: TArgs, events: IResumableEnumerable[INode[EventHandler[TSender, TArgs]]]) -> bool:
+        def process(event: INode[EventHandler[TSender, TArgs]]) -> None:
+            if event.GetValue()(sender, args): nodes.Push(event)
+        def finalize() -> None:
+            for node in nodes.AsGenerator(): node.Remove()
+
+        nodes: _IList[IRemovable] = Queue[IRemovable]()
+
+        DoForEachItem(events.AsIterable(), process, GetActionAsMethod(finalize))
         
         return True
     
     @final
-    def Add(self, handler: EventHandler[TSender, TArgs]) -> IEvent: return EventManager[TSender, TArgs].__Event(self.__cookies.AddLast(handler))
+    def IsEmpty(self) -> bool: return self.__cookies.IsEmpty()
+    @final
+    def HasItems(self) -> bool: return self.__cookies.HasItems()
+    
+    @final
+    def Add(self, handler: EventHandler[TSender, TArgs]) -> IRemovable: return _Event(self.__cookies.AddLast(handler))
     
     @final
     def Invoke(self, sender: TSender, args: TArgs) -> bool|None:
-        events: IEnumerableList[EventHandler[TSender, TArgs]] = self._GetEvents()
+        events: IResumableEnumerable[INode[EventHandler[TSender, TArgs]]] = self._GetEvents()
 
-        return None if events.IsEmpty() else self._InvokeEvents(sender, args, events)
+        return None if self.IsEmpty() else self._InvokeEvents(sender, args, events)
 class CancellableEventManager[TSender, TArgs: ICancellableEvent](EventManager[TSender, TArgs]):
     def __init__(self) -> None: super().__init__()
     
-    def _InvokeEvents(self, sender: TSender, args: TArgs, events: IEnumerableList[EventHandler[TSender, TArgs]]) -> bool:
-        with events.GetIterationContext() as handlers:
-            for event in handlers.AsIterator():
-                if args.Processed(): return False
-                
-                event(sender, args)
+    def _InvokeEvents(self, sender: TSender, args: TArgs, events: IResumableEnumerable[INode[EventHandler[TSender, TArgs]]]) -> bool:
+        def process(event: INode[EventHandler[TSender, TArgs]]) -> bool:
+            if args.Processed(): return False
+
+            if event.GetValue()(sender, args): nodes.Push(event)
+
+            return True
+        def finalize() -> None:
+            for node in nodes.AsGenerator(): node.Remove()
+
+        nodes: _IList[IRemovable] = Queue[IRemovable]()
+        result: bool|None = ForEachItem(events.AsIterable(), process, GetActionAsMethod(finalize))
         
-        return True
+        return IsTrue(result)
 
 class EventManagerAbstractor[TSender, TArgs, TEvent](Abstract):
     def __init__(self, manager: IEventManagerBase[TSender, TArgs, TEvent]) -> None:
@@ -239,7 +262,7 @@ class EventMonitor(Abstract, IEventMonitor):
     def AssertReentrancy(self) -> None:
         if self.__monitor.IsBusy(): raise InvalidOperationError(ErrorMessages.ReentrancyNotAllowed.value)
     
-    def _AddHandler[TSender, TArgs](self, eventManager: IEventManager[TSender, TArgs], handler: EventHandler[TSender, TArgs]) -> IEvent:
+    def _AddHandler[TSender, TArgs](self, eventManager: IEventManager[TSender, TArgs], handler: EventHandler[TSender, TArgs]) -> IRemovable:
         self.AssertReentrancy()
 
         with self.__monitor: return eventManager.Add(handler)
