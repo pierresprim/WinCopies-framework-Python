@@ -182,42 +182,45 @@ class InvalidationNotifier(Abstract, IInvalidationNotifierProvider):
         Raises:
             Exception: The exception raised by a subscriber during the operation or the operations played from the queue, or an ExceptionGroup of all of them.
         """
-        queue: deque[Method[Method[Exception]]] = self.__queue
-        monitor: ISafeMonitor = self.__monitor
-        exceptions: IExceptionGroupBuilder|None = None
+        def run() -> IExceptionGroupBuilder|None:
+            queue: deque[Method[Method[Exception]]] = self.__queue
+            monitor: ISafeMonitor = self.__monitor
+            exceptions: IExceptionGroupBuilder|None = None
 
-        def onError(exception: Exception) -> None:
-            nonlocal exceptions
+            def onError(exception: Exception) -> None:
+                nonlocal exceptions
 
-            if exceptions is None: exceptions = ExceptionGroupBuilder()
+                (exceptions := ExceptionGroupBuilder() if exceptions is None else exceptions).Push(exception)
 
-            exceptions.Push(exception)
+            def drain() -> None:
+                while len(queue) > 0: queue.popleft()(onError)
 
-        def drain() -> None:
-            while len(queue) > 0: queue.popleft()(onError)
+                if self.__mustPurge:
+                    # The request is withdrawn before the list is read. A finalizer that runs during the purge makes it again, and that request is read once the monitor is released.
+                    self.__mustPurge = False
 
-            if self.__mustPurge:
-                # The request is withdrawn before the list is read. A finalizer that runs during the purge makes it again, and that request is read once the monitor is released.
-                self.__mustPurge = False
+                    node: _Node|None = self.__first
 
-                node: _Node|None = self.__first
+                    while node is not None:
+                        next: _Node|None = node.GetNext()
 
-                while node is not None:
-                    next: _Node|None = node.GetNext()
+                        if not node.HasSubscriber(): self.__Unlink(node)
 
-                    if not node.HasSubscriber(): self.__Unlink(node)
+                        node = next
 
-                    node = next
-
-        try:
             try:
-                try: operation(onError)
-                finally: drain()
+                try:
+                    try: operation(onError)
+                    finally: drain()
 
-            finally: monitor.Dispose()
+                finally: monitor.Dispose()
 
-        finally:
-            while (len(queue) > 0 or self.__mustPurge) and TryDoWork(monitor, drain): pass
+            finally:
+                while (len(queue) > 0 or self.__mustPurge) and TryDoWork(monitor, drain): pass
+
+            return exceptions
+
+        exceptions: IExceptionGroupBuilder|None = run()
 
         if exceptions is not None: exceptions.TryThrow()
 
