@@ -148,15 +148,6 @@ class RecursiveEnumerationHandler[T](RecursiveEnumerationHandlerBase[T, None], I
 class RecursiveStackedEnumerationHandler[T](RecursiveEnumerationHandlerBase[T, T], IRecursiveStackedEnumerationHandler[T]):
     def __init__(self) -> None: super().__init__()
 
-@final
-class _RecursiveEnumerationHandlerAbstractorUpdater[T](ValueFunctionUpdater[IRecursiveStackedEnumerationHandler[T]]):
-    def __init__(self, handler: IRecursiveEnumerationHandler[T], updater: Method[IFunction[IRecursiveStackedEnumerationHandler[T]]]) -> None:
-        super().__init__(updater)
-
-        self.__handler: IRecursiveEnumerationHandler[T] = handler
-    
-    def _GetValue(self) -> IRecursiveStackedEnumerationHandler[T]: return _Handler[T](self.__handler)
-
 class RecursiveEnumerationHandlerAbstractorBase[TIn, TOut, TCookieIn, TCookieOut](Abstract, IRecursiveEnumerationHandlerBase[TIn, TCookieIn]):
     def __init__(self, handler: IRecursiveEnumerationHandlerBase[TOut, TCookieOut]) -> None:
         super().__init__()
@@ -192,7 +183,7 @@ class RecursiveEnumerationHandlerAbstractor[TIn, TOut](RecursiveEnumerationHandl
 
         super().__init__(handler)
 
-        self.__handler: IFunction[IRecursiveStackedEnumerationHandler[TIn]] = _RecursiveEnumerationHandlerAbstractorUpdater[TIn](self, update)
+        self.__handler: IFunction[IRecursiveStackedEnumerationHandler[TIn]] = RecursiveStackedEnumerationHandlerUpdater[TIn](self, update)
     
     @final
     def OnExitingEnumerationLevel(self, cookie: None) -> None: self._GetHandler().OnExitingEnumerationLevel(cookie)
