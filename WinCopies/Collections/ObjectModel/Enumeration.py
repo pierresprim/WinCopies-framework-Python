@@ -1,7 +1,7 @@
 from abc import abstractmethod
 from typing import final
 
-from WinCopies import IInterface, IDisposable, Abstract, IsTrue
+from WinCopies import IInterface, Abstract, IsTrue
 from WinCopies.Collections.Enumeration.Recursive import IRecursiveEnumerationHandlerBase, IRecursiveEnumerationHandler, IRecursiveStackedEnumerationHandler
 from WinCopies.Collections.Generation import IRemovable
 
@@ -206,15 +206,12 @@ class RecursiveEnumerationHandlerBase[TSender, TItem, TCookie](Abstract, IDelega
     @final
     def __AssertReentrancy(self) -> None:
         if self.__monitor.IsBusy(): raise InvalidOperationError("No reentrancy allowed.")
-    @final
-    def __BlockReentrancy(self) -> IDisposable:
-        self.__monitor.Initialize()
-
-        return self.__monitor
     
     @final
     def __OnEvent[TArgs](self, eventManager: _EventManagerAbstract[TSender, TArgs], handler: EventHandler[TSender, TArgs]) -> IRemovable:
-        with self.__BlockReentrancy(): return eventManager.Add(handler)
+        self.__AssertReentrancy()
+
+        with self.__monitor: return eventManager.Add(handler)
         
         raise
 
