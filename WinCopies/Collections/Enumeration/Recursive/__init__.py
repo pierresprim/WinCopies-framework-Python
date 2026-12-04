@@ -126,7 +126,9 @@ class RecursiveEnumerationHandlerBase[TItem, TCookie](Abstract, IRecursiveEnumer
     def OnStoppedEnumeration(self) -> None: pass
 
 @final
-class _RecursiveEnumerationHandlerUpdater[T](ValueFunctionUpdater[IRecursiveStackedEnumerationHandler[T]]):
+class RecursiveStackedEnumerationHandlerUpdater[T](ValueFunctionUpdater[IRecursiveStackedEnumerationHandler[T]]):
+    """Builds, the first time it is asked for, the stacked view of a recursive enumeration handler, which passes None as the cookie of each exit."""
+
     def __init__(self, handler: IRecursiveEnumerationHandler[T], updater: Method[IFunction[IRecursiveStackedEnumerationHandler[T]]]) -> None:
         super().__init__(updater)
 
@@ -139,7 +141,7 @@ class RecursiveEnumerationHandler[T](RecursiveEnumerationHandlerBase[T, None], I
         
         super().__init__()
     
-        self.__handler: IFunction[IRecursiveStackedEnumerationHandler[T]] = _RecursiveEnumerationHandlerUpdater[T](self, update) # type: ignore[no-redef]
+        self.__handler: IFunction[IRecursiveStackedEnumerationHandler[T]] = RecursiveStackedEnumerationHandlerUpdater[T](self, update) # type: ignore[no-redef]
     
     @final
     def AsStackHandler(self) -> IRecursiveStackedEnumerationHandler[T]: return self.__handler.GetValue()

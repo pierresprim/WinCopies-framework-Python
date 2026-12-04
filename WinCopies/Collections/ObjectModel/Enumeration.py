@@ -2,10 +2,11 @@ from abc import abstractmethod
 from typing import final
 
 from WinCopies import IInterface, Abstract, IsTrue
-from WinCopies.Collections.Enumeration.Recursive import IRecursiveEnumerationHandlerBase, IRecursiveEnumerationHandler, IRecursiveStackedEnumerationHandler
+from WinCopies.Collections.Enumeration.Recursive import IRecursiveEnumerationHandlerBase, IRecursiveEnumerationHandler, IRecursiveStackedEnumerationHandler, RecursiveStackedEnumerationHandlerUpdater
 from WinCopies.Collections.Generation import IRemovable
 
 from WinCopies.Typing import InvalidOperationError
+from WinCopies.Typing.Delegate import IFunction
 from WinCopies.Typing.Delegate.Event import ICancellableEvent, INotifyableEvent, IEventManager, CancellableEventArgs, NotifyableEventArgs, EventHandler, EventManager, CancellableEventManager
 from WinCopies.Typing.Monitoring import IMonitor, Monitor
 from WinCopies.Typing.Pairing import DualValueNullableBool
@@ -274,6 +275,14 @@ class RecursiveEnumerationHandlerBase[TSender, TItem, TCookie](Abstract, IDelega
         self.__stopped.InvokeEvents(self._GetSender())
 
 class RecursiveEnumerationHandler[TSender, TItem](RecursiveEnumerationHandlerBase[TSender, TItem, None], IDelegateRecursiveEnumerationHandler[TSender, TItem]):
-    def __init__(self, sender: TSender) -> None: super().__init__(sender)
+    def __init__(self, sender: TSender) -> None:
+        def update(func: IFunction[IRecursiveStackedEnumerationHandler[TItem]]) -> None: self.__handler = func
+
+        super().__init__(sender)
+
+        self.__handler: IFunction[IRecursiveStackedEnumerationHandler[TItem]] = RecursiveStackedEnumerationHandlerUpdater[TItem](self, update) # type: ignore[no-redef]
+    
+    @final
+    def AsStackHandler(self) -> IRecursiveStackedEnumerationHandler[TItem]: return self.__handler.GetValue()
 class RecursiveStackedEnumerationHandler[TSender, TItem](RecursiveEnumerationHandlerBase[TSender, TItem, TItem], IDelegateRecursiveStackedEnumerationHandler[TSender, TItem]):
     def __init__(self, sender: TSender) -> None: super().__init__(sender)
