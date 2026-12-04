@@ -17,7 +17,7 @@ throughout.
 import unittest
 
 from contextlib import ExitStack
-from typing import Any, NoReturn
+from typing import cast, Any, NoReturn
 from unittest import mock
 
 from WinCopies.Collections import ReadOnlyArray
@@ -32,7 +32,7 @@ from WinCopies.Collections.ObjectModel.Collection import (CollectionChangedActio
 
 from WinCopies.Typing import INullable, InvalidOperationError
 from WinCopies.Typing.Delegate import Function, Converter, NullablePredicate
-from WinCopies.Typing.Delegate.Event import EventMonitor, GetEventHandler
+from WinCopies.Typing.Delegate.Event import EventMonitor, GetEventHandler, InvocationExceptionGroup
 from WinCopies.Typing.Monitoring import Monitor
 
 type _Call = NullablePredicate[ObservableCollection[int]]
@@ -820,6 +820,52 @@ class TestAHandlerCannotChangeTheCollectionItListensTo(unittest.TestCase):
         self.assertEqual(tuple(other.AsIterable()), _CONTENT + (9,), "the write to another collection did not go through")
         self.assertEqual(added, [CollectionChangedAction.Add], "the handler subscribed to another collection did not hear its write")
 
+class TestTheFailureOfAHandlerComesOutOfTheWrite(unittest.TestCase):
+    """R, as the fix of D-108 shapes it (Enumeration 9.1 §3.1 and §4, 73c11a2c). A handler that fails does
+    not undo the write that raised the event: the write is done, the other handlers of the channel are
+    called, and the failure comes out of the write in an InvocationExceptionGroup, even when a single
+    handler failed. The collection is free afterwards, and the next write goes through. Collections 4.22
+    classed R as no defect; the benches above leave it unasserted, since what it would look like was not
+    decided until the fix."""
+
+    def test_the_write_is_done_and_the_group_comes_out_of_it(self) -> None:
+        items: ObservableCollection[int] = _create()
+        failure: ValueError = ValueError("h0")
+        heard: list[str] = []
+        failing: list[bool] = [True]
+
+        def first(sender: IObservableCollection[int], args: CollectionChangedEventArgs) -> bool:
+            heard.append("h0")
+
+            if failing[0]:
+                failing[0] = False
+
+                raise failure
+
+            return False
+        def second(sender: IObservableCollection[int], args: CollectionChangedEventArgs) -> bool:
+            heard.append("h1")
+
+            return False
+
+        items.GetEventManager().OnItemAdded(first)
+        items.GetEventManager().OnItemAdded(second)
+
+        answer: object = _attempt(items, lambda o: o.Add(9))
+
+        self.assertIs(type(answer), InvocationExceptionGroup, f"the write answered {answer!r}")
+        self.assertEqual(cast(InvocationExceptionGroup, answer).exceptions, (failure,))
+        self.assertEqual(tuple(items.AsIterable()), _CONTENT + (9,), "the write was undone, or not done")
+        self.assertEqual(heard, ["h0", "h1"], "a handler of the channel was not called")
+
+        heard.clear()
+
+        answer = _attempt(items, lambda o: o.Add(8))
+
+        self.assertNotIsInstance(answer, Exception, f"the next write was refused: {answer!r}")
+        self.assertEqual(tuple(items.AsIterable()), _CONTENT + (9, 8))
+        self.assertEqual(heard, ["h0", "h1"])
+
 def _runBench(bench: type[unittest.TestCase], name: str) -> unittest.TestResult:
     result: unittest.TestResult = unittest.TestResult()
 
@@ -917,5 +963,19 @@ class TestTheObservableCollectionBenchesCanFail(unittest.TestCase):
         def unchecked(self: Any) -> None: setattr(self, "_Monitor__isBusy", True)
 
         self.__assertFalls(TestAHandlerCannotChangeTheCollectionItListensTo, "test_subscribing_from_a_handler_is_refused", EventMonitor, {"_AddHandler": entering}, ((Monitor, {"Initialize": unchecked}),))
+
+    def test_the_failure_bench_falls_when_a_failing_invocation_leaves_the_collection_busy(self) -> None:
+        """As an invocation that would take the monitor without a with statement: the failure of a
+        handler leaves it busy, and the collection refuses the next write."""
+
+        def unreleased(self: Any, eventManager: Any, sender: Any, args: Any) -> None:
+            monitor: Any = getattr(self, "_EventMonitor__monitor")
+
+            self.AssertReentrancy()
+            monitor.Initialize()
+            eventManager.Invoke(sender, args)
+            monitor.Dispose()
+
+        self.__assertFalls(TestTheFailureOfAHandlerComesOutOfTheWrite, "test_the_write_is_done_and_the_group_comes_out_of_it", EventMonitor, {"_Invoke": unreleased})
 
 if __name__ == "__main__": unittest.main()
