@@ -20,6 +20,14 @@ from WinCopies.Typing.Extensions import IExceptionGroupBuilder, ExceptionGroupBu
 from WinCopies.Typing.Monitoring import IWorker, IMonitor, Monitor
 
 type EventHandler[TSender, TArgs] = Callable[[TSender, TArgs], bool]
+"""
+A handler of an event, called with the sender of the event and the arguments of the invocation.
+
+The handlers of an invocation are all called, in the order they were added, even after one of them raised, except those that follow the cancellation of a cancellable event. An Exception that a handler raises is raised once the invocation is over, in an InvocationExceptionGroup with those of the other handlers.
+
+Returns:
+    True to be removed from the event once the invocation is over, False to stay.
+"""
 
 def GetEventHandler[TSender, TArgs](handler: Callable[[TSender, TArgs], None]) -> EventHandler[TSender, TArgs]:
     def process(sender: TSender, args: TArgs) -> bool:
