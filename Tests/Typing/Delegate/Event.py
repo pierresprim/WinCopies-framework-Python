@@ -32,7 +32,9 @@ from WinCopies.Collections import ReadOnlyArray
 from WinCopies.Collections.Iteration.Traversal import IExceptionGroupBuilderProvider
 from WinCopies.Collections.Linked.Singly import Queue
 from WinCopies.Collections.Loop import ForEachItem, DoForEachItem
-from WinCopies.Collections.ObjectModel.Enumeration import RecursiveEnumerationHandlerBase, RecursiveStackedEnumerationHandler
+from WinCopies.Collections.Enumeration.Recursive import IRecursiveEnumerationHandler, IRecursiveStackedEnumerationHandler
+from WinCopies.Collections.ObjectModel.Enumeration import (EnteringLevelEventArgs, LevelChangedEventArgs, RecursiveEnumerationHandlerBase, RecursiveEnumerationHandler,
+                                                        RecursiveStackedEnumerationHandler)
 from WinCopies.Typing.Delegate import Function
 from WinCopies.Typing.Delegate.Event import (CancellableEventArgs, CancellableEventManager, EventHandler, EventManager, IEventManager,
                                              InvocationExceptionGroup, GetEventHandler)
@@ -441,6 +443,12 @@ class TestTheInvocationGroup(unittest.TestCase):
                 self.assertEqual(outcome[0], "raised")
                 self.assertIs(type(outcome[1]), refusal)
 
+# Both handlers of the module: the one that does not stack, which the checkers build since D-149 is
+# fixed, and the stacked one.
+_RECURSIVE_HANDLERS: ReadOnlyArray[tuple[str, Callable[[object], RecursiveEnumerationHandlerBase[object, int, Any]]]] = (
+    ("RecursiveEnumerationHandler", RecursiveEnumerationHandler[object, int]),
+    ("RecursiveStackedEnumerationHandler", RecursiveStackedEnumerationHandler[object, int]))
+
 class TestTheRecursiveEnumerationHandlerRaisesItsEvents(unittest.TestCase):
     """WinCopies.Collections.ObjectModel.Enumeration had no bench: when IEvent was removed, the module
     kept importing it, and only a checker saw it (Enumeration 9.2 §3.2). Its handlers reach the same
@@ -449,54 +457,92 @@ class TestTheRecursiveEnumerationHandlerRaisesItsEvents(unittest.TestCase):
     Writing these benches showed that no subscription went through: the handler took its monitor, then
     handed it to a with statement, which took it again, and Monitor refuses a busy monitor since
     654492f1. The subscription raised, and left the monitor busy, so that the handler refused every
-    later call (Enumeration 9.3, fixed by d1257303). The benches run on RecursiveStackedEnumerationHandler:
-    RecursiveEnumerationHandler, the handler of the module that does not stack, does not implement
-    AsStackHandler(), and the checkers refuse to build it (D-149). They are to cover it once D-149 is
-    fixed."""
+    later call (Enumeration 9.3, fixed by d1257303). It showed too that RecursiveEnumerationHandler, the
+    handler of the module that does not stack, did not implement AsStackHandler(), so that the checkers
+    refused to build it (D-149). Its stacked view is now the one of the handlers of
+    Enumeration.Recursive, built by the same updater."""
 
     def test_subscribing_leaves_the_handler_usable(self) -> None:
-        handler: RecursiveStackedEnumerationHandler[object, int] = RecursiveStackedEnumerationHandler[object, int](object())
+        for name, create in _RECURSIVE_HANDLERS:
+            with self.subTest(handler = name):
+                handler: RecursiveEnumerationHandlerBase[object, int, Any] = create(object())
 
-        for name, subscribe in (("OnStarting", lambda: handler.OnStarting(lambda sender, args: False)), ("OnStopped", lambda: handler.OnStopped(lambda sender, args: False))):
-            with self.subTest(event = name):
-                outcome: _Outcome = _outcome(subscribe)
+                for event, subscribe in (("OnStarting", lambda: handler.OnStarting(lambda sender, args: False)), ("OnStopped", lambda: handler.OnStopped(lambda sender, args: False))):
+                    outcome: _Outcome = _outcome(subscribe)
 
-                self.assertEqual(outcome[0], "returned", f"the subscription was refused: {outcome[1]!r}")
+                    self.assertEqual(outcome[0], "returned", f"the subscription to {event} was refused: {outcome[1]!r}")
 
-        self.assertEqual(_outcome(handler.OnStartingEnumeration), ("returned", True), "the handler refused to start after the subscriptions")
-        self.assertEqual(_outcome(handler.OnStoppedEnumeration), ("returned", None), "the handler refused to stop after the subscriptions")
+                self.assertEqual(_outcome(handler.OnStartingEnumeration), ("returned", True), "the handler refused to start after the subscriptions")
+                self.assertEqual(_outcome(handler.OnStoppedEnumeration), ("returned", None), "the handler refused to stop after the subscriptions")
 
     def test_a_handler_of_the_stopped_event_is_called_with_the_sender_and_can_leave(self) -> None:
-        sender: object = object()
-        handler: RecursiveStackedEnumerationHandler[object, int] = RecursiveStackedEnumerationHandler[object, int](sender)
-        received: list[object] = []
+        for name, create in _RECURSIVE_HANDLERS:
+            with self.subTest(handler = name):
+                sender: object = object()
+                handler: RecursiveEnumerationHandlerBase[object, int, Any] = create(sender)
+                received: list[object] = []
 
-        def handle(sender: object, args: None) -> bool:
-            received.append(sender)
+                def handle(sender: object, args: None) -> bool:
+                    received.append(sender)
 
-            return True
+                    return True
 
-        self.assertEqual(_outcome(lambda: handler.OnStopped(handle))[0], "returned", "the subscription was refused")
+                self.assertEqual(_outcome(lambda: handler.OnStopped(handle))[0], "returned", "the subscription was refused")
 
-        for _ in range(2): self.assertEqual(_outcome(handler.OnStoppedEnumeration), ("returned", None))
+                for _ in range(2): self.assertEqual(_outcome(handler.OnStoppedEnumeration), ("returned", None))
 
-        self.assertEqual(len(received), 1, "the handler was not called once, or did not leave")
-        self.assertIs(received[0], sender)
+                self.assertEqual(len(received), 1, "the handler was not called once, or did not leave")
+                self.assertIs(received[0], sender)
 
     def test_a_failing_handler_of_the_stopped_event_raises_the_group(self) -> None:
-        handler: RecursiveStackedEnumerationHandler[object, int] = RecursiveStackedEnumerationHandler[object, int](object())
-        failure: ValueError = ValueError()
+        for name, create in _RECURSIVE_HANDLERS:
+            with self.subTest(handler = name):
+                handler: RecursiveEnumerationHandlerBase[object, int, Any] = create(object())
+                failure: ValueError = ValueError()
 
-        def handle(sender: object, args: None) -> bool:
-            raise failure
+                def handle(sender: object, args: None) -> bool:
+                    raise failure
 
-        self.assertEqual(_outcome(lambda: handler.OnStopped(handle))[0], "returned", "the subscription was refused")
+                self.assertEqual(_outcome(lambda: handler.OnStopped(handle))[0], "returned", "the subscription was refused")
 
-        outcome: _Outcome = _outcome(handler.OnStoppedEnumeration)
+                outcome: _Outcome = _outcome(handler.OnStoppedEnumeration)
 
-        self.assertEqual(outcome[0], "raised")
-        self.assertIs(type(outcome[1]), InvocationExceptionGroup)
-        self.assertEqual(cast(InvocationExceptionGroup, outcome[1]).exceptions, (failure,))
+                self.assertEqual(outcome[0], "raised")
+                self.assertIs(type(outcome[1]), InvocationExceptionGroup)
+                self.assertEqual(cast(InvocationExceptionGroup, outcome[1]).exceptions, (failure,))
+
+    def test_the_stack_handler_raises_the_events_of_the_handler(self) -> None:
+        """RecursiveEnumerationHandler.AsStackHandler() (D-149): the stacked view is built once, gives the
+        items as they are, and passes None as the cookie of each exit, which is what the handler receives
+        when it does not stack."""
+
+        handler: RecursiveEnumerationHandler[object, int] = RecursiveEnumerationHandler[object, int](object())
+        received: list[tuple[str, object]] = []
+
+        def entering(sender: object, args: EnteringLevelEventArgs[int]) -> bool:
+            received.append(("entering", args.GetItem()))
+
+            return False
+        def exiting(sender: object, args: LevelChangedEventArgs[None]) -> bool:
+            received.append(("exiting", args.GetItem()))
+
+            return False
+
+        handler.OnEnteringLevel(entering)
+        handler.OnExitingLevel(exiting)
+
+        stacked: object = _outcome(handler.AsStackHandler)[1]
+
+        self.assertIsInstance(stacked, IRecursiveStackedEnumerationHandler, f"the handler gave {stacked!r} as its stacked view")
+
+        view: IRecursiveStackedEnumerationHandler[int] = cast(IRecursiveStackedEnumerationHandler[int], stacked)
+
+        self.assertIs(handler.AsStackHandler(), view, "the stacked view was built again")
+
+        view.OnEnteringEnumerationLevel(5)
+        view.OnExitingEnumerationLevel(5)
+
+        self.assertEqual(received, [("entering", 5), ("exiting", None)])
 
 def _runBench(bench: type[unittest.TestCase], name: str) -> unittest.TestResult:
     result: unittest.TestResult = unittest.TestResult()
@@ -649,4 +695,12 @@ class TestTheEventBenchesCanFail(unittest.TestCase):
         for name in ("test_subscribing_leaves_the_handler_usable", "test_a_handler_of_the_stopped_event_is_called_with_the_sender_and_can_leave"):
             with self.subTest(bench = name): self.__assertFalls(TestTheRecursiveEnumerationHandlerRaisesItsEvents, name, ((RecursiveEnumerationHandlerBase, {"_RecursiveEnumerationHandlerBase__OnEvent": twice}),))
 
+
+    def test_the_stack_handler_bench_falls_without_the_stacked_view(self) -> None:
+        """As before D-149 was fixed: AsStackHandler() is the abstract method of the interface, which
+        returns None."""
+
+        abstract: Any = vars(IRecursiveEnumerationHandler)["AsStackHandler"]
+
+        self.__assertFalls(TestTheRecursiveEnumerationHandlerRaisesItsEvents, "test_the_stack_handler_raises_the_events_of_the_handler", ((RecursiveEnumerationHandler, {"AsStackHandler": abstract}),))
 if __name__ == "__main__": unittest.main()
