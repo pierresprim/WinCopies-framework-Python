@@ -6,7 +6,7 @@ from WinCopies.Collections import Generator
 from WinCopies.Collections.Enumeration import GetIterationContext
 from WinCopies.Collections.Enumeration.Core import IEnumerable, ICountableEnumerable, IEnumerator, AsEnumerable, AsIterable
 from WinCopies.Collections.Iteration.Enumeration import IZipInfo, Zip as __Zip, TryZip as __TryZip
-from WinCopies.Collections.Iteration.Traversal import Loop as _Loop, Enumerate as _Enumerate, Iterate as _Iterate, ForEachItemUntil as _ForEachItemUntil, EnumerateSafe, IterateSafe
+from WinCopies.Collections.Iteration.Traversal import IExceptionGroupBuilderProvider, Loop as _Loop, Enumerate as _Enumerate, Iterate as _Iterate, ForEachItemUntil as _ForEachItemUntil, EnumerateSafe, IterateSafe
 from WinCopies.Delegates import (GetBoolFuncAction, GetNotPredicate,
                                  GetIndexedValueComparison,
                                  GetIndexedValueIndexComparison, GetIndexedValueValueComparison)
@@ -86,7 +86,7 @@ def IterateItems[T](items: Iterable[T]|None, action: Method[Iterable[T]], firstA
     
     return None if items is None else Iterate(items, action, predicate)
 
-def While(func: Function[bool], action: Action, safe: bool|Method[bool] = False) -> bool:
+def While(func: Function[bool], action: Action, safe: bool|IExceptionGroupBuilderProvider|Method[bool] = False) -> bool:
     """
     Executes the given action while the given condition is True.
 
@@ -109,7 +109,7 @@ def While(func: Function[bool], action: Action, safe: bool|Method[bool] = False)
         return False
     
     return IterateSafe(iterate, action, safe)
-def Until(func: Function[bool], action: Action, safe: bool|Method[bool] = False) -> bool:
+def Until(func: Function[bool], action: Action, safe: bool|IExceptionGroupBuilderProvider|Method[bool] = False) -> bool:
     """
     Executes the given action until the given condition is True.
 
@@ -182,7 +182,7 @@ def ForEachUntilTrue[T](items: Iterable[T]|None, action: IndexedValueComparison[
             if action(i, item): return CreateDualValueBool(i, False)
     
     return None if i == -1 else CreateDualValueBool(i, True)
-def ForEachItemUntil[T](items: IEnumerable[T]|Iterable[T]|None, predicate: Predicate[T], safe: bool|Method[bool] = False) -> bool|None:
+def ForEachItemUntil[T](items: IEnumerable[T]|Iterable[T]|None, predicate: Predicate[T], safe: bool|IExceptionGroupBuilderProvider|Method[bool] = False) -> bool|None:
     """
     Iterates over items until the given predicate returns True.
 
@@ -276,7 +276,7 @@ def DoForEachValue[T](action: IndexedValueAction[T], *values: T) -> int:
     """
     return DoForEach(values, action)
 
-def ForEachItem[T](items: IEnumerable[T]|Iterable[T]|None, predicate: Predicate[T], safe: bool|Method[bool] = False) -> bool|None:
+def ForEachItem[T](items: IEnumerable[T]|Iterable[T]|None, predicate: Predicate[T], safe: bool|IExceptionGroupBuilderProvider|Method[bool] = False) -> bool|None:
     """
     Iterates over items while the given predicate returns True.
 
@@ -306,7 +306,7 @@ def ForEachArg[T](predicate: Predicate[T], *values: T) -> bool|None:
     """
     return ForEachItem(values, predicate)
 
-def TryDoForEachItem[T](items: IEnumerable[T]|Iterable[T]|None, action: Method[T], safe: bool|Method[bool] = False) -> bool|None:
+def TryDoForEachItem[T](items: IEnumerable[T]|Iterable[T]|None, action: Method[T], safe: bool|IExceptionGroupBuilderProvider|Method[bool] = False) -> bool|None:
     """
     Executes the given action for each item in items.
 
@@ -322,7 +322,7 @@ def TryDoForEachItem[T](items: IEnumerable[T]|Iterable[T]|None, action: Method[T
     """
     return None if items is None else EnumerateSafe(AsIterable(items), action, safe)
 
-def DoForEachItem[T](items: IEnumerable[T]|Iterable[T]|None, action: Method[T], safe: bool|Method[bool] = False) -> bool:
+def DoForEachItem[T](items: IEnumerable[T]|Iterable[T]|None, action: Method[T], safe: bool|IExceptionGroupBuilderProvider|Method[bool] = False) -> bool:
     """
     Executes the given action for each item in items.
 

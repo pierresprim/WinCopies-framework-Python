@@ -1,7 +1,8 @@
+from abc import abstractmethod
 from collections.abc import Iterable, Iterator
 from typing import overload, Final
 
-from WinCopies import IsTrue
+from WinCopies import IInterface, IsTrue
 from WinCopies.Collections import Generator
 from WinCopies.Collections.Enumeration import GetIterationContext
 from WinCopies.Collections.Iteration import PrependItem, GetFirst
@@ -90,25 +91,41 @@ def Iterate[T](items: Iterable[T]|None, action: Method[Iterable[T]], firstAction
 
     return None if items is None else iterate(items)
 
-def __ProcessSafe(func: NullablePredicate[Method[Exception]], finalizer: Method[bool]|None) -> bool|None:
-    exceptions: IExceptionGroupBuilder = ExceptionGroupBuilder()
-    
-    try: result: bool|None = func(exceptions.Push)
-    
-    except BaseException as e:
-        try:
-            if finalizer is not None: finalizer(True)
-        finally: raise e
-    
-    if finalizer is not None: finalizer(exceptions.HasItems())
+class IExceptionGroupBuilderProvider(IInterface):
+    def __init__(self) -> None: super().__init__()
 
-    exceptions.TryThrow()
+    @abstractmethod
+    def CreateExceptionGroupBuilder(self) -> IExceptionGroupBuilder:
+        ...
 
-    return result
-def __IterateSafe(func: Predicate[Method[Exception]], finalizer: Method[bool]|None) -> bool:
+    @abstractmethod
+    def Finalize(self, errored: bool) -> None:
+        ...
+
+def __ProcessSafe(func: NullablePredicate[Method[Exception]], finalizer: IExceptionGroupBuilderProvider|Method[bool]|None) -> bool|None:
+    def process(exceptions: IExceptionGroupBuilder, finalizer: Method[bool]|None) -> bool|None:
+        try: result: bool|None = func(exceptions.Push)
+        
+        except BaseException as e:
+            try:
+                if finalizer is not None: finalizer(True)
+            finally: raise e
+        
+        if finalizer is not None: finalizer(exceptions.HasItems())
+
+        exceptions.TryThrow()
+
+        return result
+
+    match finalizer:
+        case None: return process(ExceptionGroupBuilder(), None)
+        case IExceptionGroupBuilderProvider(): return process(finalizer.CreateExceptionGroupBuilder(), finalizer.Finalize)
+
+        case _: return process(ExceptionGroupBuilder(), finalizer)
+def __IterateSafe(func: Predicate[Method[Exception]], finalizer: IExceptionGroupBuilderProvider|Method[bool]|None) -> bool:
     return IsTrue(__ProcessSafe(func, finalizer))
 
-def ForEachItemUntil[T](items: Iterable[T]|None, predicate: Predicate[T], safe: bool|Method[bool] = False) -> bool|None:
+def ForEachItemUntil[T](items: Iterable[T]|None, predicate: Predicate[T], safe: bool|IExceptionGroupBuilderProvider|Method[bool] = False) -> bool|None:
     """
     Iterates over items until the given predicate returns True.
 
@@ -133,7 +150,7 @@ def ForEachItemUntil[T](items: Iterable[T]|None, predicate: Predicate[T], safe: 
     
     def enumerate() -> bool|None: return _enumerate(predicate)
 
-    def iterate(finalizer: Method[bool]|None = None) -> bool|None:
+    def iterate(finalizer: IExceptionGroupBuilderProvider|Method[bool]|None = None) -> bool|None:
         def process(item: T, onError: Method[Exception]) -> bool:
             try: return predicate(item)
             except Exception as e: onError(e)
@@ -144,8 +161,8 @@ def ForEachItemUntil[T](items: Iterable[T]|None, predicate: Predicate[T], safe: 
 
     return None if items is None else ((iterate() if safe else enumerate()) if isinstance(safe, bool) else iterate(safe))
 
-def IterateSafe(iterator: Predicate[Action], action: Action, safe: bool|Method[bool]) -> bool:
-    def iterate(finalizer: Method[bool]|None = None) -> bool:
+def IterateSafe(iterator: Predicate[Action], action: Action, safe: bool|IExceptionGroupBuilderProvider|Method[bool]) -> bool:
+    def iterate(finalizer: IExceptionGroupBuilderProvider|Method[bool]|None = None) -> bool:
         def process(onError: Method[Exception]) -> None:
             try: action()
             except Exception as e: onError(e)
@@ -155,14 +172,14 @@ def IterateSafe(iterator: Predicate[Action], action: Action, safe: bool|Method[b
     return (iterate() if safe else iterator(action)) if isinstance(safe, bool) else iterate(safe)
 
 @overload
-def EnumerateSafe[T](items: Iterable[T], action: Method[T], safe: bool|Method[bool]) -> bool: ...
+def EnumerateSafe[T](items: Iterable[T], action: Method[T], safe: bool|IExceptionGroupBuilderProvider|Method[bool]) -> bool: ...
 @overload
-def EnumerateSafe[T](items: None, action: Method[T], safe: bool|Method[bool]) -> None: ...
+def EnumerateSafe[T](items: None, action: Method[T], safe: bool|IExceptionGroupBuilderProvider|Method[bool]) -> None: ...
 @overload
-def EnumerateSafe[T](items: Iterable[T]|None, action: Method[T], safe: bool|Method[bool]) -> bool|None: ...
+def EnumerateSafe[T](items: Iterable[T]|None, action: Method[T], safe: bool|IExceptionGroupBuilderProvider|Method[bool]) -> bool|None: ...
 
-def EnumerateSafe[T](items: Iterable[T]|None, action: Method[T], safe: bool|Method[bool]) -> bool|None:
-    def iterate(items: Iterable[T], finalizer: Method[bool]|None = None) -> bool:
+def EnumerateSafe[T](items: Iterable[T]|None, action: Method[T], safe: bool|IExceptionGroupBuilderProvider|Method[bool]) -> bool|None:
+    def iterate(items: Iterable[T], finalizer: IExceptionGroupBuilderProvider|Method[bool]|None = None) -> bool:
         def process(item: T, onError: Method[Exception]) -> None:
             try: action(item)
             except Exception as e: onError(e)
