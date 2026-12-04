@@ -1,7 +1,7 @@
 from abc import abstractmethod
 from typing import final
 
-from WinCopies import IInterface, IDisposable, Abstract
+from WinCopies import IInterface, IDisposable, Abstract, IsTrue
 from WinCopies.Collections.Enumeration.Recursive import IRecursiveEnumerationHandlerBase, IRecursiveEnumerationHandler, IRecursiveStackedEnumerationHandler
 from WinCopies.Collections.Generation import IRemovable
 
@@ -254,7 +254,7 @@ class RecursiveEnumerationHandlerBase[TSender, TItem, TCookie](Abstract, IDelega
     def OnStartingEnumeration(self) -> bool:
         self.__AssertReentrancy()
 
-        return self.__starting.InvokeWithDefaultArgs(self._GetSender()) is not False
+        return IsTrue(self.__starting.InvokeWithDefaultArgs(self._GetSender()))
     
     def OnEnteringEnumerationLevel(self, item: TItem) -> None:
         self.__InvokeEvent(item, self.__enteringLevel)

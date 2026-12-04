@@ -4,7 +4,7 @@ from abc import abstractmethod
 from collections.abc import Iterable, Sequence
 from typing import final, Callable, Self
 
-from WinCopies import IInterface, Abstract, IsTrue
+from WinCopies import IInterface, Abstract
 from WinCopies.Collections.Core import IReadOnlyCollection
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerable
 from WinCopies.Collections.Generation import IRemovable
@@ -247,9 +247,10 @@ class CancellableEventManager[TSender, TArgs: ICancellableEvent](EventManager[TS
             return True
 
         nodes: _IList[IRemovable] = Queue[IRemovable]()
-        result: bool|None = ForEachItem(events.AsIterable(), process, _ExceptionGroupBuilderProvider(nodes))
-        
-        return IsTrue(result)
+
+        ForEachItem(events.AsIterable(), process, _ExceptionGroupBuilderProvider(nodes))
+
+        return not args.Processed()
 
 class EventManagerAbstractor[TSender, TArgs, TEvent](Abstract):
     def __init__(self, manager: IEventManagerBase[TSender, TArgs, TEvent]) -> None:
