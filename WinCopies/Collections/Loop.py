@@ -93,7 +93,7 @@ def While(func: Function[bool], action: Action, safe: bool|IExceptionGroupBuilde
     Args:
         func: The condition function to evaluate.
         action: The action to execute on each iteration.
-        safe: How the exceptions raised by the action are handled. False lets the first one propagate at once. True catches each Exception, goes on, and raises them once the iteration is over, the exception alone or an ExceptionGroup of them all. A method does the same, and is called once the iteration is over with whether an exception was caught; it is also called, with True, when an exception that is not caught interrupts the iteration.
+        safe: How the exceptions raised by the action are handled. False lets the first one propagate at once. True catches each Exception, goes on, and raises them once the iteration is over, the exception alone or an ExceptionGroup of them all. A method does the same, and is called once the iteration is over with whether an exception was caught; it is also called, with True, when an exception that is not caught interrupts the iteration. An IExceptionGroupBuilderProvider does the same as a method, through its Finalize method, except that the exceptions are collected by the builder it creates, which decides how they are raised.
 
     Returns:
         True if the loop executed at least once, False otherwise.
@@ -116,7 +116,7 @@ def Until(func: Function[bool], action: Action, safe: bool|IExceptionGroupBuilde
     Args:
         func: The condition function to evaluate.
         action: The action to execute on each iteration.
-        safe: How the exceptions raised by the action are handled. False lets the first one propagate at once. True catches each Exception, goes on, and raises them once the iteration is over, the exception alone or an ExceptionGroup of them all. A method does the same, and is called once the iteration is over with whether an exception was caught; it is also called, with True, when an exception that is not caught interrupts the iteration.
+        safe: How the exceptions raised by the action are handled. False lets the first one propagate at once. True catches each Exception, goes on, and raises them once the iteration is over, the exception alone or an ExceptionGroup of them all. A method does the same, and is called once the iteration is over with whether an exception was caught; it is also called, with True, when an exception that is not caught interrupts the iteration. An IExceptionGroupBuilderProvider does the same as a method, through its Finalize method, except that the exceptions are collected by the builder it creates, which decides how they are raised.
 
     Returns:
         True if the loop executed at least once, False if the condition was already True.
@@ -189,7 +189,7 @@ def ForEachItemUntil[T](items: IEnumerable[T]|Iterable[T]|None, predicate: Predi
     Args:
         items: The items to iterate over.
         predicate: A function to test each item.
-        safe: How the exceptions raised by the predicate are handled. False lets the first one propagate at once. True catches each Exception, goes on, and raises them once the iteration is over, the exception alone or an ExceptionGroup of them all. A method does the same, and is called once the iteration is over with whether an exception was caught; it is also called, with True, when an exception that is not caught interrupts the iteration.
+        safe: How the exceptions raised by the predicate are handled. False lets the first one propagate at once. True catches each Exception, goes on, and raises them once the iteration is over, the exception alone or an ExceptionGroup of them all. A method does the same, and is called once the iteration is over with whether an exception was caught; it is also called, with True, when an exception that is not caught interrupts the iteration. An IExceptionGroupBuilderProvider does the same as a method, through its Finalize method, except that the exceptions are collected by the builder it creates, which decides how they are raised.
 
     Returns:
         - None if no items processed
@@ -283,7 +283,7 @@ def ForEachItem[T](items: IEnumerable[T]|Iterable[T]|None, predicate: Predicate[
     Args:
         items: The items to iterate over.
         predicate: A function to test each item.
-        safe: How the exceptions raised by the predicate are handled. False lets the first one propagate at once. True catches each Exception, goes on, and raises them once the iteration is over, the exception alone or an ExceptionGroup of them all. A method does the same, and is called once the iteration is over with whether an exception was caught; it is also called, with True, when an exception that is not caught interrupts the iteration.
+        safe: How the exceptions raised by the predicate are handled. False lets the first one propagate at once. True catches each Exception, goes on, and raises them once the iteration is over, the exception alone or an ExceptionGroup of them all. A method does the same, and is called once the iteration is over with whether an exception was caught; it is also called, with True, when an exception that is not caught interrupts the iteration. An IExceptionGroupBuilderProvider does the same as a method, through its Finalize method, except that the exceptions are collected by the builder it creates, which decides how they are raised.
 
     Returns:
         - None if no item processed
@@ -313,7 +313,7 @@ def TryDoForEachItem[T](items: IEnumerable[T]|Iterable[T]|None, action: Method[T
     Args:
         items: The items to iterate over.
         action: A function to execute for each item.
-        safe: How the exceptions raised by the action are handled. False lets the first one propagate at once. True catches each Exception, goes on, and raises them once the iteration is over, the exception alone or an ExceptionGroup of them all. A method does the same, and is called once the iteration is over with whether an exception was caught; it is also called, with True, when an exception that is not caught interrupts the iteration.
+        safe: How the exceptions raised by the action are handled. False lets the first one propagate at once. True catches each Exception, goes on, and raises them once the iteration is over, the exception alone or an ExceptionGroup of them all. A method does the same, and is called once the iteration is over with whether an exception was caught; it is also called, with True, when an exception that is not caught interrupts the iteration. An IExceptionGroupBuilderProvider does the same as a method, through its Finalize method, except that the exceptions are collected by the builder it creates, which decides how they are raised.
 
     Returns:
         - None if the source was None
@@ -329,7 +329,7 @@ def DoForEachItem[T](items: IEnumerable[T]|Iterable[T]|None, action: Method[T], 
     Args:
         items: The items to iterate over.
         action: A function to execute for each item.
-        safe: How the exceptions raised by the action are handled. False lets the first one propagate at once. True catches each Exception, goes on, and raises them once the iteration is over, the exception alone or an ExceptionGroup of them all. A method does the same, and is called once the iteration is over with whether an exception was caught; it is also called, with True, when an exception that is not caught interrupts the iteration.
+        safe: How the exceptions raised by the action are handled. False lets the first one propagate at once. True catches each Exception, goes on, and raises them once the iteration is over, the exception alone or an ExceptionGroup of them all. A method does the same, and is called once the iteration is over with whether an exception was caught; it is also called, with True, when an exception that is not caught interrupts the iteration. An IExceptionGroupBuilderProvider does the same as a method, through its Finalize method, except that the exceptions are collected by the builder it creates, which decides how they are raised.
 
     Returns:
         True if completed all values or False if the source was empty.

@@ -132,7 +132,7 @@ def ForEachItemUntil[T](items: Iterable[T]|None, predicate: Predicate[T], safe: 
     Args:
         items: The items to iterate over.
         predicate: A function to test each item.
-        safe: How the exceptions raised by the predicate are handled. False lets the first one propagate at once. True catches each Exception, goes on, and raises them once the iteration is over, the exception alone or an ExceptionGroup of them all. A method does the same, and is called once the iteration is over with whether an exception was caught; it is also called, with True, when an exception that is not caught interrupts the iteration.
+        safe: How the exceptions raised by the predicate are handled. False lets the first one propagate at once. True catches each Exception, goes on, and raises them once the iteration is over, the exception alone or an ExceptionGroup of them all. A method does the same, and is called once the iteration is over with whether an exception was caught; it is also called, with True, when an exception that is not caught interrupts the iteration. An IExceptionGroupBuilderProvider does the same as a method, through its Finalize method, except that the exceptions are collected by the builder it creates, which decides how they are raised.
 
     Returns:
         - None if no items processed
