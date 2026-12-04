@@ -1,19 +1,22 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from typing import final, Callable
+from collections.abc import Iterable, Sequence
+from typing import final, Callable, Self
 
 from WinCopies import IInterface, Abstract, IsTrue
 from WinCopies.Collections.Core import IReadOnlyCollection
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerable
 from WinCopies.Collections.Generation import IRemovable
+from WinCopies.Collections.Iteration.Traversal import IExceptionGroupBuilderProvider
 from WinCopies.Collections.Linked.Singly import IList as _IList, Queue
 from WinCopies.Collections.Linked.Doubly.Node import INode
 from WinCopies.Collections.Linked.Doubly.Welded import IList, List
 from WinCopies.Collections.Loop import ForEachItem, DoForEachItem
-from WinCopies.Delegates import GetActionAsMethod
+from WinCopies.Collections.Util import MakeSequence
 from WinCopies.Enums import ErrorMessages
 from WinCopies.Typing import InvalidOperationError
+from WinCopies.Typing.Extensions import IExceptionGroupBuilder, ExceptionGroupBuilder
 from WinCopies.Typing.Monitoring import IWorker, IMonitor, Monitor
 
 type EventHandler[TSender, TArgs] = Callable[[TSender, TArgs], bool]
@@ -149,6 +152,55 @@ class _Event[TSender, TArgs](Abstract, IRemovable):
     
     def Remove(self) -> None: self.__node.Remove()
 
+@final
+class InvocationExceptionGroup(ExceptionGroup[Exception]):
+    """
+    The exceptions raised by the handlers of an event during one invocation.
+
+    An event manager calls every handler, even after one of them raised, and raises this group once the invocation is over if at least one handler raised an Exception, even if only one did. Its message is always the same, so it is built from the exceptions alone.
+    """
+    def __new__(cls, exceptions: Sequence[Exception]) -> Self:
+        """
+        Creates the group of the exceptions raised by the handlers of an event.
+
+        Args:
+            exceptions: The exceptions, in the order of the handlers that raised them.
+
+        Raises:
+            ValueError: exceptions is empty.
+            TypeError: exceptions holds a BaseException that is not an Exception.
+        """
+        return super().__new__(cls, "One or more event handlers failed.", exceptions)
+
+    # Only for the checkers, which read the signature of __init__ in ExceptionGroup. The exceptions are passed on alone, so that args matches the signature of __new__, which copy and pickle rely on.
+    def __init__(self, exceptions: Sequence[Exception]) -> None: super().__init__(exceptions) # type: ignore[call-arg, arg-type]
+
+    def derive(self, excs: Sequence[Exception]) -> InvocationExceptionGroup: return InvocationExceptionGroup(excs) # type: ignore[override]
+
+    def __repr__(self) -> str: return f"{type(self).__name__}({self.exceptions})"
+
+@final
+class _ExceptionGroupBuilder(ExceptionGroupBuilder):
+    def __init__(self) -> None: super().__init__()
+
+    def _CreateList(self, items: Iterable[Exception]) -> ExceptionGroup[Exception]: return InvocationExceptionGroup(MakeSequence(*items))
+
+    def TryThrow(self) -> None:
+        group: ExceptionGroup[Exception]|None = self.Build()
+
+        if group is not None: raise group
+@final
+class _ExceptionGroupBuilderProvider(Abstract, IExceptionGroupBuilderProvider):
+    def __init__(self, nodes: _IList[IRemovable]) -> None:
+        super().__init__()
+
+        self.__nodes: _IList[IRemovable] = nodes
+
+    def CreateExceptionGroupBuilder(self) -> IExceptionGroupBuilder: return _ExceptionGroupBuilder()
+
+    def Finalize(self, errored: bool) -> None:
+        for node in self.__nodes.AsGenerator(): node.Remove()
+
 class EventManager[TSender, TArgs](Abstract, IEventManager[TSender, TArgs]):
     def __init__(self) -> None:
         super().__init__()
@@ -163,12 +215,10 @@ class EventManager[TSender, TArgs](Abstract, IEventManager[TSender, TArgs]):
     def _InvokeEvents(self, sender: TSender, args: TArgs, events: IResumableEnumerable[INode[EventHandler[TSender, TArgs]]]) -> bool:
         def process(event: INode[EventHandler[TSender, TArgs]]) -> None:
             if event.GetValue()(sender, args): nodes.Push(event)
-        def finalize() -> None:
-            for node in nodes.AsGenerator(): node.Remove()
 
         nodes: _IList[IRemovable] = Queue[IRemovable]()
 
-        DoForEachItem(events.AsIterable(), process, GetActionAsMethod(finalize))
+        DoForEachItem(events.AsIterable(), process, _ExceptionGroupBuilderProvider(nodes))
         
         return True
     
@@ -195,11 +245,9 @@ class CancellableEventManager[TSender, TArgs: ICancellableEvent](EventManager[TS
             if event.GetValue()(sender, args): nodes.Push(event)
 
             return True
-        def finalize() -> None:
-            for node in nodes.AsGenerator(): node.Remove()
 
         nodes: _IList[IRemovable] = Queue[IRemovable]()
-        result: bool|None = ForEachItem(events.AsIterable(), process, GetActionAsMethod(finalize))
+        result: bool|None = ForEachItem(events.AsIterable(), process, _ExceptionGroupBuilderProvider(nodes))
         
         return IsTrue(result)
 
