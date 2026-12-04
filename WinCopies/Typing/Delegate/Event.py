@@ -30,6 +30,15 @@ Returns:
 """
 
 def GetEventHandler[TSender, TArgs](handler: Callable[[TSender, TArgs], None]) -> EventHandler[TSender, TArgs]:
+    """
+    Adapts a handler that returns nothing into an event handler that stays subscribed.
+
+    Args:
+        handler: The handler to adapt.
+
+    Returns:
+        An event handler that calls handler and returns False, so that it is never removed by what it returns.
+    """
     def process(sender: TSender, args: TArgs) -> bool:
         handler(sender, args)
 
@@ -73,6 +82,20 @@ class IReadOnlyEventManager[TSender, TArgs](IReadOnlyCollection):
     
     @abstractmethod
     def Invoke(self, sender: TSender, args: TArgs) -> bool|None:
+        """
+        Calls the handlers of this event.
+
+        Args:
+            sender: The object that raises the event.
+            args: The arguments of the event, passed to each handler.
+
+        Returns:
+            - None if this event has no handler.
+            - False if the event is cancelled once the invocation is over, which only a cancellable event manager reports.
+            - True otherwise.
+
+        Raises:
+            InvocationExceptionGroup: At least one handler raised an Exception. The handlers that asked to be removed are removed all the same."""
         ...
 class IWriteOnlyEventManager[TSender, TArgs, TEvent](IInterface):
     def __init__(self) -> None: super().__init__()
@@ -165,7 +188,7 @@ class InvocationExceptionGroup(ExceptionGroup[Exception]):
     """
     The exceptions raised by the handlers of an event during one invocation.
 
-    An event manager calls every handler, even after one of them raised, and raises this group once the invocation is over if at least one handler raised an Exception, even if only one did. Its message is always the same, so it is built from the exceptions alone.
+    An event manager goes on calling its handlers after one of them raised, and raises this group once the invocation is over if at least one handler raised an Exception, even if only one did. Its message is always the same, so it is built from the exceptions alone.
     """
     def __new__(cls, exceptions: Sequence[Exception]) -> Self:
         """

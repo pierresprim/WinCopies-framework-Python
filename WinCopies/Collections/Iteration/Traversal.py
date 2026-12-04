@@ -92,14 +92,31 @@ def Iterate[T](items: Iterable[T]|None, action: Method[Iterable[T]], firstAction
     return None if items is None else iterate(items)
 
 class IExceptionGroupBuilderProvider(IInterface):
+    """
+    Lets the caller of a safe loop choose how the exceptions caught during the iteration are collected and raised, and what is done once the iteration is over.
+
+    The loop creates a builder for each iteration and pushes into it each Exception it catches. Once the iteration is over, it calls Finalize, then lets the builder raise the exceptions.
+    """
     def __init__(self) -> None: super().__init__()
 
     @abstractmethod
     def CreateExceptionGroupBuilder(self) -> IExceptionGroupBuilder:
+        """
+        Creates the builder that collects the exceptions caught during one iteration.
+
+        Returns:
+            A new builder, whose TryThrow raises the collected exceptions, if any, once the iteration is over."""
         ...
 
     @abstractmethod
     def Finalize(self, errored: bool) -> None:
+        """
+        Ends an iteration, before the collected exceptions are raised.
+
+        It is called once the iteration is over, and also, with True, when an exception that is not caught interrupts the iteration.
+
+        Args:
+            errored: Whether an exception was caught during the iteration, or interrupted it."""
         ...
 
 def __ProcessSafe(func: NullablePredicate[Method[Exception]], finalizer: IExceptionGroupBuilderProvider|Method[bool]|None) -> bool|None:
