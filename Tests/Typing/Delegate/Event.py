@@ -42,7 +42,7 @@ from WinCopies.Enums import ErrorMessages
 from WinCopies.Typing import InvalidOperationError
 from WinCopies.Typing.Delegate import Function
 from WinCopies.Typing.Delegate.Event import (CancellableEventArgs, CancellableEventManager, EventHandler, EventManager, IEventManager,
-                                             InvocationExceptionGroup, GetEventHandler)
+                                             InvocationExceptionGroup, CreateInvocationExceptionGroup, GetEventHandler)
 from WinCopies.Typing.Enum import IEquatableEnum, StrEnum
 from WinCopies.Typing.Extensions import ExceptionGroupBuilder
 from WinCopies.Typing.Monitoring import IMonitor, Monitor, Process
@@ -464,6 +464,24 @@ class TestTheInvocationGroup(unittest.TestCase):
 
                     self.assertEqual(duplicated[0], "returned", f"the group could not be duplicated: {duplicated[1]!r}")
                     self.assertEqual([(type(member), str(member)) for member in cast(InvocationExceptionGroup[Exception], duplicated[1]).exceptions], [(ValueError, "h0")])
+
+    def test_a_group_created_from_a_list_does_not_depend_on_it(self) -> None:
+        """CreateInvocationExceptionGroup() reads into a tuple any iterable that is not one. Created from a
+        list kept as it was, the group kept the list of the caller in args, from which copy and pickle
+        build the duplicate: once the caller changed its list, the duplicate held other exceptions
+        (d8543a35, Enumeration 9.5 §2)."""
+
+        exceptions: list[Exception] = [ValueError("a"), TypeError("b")]
+        group: InvocationExceptionGroup[Exception] = CreateInvocationExceptionGroup(exceptions)
+
+        exceptions.append(KeyError("c"))
+
+        for name, duplicate in (("copy", lambda: copy.copy(group)), ("pickle", lambda: pickle.loads(pickle.dumps(group)))):
+            with self.subTest(by = name):
+                outcome: _Outcome = _outcome(duplicate)
+
+                self.assertEqual(outcome[0], "returned", f"the group could not be duplicated: {outcome[1]!r}")
+                self.assertEqual([(type(member), str(member)) for member in cast(InvocationExceptionGroup[Exception], outcome[1]).exceptions], [(ValueError, "a"), (TypeError, "b")])
 
     def test_the_group_refuses_what_an_exception_group_refuses(self) -> None:
         for name, exceptions, refusal in (("no exception", [], ValueError), ("a BaseException", [_Interruption()], TypeError)):
@@ -935,4 +953,9 @@ class TestTheEventBenchesCanFail(unittest.TestCase):
         def subscripted[T: Exception](self: Any, items: Iterable[T]) -> Any: return InvocationExceptionGroup[T](CreateSequence(items))
 
         self.__assertFalls(TestTheInvocationGroup, "test_a_group_raised_by_a_manager_can_be_copied_and_pickled", ((vars(Event)["_ExceptionGroupBuilder"], {"_CreateList": subscripted}),))
+
+    def test_the_list_bench_falls_when_the_group_keeps_the_list_of_the_caller(self) -> None:
+        """As d8543a35 left it: the group was created through CreateSequence(), which keeps a sequence as it is."""
+
+        self.__assertFalls(TestTheInvocationGroup, "test_a_group_created_from_a_list_does_not_depend_on_it", ((Event, {"CreateTuple": CreateSequence}),))
 if __name__ == "__main__": unittest.main()
