@@ -190,7 +190,7 @@ class InvocationExceptionGroup(ExceptionGroup[Exception]):
 
     An event manager goes on calling its handlers after one of them raised, and raises this group once the invocation is over if at least one handler raised an Exception, even if only one did. Its message is always the same, so it is built from the exceptions alone.
     """
-    def __new__(cls, exceptions: Iterable[Exception]) -> Self:
+    def __new__(cls, exceptions: Sequence[Exception]) -> Self:
         """
         Creates the group of the exceptions raised by the handlers of an event.
 
@@ -201,10 +201,10 @@ class InvocationExceptionGroup(ExceptionGroup[Exception]):
             ValueError: exceptions is empty.
             TypeError: exceptions holds a BaseException that is not an Exception.
         """
-        return super().__new__(cls, "One or more event handlers failed.", MakeSequence(*exceptions))
+        return super().__new__(cls, "One or more event handlers failed.", exceptions)
 
     # Only for the checkers, which read the signature of __init__ in ExceptionGroup. The exceptions are passed on alone, so that args matches the signature of __new__, which copy and pickle rely on.
-    def __init__(self, exceptions: Iterable[Exception]) -> None: super().__init__(exceptions) # type: ignore[call-arg, arg-type]
+    def __init__(self, exceptions: Sequence[Exception]) -> None: super().__init__(exceptions) # type: ignore[call-arg, arg-type]
 
     def derive(self, excs: Sequence[Exception]) -> InvocationExceptionGroup: return InvocationExceptionGroup(excs) # type: ignore[override]
 
@@ -214,7 +214,7 @@ class InvocationExceptionGroup(ExceptionGroup[Exception]):
 class _ExceptionGroupBuilder(StrictExceptionGroupBuilder):
     def __init__(self) -> None: super().__init__()
 
-    def _CreateList(self, items: Iterable[Exception]) -> ExceptionGroup[Exception]: return InvocationExceptionGroup(items)
+    def _CreateList(self, items: Iterable[Exception]) -> ExceptionGroup[Exception]: return InvocationExceptionGroup(MakeSequence(*items))
 @final
 class _ExceptionGroupBuilderProvider(Abstract, IExceptionGroupBuilderProvider):
     def __init__(self, nodes: _IList[IRemovable]) -> None:

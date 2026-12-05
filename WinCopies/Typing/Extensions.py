@@ -22,7 +22,7 @@ class _IExceptionGroupBuilder(IExceptionGroupBuilder, IGenericConstraint[Excepti
 class ExceptionGroupBuilderBase[T: Exception](GroupBuilder[T, ExceptionGroup[T]], IExceptionGroupBuilderBase[T]):
     def __init__(self) -> None: super().__init__()
 
-    def _CreateList(self, items: Iterable[T]) -> ExceptionGroup[T]: return ExceptionGroup[T]("Multiple exceptions occurred.", MakeSequence(*items))
+    def _CreateList(self, items: Iterable[T]) -> ExceptionGroup[T]: return ExceptionGroup("Multiple exceptions occurred.", MakeSequence(*items))
 
     def TryThrow(self) -> None:
         exception: Exception|None = self.TryBuildGroup().TryGetValue()
