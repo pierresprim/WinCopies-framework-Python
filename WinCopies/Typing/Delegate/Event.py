@@ -24,6 +24,8 @@ A handler of an event, called with the sender of the event and the arguments of 
 
 The handlers of an invocation are all called, in the order they were added, even after one of them raised, except those that follow the cancellation of a cancellable event. An Exception that a handler raises is raised once the invocation is over, in an InvocationExceptionGroup with those of the other handlers.
 
+During the invocation, a handler can neither add a handler to the event, nor remove one, nor invoke the event again, and the same holds for the managers that share the monitor of the event. The manager refuses it with an InvalidOperationError, before anything changes. A handler that does not catch the refusal fails as by any other Exception. A handler that wants to leave the event returns True instead.
+
 Returns:
     True to be removed from the event once the invocation is over, False to stay.
 """
@@ -94,6 +96,7 @@ class IReadOnlyEventManager[TSender, TArgs](IReadOnlyCollection):
             - True otherwise.
 
         Raises:
+            InvalidOperationError: This manager, or a manager that shares its monitor, is invoking its handlers.
             InvocationExceptionGroup: At least one handler raised an Exception. The handlers that asked to be removed are removed all the same."""
         ...
 class IWriteOnlyEventManager[TSender, TArgs, TEvent](IInterface):
@@ -101,6 +104,17 @@ class IWriteOnlyEventManager[TSender, TArgs, TEvent](IInterface):
     
     @abstractmethod
     def Add(self, handler: EventHandler[TSender, TArgs]) -> TEvent:
+        """
+        Adds a handler to this event, after those already added.
+
+        Args:
+            handler: The handler to add. A handler added several times is called once for each addition.
+
+        Returns:
+            The subscription of the handler, one for each addition.
+
+        Raises:
+            InvalidOperationError: This manager, or a manager that shares its monitor, is invoking its handlers."""
         ...
 
 class IEventManagerBase[TSender, TArgs, TEvent](IReadOnlyEventManager[TSender, TArgs], IWriteOnlyEventManager[TSender, TArgs, TEvent]):
@@ -235,6 +249,12 @@ class _ExceptionGroupBuilderProvider(Abstract, IExceptionGroupBuilderProvider):
 
 class EventManager[TSender, TArgs](Abstract, IEventManager[TSender, TArgs]):
     def __init__(self, monitor: IMonitor|None = None) -> None:
+        """
+        Creates an event manager without handler.
+
+        Args:
+            monitor: The monitor that the manager takes while it invokes its handlers, and that makes it refuse subscriptions, removals and invocations meanwhile. Managers given the same monitor refuse them during an invocation of any of them. None gives the manager a monitor of its own.
+        """
         super().__init__()
 
         self.__cookies: IList[EventHandler[TSender, TArgs]] = List[EventHandler[TSender, TArgs]]()
@@ -361,4 +381,17 @@ class EventMonitor(Abstract, IEventMonitor):
         return self.__invoker
 
 def CreateInvocationExceptionGroup[T: Exception](exceptions: Iterable[T]) -> InvocationExceptionGroup[T]:
+    """
+    Creates the group of the exceptions raised by the handlers of an event, from any iterable of them.
+
+    Args:
+        exceptions: The exceptions, in the order of the handlers that raised them. An iterable that is not a sequence, such as a generator, is read once, into a tuple.
+
+    Returns:
+        The group of these exceptions.
+
+    Raises:
+        ValueError: exceptions is empty.
+        TypeError: exceptions holds a BaseException that is not an Exception.
+    """
     return InvocationExceptionGroup(CreateSequence(exceptions))

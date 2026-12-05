@@ -33,6 +33,15 @@ class IWorker(IInterface):
 
     @final
     def ThrowIfBusy(self, errorMessage: str|ErrorMessages|None = None) -> None:
+        """
+        Raises an error if this worker is busy, and does nothing otherwise.
+
+        Args:
+            errorMessage: The message of the error, or a member of ErrorMessages for its message. None, or an empty string, gives the default message.
+
+        Raises:
+            InvalidOperationError: This worker is busy.
+        """
         if self.IsBusy(): ThrowMonitorBusyError(errorMessage)
 
 class IMonitor(IWorker, IDisposable):
