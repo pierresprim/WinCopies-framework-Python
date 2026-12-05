@@ -9,11 +9,12 @@ import typing
 import unittest
 
 from collections.abc import Generator, Iterable
+from enum import Enum
 from typing import cast, Any, Callable
 from unittest import mock
 
 from WinCopies.Typing.Enum import (TypedEnumProtocol, IntEnum, UnorderedIntEnum, StrEnum, IntFlag,
-                                   TypedEnumBase, TypedEnum, TypedFlag, EquatableEnum, EquatableFlag, OrderedEnum)
+                                   TypedEnumBase, TypedEnum, TypedFlag, EquatableEnum, EquatableFlag, OrderedEnum, IEquatableEnum)
 
 class Priority(IntEnum):
     Low = 1
@@ -255,4 +256,55 @@ class TestTheEnumMetaclassBenchesCanFail(unittest.TestCase):
         self.__assertFalls(TestOnlyAnEnumerationIterates, "test_a_class_that_is_no_enumeration_refuses_to_be_iterated",
                            lambda: mock.patch.multiple(type(TypedEnum), create = True, __iter__ = vars(Iterable)["__iter__"]))
 
+
+class TestAnEnumConvertsToItsText(unittest.TestCase):
+    """str() of an enum of the framework goes through ToString() since 91b7ac07, and a string enum
+    converts to its value. Before, every enum converted to its class and name, so that wherever a
+    monitor converted a member of ErrorMessages, its message read 'ErrorMessages.ReentrancyNotAllowed'
+    (Enumeration 9.5). The other enums convert as the standard library does: ToString() takes the text
+    of the standard class of their family (cf719ed8), Enum.__str__ for an enum, and Flag.__str__ for a
+    flag, which converts an empty flag to its value, where Enum.__str__ gives 'Permission.None'."""
+
+    def test_a_string_enum_converts_to_its_value(self) -> None:
+        conversions: tuple[tuple[str, Callable[[Name], str]], ...] = (("str", str), ("an f-string", lambda member: f"{member}"), ("format", format), ("ToString", lambda member: member.ToString()))
+
+        for name, convert in conversions:
+            with self.subTest(by = name): self.assertEqual(convert(Name.A), "a")
+
+    def test_the_other_enums_convert_as_the_standard_library_does(self) -> None:
+        cases: tuple[tuple[str, TypedEnumProtocol, str], ...] = (
+            ("an int enum",           Priority.Low,                      "Priority.Low"),
+            ("an unordered int enum", Code.A,                            "Code.A"),
+            ("a flag",                Permission.Read,                   "Permission.Read"),
+            ("a combined flag",       Permission.Read|Permission.Write,  "Permission.Read|Write"),
+            ("an empty flag",         Permission(0),                     "Permission(0)"))
+
+        for case, member, text in cases:
+            with self.subTest(member = case):
+                self.assertEqual(str(member), text)
+                self.assertEqual(member.ToString(), text)
+
+class TestTheEnumTextBenchesCanFail(unittest.TestCase):
+    """The benches of the conversion to text, run against the defects rebuilt: green on the intact tree,
+    red on the rebuilt one, and red on their assertions rather than on an error."""
+
+    def __assertFalls(self, bench: type[unittest.TestCase], name: str, target: Any, members: dict[str, Any]) -> None:
+        self.assertTrue(_run(bench, name).wasSuccessful(), f"{name} is expected to pass on the intact tree")
+
+        with mock.patch.multiple(target, **members): broken: unittest.TestResult = _run(bench, name)
+
+        self.assertFalse(broken.wasSuccessful(), f"{name} did not fall on the rebuilt defect")
+        self.assertEqual(broken.errors, [], f"{name} fell on an error rather than on its assertions")
+
+    def test_the_string_enum_bench_falls_when_a_string_enum_converts_to_its_name(self) -> None:
+        """As before 91b7ac07."""
+
+        self.__assertFalls(TestAnEnumConvertsToItsText, "test_a_string_enum_converts_to_its_value", StrEnum, {"ToString": vars(IEquatableEnum)["ToString"]})
+
+    def test_the_flag_bench_falls_when_a_flag_converts_as_an_enum(self) -> None:
+        """As in a version of the change, where every enum took the text of Enum.__str__."""
+
+        def asAnEnum(self: Any) -> type[Enum]: return Enum
+
+        self.__assertFalls(TestAnEnumConvertsToItsText, "test_the_other_enums_convert_as_the_standard_library_does", EquatableFlag, {"_GetEnumType": asAnEnum})
 if __name__ == '__main__': unittest.main()

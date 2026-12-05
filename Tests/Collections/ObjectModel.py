@@ -854,7 +854,7 @@ class TestTheFailureOfAHandlerComesOutOfTheWrite(unittest.TestCase):
         answer: object = _attempt(items, lambda o: o.Add(9))
 
         self.assertIs(type(answer), InvocationExceptionGroup, f"the write answered {answer!r}")
-        self.assertEqual(cast(InvocationExceptionGroup, answer).exceptions, (failure,))
+        self.assertEqual(cast(InvocationExceptionGroup[Exception], answer).exceptions, (failure,))
         self.assertEqual(tuple(items.AsIterable()), _CONTENT + (9,), "the write was undone, or not done")
         self.assertEqual(heard, ["h0", "h1"], "a handler of the channel was not called")
 

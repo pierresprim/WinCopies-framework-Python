@@ -15,9 +15,11 @@ Each bench runs on the seven loops that take the parameter, over the items 0 to 
 that raises on the items it is told to.
 """
 
+import copy
+import pickle
 import unittest
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from contextlib import ExitStack
 from typing import cast, Any
 from unittest import mock
@@ -28,8 +30,9 @@ import WinCopies.Collections.Loop as Loop
 from WinCopies import Abstract
 from WinCopies.Collections import ReadOnlyArray
 from WinCopies.Collections.Iteration.Traversal import IExceptionGroupBuilderProvider
+from WinCopies.Collections.Util import CreateSequence
 from WinCopies.Typing.Delegate import Method
-from WinCopies.Typing.Extensions import IExceptionGroupBuilder, ExceptionGroupBuilder
+from WinCopies.Typing.Extensions import IExceptionGroupBuilder, ExceptionGroupBuilder, ExceptionGroupBuilderBase
 
 type _Safe = bool|IExceptionGroupBuilderProvider|Method[bool]
 type _Loop = Callable[[Sequence[int], Method[int], _Safe], object]
@@ -201,6 +204,28 @@ class TestTheSafeModesOfTheLoops(_LoopBench):
                 self.assertIs(type(outcome[1]), ExceptionGroup)
                 self.assertEqual(cast(ExceptionGroup[Exception], outcome[1]).exceptions, (first, last))
 
+    def test_the_group_of_several_failures_can_be_copied_and_pickled(self) -> None:
+        """b068a9d4 built the group by ExceptionGroup[T](…), which kept the type parameter in
+        __orig_class__, and pickle could not find it again; d8543a35 builds it without the subscript
+        (Enumeration 9.5)."""
+
+        def pickled(group: object) -> object:
+            return pickle.loads(pickle.dumps(group))
+
+        duplicates: ReadOnlyArray[tuple[str, Callable[[object], object]]] = (("copy", copy.copy), ("pickle", pickled))
+
+        for name, loop in _LOOPS:
+            for by, duplicate in duplicates:
+                with self.subTest(loop = name, by = by):
+                    outcome: _Outcome = self._run(loop, {1: ValueError(1), 3: TypeError(3)}, True)[0]
+
+                    self.assertIs(type(outcome[1]), ExceptionGroup)
+
+                    duplicated: _Outcome = _outcome(lambda: duplicate(outcome[1]))
+
+                    self.assertEqual(duplicated[0], "returned", f"the group could not be duplicated: {duplicated[1]!r}")
+                    self.assertEqual([(type(member), str(member)) for member in cast(ExceptionGroup[Exception], duplicated[1]).exceptions], [(ValueError, "1"), (TypeError, "3")])
+
     def test_an_interruption_propagates_at_once_in_safe_mode(self) -> None:
         for name, loop in _LOOPS:
             with self.subTest(loop = name):
@@ -344,4 +369,18 @@ class TestTheLoopBenchesCanFail(unittest.TestCase):
     def test_the_provider_bench_falls_when_the_builder_raises_before_the_end(self) -> None:
         self.__assertFalls(TestAProviderChoosesTheBuilderAndTheEnd, "test_the_failures_go_to_the_builder_which_raises_them_after_the_end", _rebuilt(raisesBeforeTheEnd = True))
 
+
+    def test_the_copy_bench_falls_when_the_group_is_subscripted_by_a_type_parameter(self) -> None:
+        """As from b068a9d4 to d8543a35."""
+
+        def subscripted[T: Exception](self: Any, items: Iterable[T]) -> Any: return ExceptionGroup[T]("Multiple exceptions occurred.", CreateSequence(items))
+
+        bench: str = "test_the_group_of_several_failures_can_be_copied_and_pickled"
+
+        self.assertTrue(_runBench(TestTheSafeModesOfTheLoops, bench).wasSuccessful(), f"{bench} is expected to pass on the intact tree")
+
+        with mock.patch.multiple(ExceptionGroupBuilderBase, _CreateList = subscripted): broken: unittest.TestResult = _runBench(TestTheSafeModesOfTheLoops, bench)
+
+        self.assertFalse(broken.wasSuccessful(), f"{bench} did not fall on the rebuilt defect")
+        self.assertEqual(broken.errors, [], f"{bench} fell on an error rather than on its assertions")
 if __name__ == "__main__": unittest.main()

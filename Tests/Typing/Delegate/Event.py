@@ -10,17 +10,18 @@ the invocation is over, in an InvocationExceptionGroup, even when a single handl
 cancellable manager still stops at the cancellation, and its return value says whether the event is
 cancelled once the invocation is over.
 
-These benches assert what is decided and implemented (92d6099d, 73c11a2c, b9d91626). They leave out
-the refusals that the rest of the fix brings, of a subscription, an explicit removal or a nested
-invocation during an invocation: until then, such a write is refused after the fact, by the
-invalidation of the enumerator of the handlers (Enumeration 9.1 §1.2).
+These benches assert what is decided and implemented (92d6099d, 73c11a2c, b9d91626). Since d8543a35,
+the first step of the second way of the fix, a manager refuses a subscription, an explicit removal
+and a nested invocation during an invocation, before anything is written, and managers given the same
+monitor refuse them for one another. What the next steps bring, the monitor that the managers of an
+observable collection share, is not asserted yet.
 """
 
 import copy
 import pickle
 import unittest
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from contextlib import ExitStack
 from typing import cast, Any
 from unittest import mock
@@ -30,15 +31,21 @@ import WinCopies.Typing.Delegate.Event as Event
 
 from WinCopies.Collections import ReadOnlyArray
 from WinCopies.Collections.Iteration.Traversal import IExceptionGroupBuilderProvider
+from WinCopies.Collections.Generation import IRemovable
 from WinCopies.Collections.Linked.Singly import Queue
 from WinCopies.Collections.Loop import ForEachItem, DoForEachItem
 from WinCopies.Collections.Enumeration.Recursive import IRecursiveEnumerationHandler, IRecursiveStackedEnumerationHandler
 from WinCopies.Collections.ObjectModel.Enumeration import (EnteringLevelEventArgs, LevelChangedEventArgs, RecursiveEnumerationHandlerBase, RecursiveEnumerationHandler,
                                                         RecursiveStackedEnumerationHandler)
+from WinCopies.Collections.Util import CreateSequence
+from WinCopies.Enums import ErrorMessages
+from WinCopies.Typing import InvalidOperationError
 from WinCopies.Typing.Delegate import Function
 from WinCopies.Typing.Delegate.Event import (CancellableEventArgs, CancellableEventManager, EventHandler, EventManager, IEventManager,
                                              InvocationExceptionGroup, GetEventHandler)
+from WinCopies.Typing.Enum import IEquatableEnum, StrEnum
 from WinCopies.Typing.Extensions import ExceptionGroupBuilder
+from WinCopies.Typing.Monitoring import IMonitor, Monitor, Process
 
 type _Behaviour = Callable[[CancellableEventArgs], bool]
 type _Manager = IEventManager[object, CancellableEventArgs]
@@ -145,7 +152,7 @@ class _EventBench(unittest.TestCase):
         self.assertEqual(kind, "raised", "the invocation was expected to raise")
         self.assertIs(type(raised), InvocationExceptionGroup, f"the invocation raised {raised!r} rather than an InvocationExceptionGroup")
 
-        members: ReadOnlyArray[object] = cast(InvocationExceptionGroup, raised).exceptions
+        members: ReadOnlyArray[object] = cast(InvocationExceptionGroup[Exception], raised).exceptions
 
         self.assertEqual(len(members), len(exceptions), f"the group holds {members!r}")
 
@@ -387,8 +394,8 @@ class TestTheInvocationGroup(unittest.TestCase):
     exceptions alone, as __new__ takes them (Enumeration 9.3). Its message is fixed."""
 
     def test_the_group_is_an_exception_group_whose_message_does_not_change(self) -> None:
-        one: InvocationExceptionGroup = InvocationExceptionGroup([ValueError()])
-        two: InvocationExceptionGroup = InvocationExceptionGroup([ValueError(), TypeError()])
+        one: InvocationExceptionGroup[Exception] = InvocationExceptionGroup[Exception]([ValueError()])
+        two: InvocationExceptionGroup[Exception] = InvocationExceptionGroup[Exception]([ValueError(), TypeError()])
 
         self.assertIsInstance(one, ExceptionGroup)
         self.assertEqual(one.message, two.message)
@@ -397,20 +404,20 @@ class TestTheInvocationGroup(unittest.TestCase):
         value: ValueError = ValueError("a")
         inner: ValueError = ValueError("b")
         kind: TypeError = TypeError("c")
-        group: InvocationExceptionGroup = InvocationExceptionGroup([value, InvocationExceptionGroup([inner, kind])])
+        group: InvocationExceptionGroup[Exception] = InvocationExceptionGroup[Exception]([value, InvocationExceptionGroup[Exception]([inner, kind])])
         match, rest = group.split(ValueError)
         sub: object = group.subgroup(TypeError)
 
         for part, label in ((match, "the part that matches"), (rest, "the rest"), (sub, "the subgroup")):
             with self.subTest(part = label): self.assertIs(type(part), InvocationExceptionGroup)
 
-        self.assertIs(type(cast(InvocationExceptionGroup, match).exceptions[1]), InvocationExceptionGroup, "the nested group lost its type")
+        self.assertIs(type(cast(InvocationExceptionGroup[Exception], match).exceptions[1]), InvocationExceptionGroup, "the nested group lost its type")
 
     def test_except_star_keeps_its_type(self) -> None:
         caught: list[object] = []
 
         def run() -> None:
-            try: raise InvocationExceptionGroup([ValueError(), TypeError()])
+            try: raise InvocationExceptionGroup[Exception]([ValueError(), TypeError()])
             except* ValueError as group: caught.append(group)
 
         outcome: _Outcome = _outcome(run)
@@ -421,7 +428,7 @@ class TestTheInvocationGroup(unittest.TestCase):
         self.assertIs(type(outcome[1]), InvocationExceptionGroup, "the rest raised again lost its type")
 
     def test_copying_and_pickling_keep_the_group(self) -> None:
-        group: InvocationExceptionGroup = InvocationExceptionGroup([ValueError("a"), TypeError("b")])
+        group: InvocationExceptionGroup[Exception] = InvocationExceptionGroup[Exception]([ValueError("a"), TypeError("b")])
 
         for name, duplicate in (("copy", lambda: copy.copy(group)), ("pickle", lambda: pickle.loads(pickle.dumps(group)))):
             with self.subTest(by = name):
@@ -429,19 +436,197 @@ class TestTheInvocationGroup(unittest.TestCase):
 
                 self.assertEqual(outcome[0], "returned", f"the group could not be duplicated: {outcome[1]!r}")
 
-                duplicated: InvocationExceptionGroup = cast(InvocationExceptionGroup, outcome[1])
+                duplicated: InvocationExceptionGroup[Exception] = cast(InvocationExceptionGroup[Exception], outcome[1])
 
                 self.assertIs(type(duplicated), InvocationExceptionGroup)
                 self.assertEqual(duplicated.message, group.message)
                 self.assertEqual([(type(member), str(member)) for member in duplicated.exceptions], [(ValueError, "a"), (TypeError, "b")])
 
+    def test_a_group_raised_by_a_manager_can_be_copied_and_pickled(self) -> None:
+        """The group of a manager is built from what the handlers raised, which the builder of the loop
+        gives as a generator. Built from it as it was, the group kept the generator, spent, in args, and
+        could be neither copied nor pickled (d7cc3603); subscripted by a type parameter, it kept the
+        parameter in __orig_class__, which pickle cannot find again (Enumeration 9.5)."""
+
+        def pickled(group: object) -> object:
+            return pickle.loads(pickle.dumps(group))
+
+        duplicates: ReadOnlyArray[tuple[str, Callable[[object], object]]] = (("copy", copy.copy), ("pickle", pickled))
+
+        for name, create in _MANAGERS:
+            for by, duplicate in duplicates:
+                with self.subTest(manager = name, by = by):
+                    outcome: _Outcome = _Handlers(create(), (_raise(ValueError("h0")), _stay)).Invoke()[0]
+
+                    self.assertIs(type(outcome[1]), InvocationExceptionGroup)
+
+                    duplicated: _Outcome = _outcome(lambda: duplicate(outcome[1]))
+
+                    self.assertEqual(duplicated[0], "returned", f"the group could not be duplicated: {duplicated[1]!r}")
+                    self.assertEqual([(type(member), str(member)) for member in cast(InvocationExceptionGroup[Exception], duplicated[1]).exceptions], [(ValueError, "h0")])
+
     def test_the_group_refuses_what_an_exception_group_refuses(self) -> None:
         for name, exceptions, refusal in (("no exception", [], ValueError), ("a BaseException", [_Interruption()], TypeError)):
             with self.subTest(given = name):
-                outcome: _Outcome = _outcome(lambda: InvocationExceptionGroup(cast(Sequence[Exception], exceptions)))
+                outcome: _Outcome = _outcome(lambda: InvocationExceptionGroup[Exception](cast(Sequence[Exception], exceptions)))
 
                 self.assertEqual(outcome[0], "raised")
                 self.assertIs(type(outcome[1]), refusal)
+
+def _stayHandler(sender: object, args: CancellableEventArgs) -> bool:
+    return False
+
+# Both managers, built with a monitor, or with their own when given None.
+_SHAREABLE: ReadOnlyArray[tuple[str, Callable[[IMonitor|None], _Manager]]] = (
+    ("EventManager", EventManager[object, CancellableEventArgs]),
+    ("CancellableEventManager", CancellableEventManager[object, CancellableEventArgs]))
+
+class TestAnInvocationRefusesChanges(_EventBench):
+    """The first step of the second way of the fix of D-108 (d8543a35, Enumeration 9.1 §2, 9.3 §9).
+    While a manager invokes its handlers, a subscription, an explicit removal and a nested invocation
+    are refused with InvalidOperationError, before anything is written. A handler that tries one of
+    them, and does not catch the refusal, fails as any other: every handler is still called, and the
+    refusal is a member of the group. Before, such a change was made, and the invocation stopped on the
+    InvalidatedError of the enumerator of the handlers (Enumeration 9.1 §1.2). The removals that the
+    handlers ask by what they return still go through, since the manager applies them itself.
+
+    Managers given the same monitor form one group: while one is invoked, the others refuse too, even a
+    manager without handler, since the refusal comes before the manager looks whether it has any."""
+
+    def _assertRefused(self, outcome: _Outcome) -> InvalidOperationError:
+        """The invocation raised a group of a single refusal, which it returns."""
+
+        self.assertEqual(outcome[0], "raised", "the change was not refused")
+        self.assertIs(type(outcome[1]), InvocationExceptionGroup, f"the invocation raised {outcome[1]!r}")
+
+        members: ReadOnlyArray[object] = cast(InvocationExceptionGroup[Exception], outcome[1]).exceptions
+
+        self.assertEqual(len(members), 1, f"the group holds {members!r}")
+        self.assertIs(type(members[0]), InvalidOperationError, f"the change was answered by {members[0]!r}")
+
+        return cast(InvalidOperationError, members[0])
+
+    def test_a_change_from_a_handler_is_refused_before_it_is_made(self) -> None:
+        changes: ReadOnlyArray[tuple[str, Callable[[_Manager, dict[str, IRemovable]], object]]] = (
+            ("a subscription",                   lambda manager, subscriptions: manager.Add(_stayHandler)),
+            ("the removal of the handler itself", lambda manager, subscriptions: subscriptions["h1"].Remove()),
+            ("the removal of another handler",   lambda manager, subscriptions: subscriptions["h2"].Remove()),
+            ("a nested invocation",              lambda manager, subscriptions: manager.Invoke(None, CancellableEventArgs())))
+
+        for name, create in _MANAGERS:
+            for change, make in changes:
+                with self.subTest(manager = name, change = change):
+                    manager: _Manager = create()
+                    subscriptions: dict[str, IRemovable] = {}
+                    calls: list[str] = []
+                    first: list[bool] = [True]
+
+                    def handler(handlerName: str) -> EventHandler[object, CancellableEventArgs]:
+                        def handle(sender: object, args: CancellableEventArgs) -> bool:
+                            calls.append(handlerName)
+
+                            if first[0] and handlerName == "h1": make(manager, subscriptions)
+
+                            return False
+
+                        return handle
+
+                    for handlerName in ("h0", "h1", "h2"): subscriptions[handlerName] = manager.Add(handler(handlerName))
+
+                    outcome: _Outcome = _outcome(lambda: manager.Invoke(None, CancellableEventArgs()))
+
+                    self.assertEqual(calls, ["h0", "h1", "h2"], "a handler was not called")
+                    self._assertRefused(outcome)
+
+                    first[0] = False
+
+                    calls.clear()
+                    manager.Invoke(None, CancellableEventArgs())
+
+                    self.assertEqual(calls, ["h0", "h1", "h2"], "the refused change was made")
+
+    def test_the_refusal_says_that_reentrancy_is_not_allowed(self) -> None:
+        """The text of the refusal is the message of ErrorMessages, not the name of its member: the enums
+        of the framework converted to their name until 91b7ac07, and the monitors converted the member."""
+
+        manager: _Manager = EventManager[object, CancellableEventArgs]()
+
+        def handle(sender: object, args: CancellableEventArgs) -> bool:
+            manager.Add(_stayHandler)
+
+            return False
+
+        manager.Add(handle)
+
+        refusal: InvalidOperationError = self._assertRefused(_outcome(lambda: manager.Invoke(None, CancellableEventArgs())))
+
+        self.assertEqual(str(refusal), ErrorMessages.ReentrancyNotAllowed.value)
+
+    def test_the_manager_accepts_changes_again_once_the_invocation_is_over(self) -> None:
+        for name, create in _MANAGERS:
+            for case, behaviour in (("a normal end", _stay), ("a failure", _raise(ValueError())), ("an interruption", _raise(_Interruption()))):
+                with self.subTest(manager = name, end = case):
+                    manager: _Manager = create()
+
+                    def handle(sender: object, args: CancellableEventArgs) -> bool:
+                        return behaviour(args)
+
+                    subscription: IRemovable = manager.Add(handle)
+
+                    _outcome(lambda: manager.Invoke(None, CancellableEventArgs()))
+
+                    added: _Outcome = _outcome(lambda: manager.Add(_stayHandler))
+
+                    self.assertEqual(added[0], "returned", f"the subscription was refused after the invocation: {added[1]!r}")
+                    self.assertEqual(_outcome(subscription.Remove), ("returned", None), "the removal was refused after the invocation")
+                    self._assertReturned(_outcome(lambda: manager.Invoke(None, CancellableEventArgs())), True)
+
+    def test_managers_that_share_a_monitor_refuse_each_other_during_an_invocation(self) -> None:
+        for name, create in _SHAREABLE:
+            with self.subTest(manager = name):
+                monitor: IMonitor = Monitor()
+                invoked: _Manager = create(monitor)
+                other: _Manager = create(monitor)
+                empty: _Manager = create(monitor)
+                subscription: IRemovable = other.Add(_stayHandler)
+                outcomes: dict[str, _Outcome] = {}
+
+                def handle(sender: object, args: CancellableEventArgs) -> bool:
+                    outcomes["a subscription to another manager"] = _outcome(lambda: other.Add(_stayHandler))
+                    outcomes["a removal from another manager"] = _outcome(subscription.Remove)
+                    outcomes["the invocation of another manager"] = _outcome(lambda: other.Invoke(None, CancellableEventArgs()))
+                    outcomes["the invocation of a manager without handler"] = _outcome(lambda: empty.Invoke(None, CancellableEventArgs()))
+
+                    return False
+
+                invoked.Add(handle)
+                invoked.Invoke(None, CancellableEventArgs())
+
+                for change, outcome in outcomes.items():
+                    with self.subTest(change = change):
+                        self.assertEqual(outcome[0], "raised", f"{change} was not refused: it returned {outcome[1]!r}")
+                        self.assertIs(type(outcome[1]), InvalidOperationError)
+
+                self.assertEqual(len(outcomes), 4)
+                self._assertReturned(_outcome(lambda: other.Invoke(None, CancellableEventArgs())), True)
+
+    def test_managers_with_their_own_monitor_do_not_refuse_each_other(self) -> None:
+        for name, create in _SHAREABLE:
+            with self.subTest(manager = name):
+                invoked: _Manager = create(None)
+                other: _Manager = create(None)
+                outcomes: list[_Outcome] = []
+
+                def handle(sender: object, args: CancellableEventArgs) -> bool:
+                    outcomes.append(_outcome(lambda: other.Add(_stayHandler)))
+                    outcomes.append(_outcome(lambda: other.Invoke(None, CancellableEventArgs())))
+
+                    return False
+
+                invoked.Add(handle)
+
+                self._assertReturned(_outcome(lambda: invoked.Invoke(None, CancellableEventArgs())), True)
+                self.assertEqual([outcome[0] for outcome in outcomes], ["returned", "returned"], f"another manager refused: {outcomes!r}")
 
 # Both handlers of the module: the one that does not stack, which the checkers build since D-149 is
 # fixed, and the stacked one.
@@ -509,7 +694,7 @@ class TestTheRecursiveEnumerationHandlerRaisesItsEvents(unittest.TestCase):
 
                 self.assertEqual(outcome[0], "raised")
                 self.assertIs(type(outcome[1]), InvocationExceptionGroup)
-                self.assertEqual(cast(InvocationExceptionGroup, outcome[1]).exceptions, (failure,))
+                self.assertEqual(cast(InvocationExceptionGroup[Exception], outcome[1]).exceptions, (failure,))
 
     def test_the_stack_handler_raises_the_events_of_the_handler(self) -> None:
         """RecursiveEnumerationHandler.AsStackHandler() (D-149): the stacked view is built once, gives the
@@ -588,7 +773,7 @@ class TestTheEventBenchesCanFail(unittest.TestCase):
         def told(self: Any) -> None:
             exception: Exception|None = self.TryBuildGroup().TryGetValue()
 
-            if exception is not None: raise exception if isinstance(exception, ExceptionGroup) else InvocationExceptionGroup([exception])
+            if exception is not None: raise exception if isinstance(exception, ExceptionGroup) else InvocationExceptionGroup[Exception]([exception])
 
         self.__assertFalls(TestTheFailuresOfAnInvocationAreRaisedTogether, "test_a_group_raised_by_a_handler_is_kept_whole", ((vars(Event)["_ExceptionGroupBuilder"], {"TryThrow": told}),))
 
@@ -703,4 +888,51 @@ class TestTheEventBenchesCanFail(unittest.TestCase):
         abstract: Any = vars(IRecursiveEnumerationHandler)["AsStackHandler"]
 
         self.__assertFalls(TestTheRecursiveEnumerationHandlerRaisesItsEvents, "test_the_stack_handler_raises_the_events_of_the_handler", ((RecursiveEnumerationHandler, {"AsStackHandler": abstract}),))
+
+    def test_the_refusal_benches_fall_when_the_manager_does_not_take_its_monitor(self) -> None:
+        """As before d8543a35: nothing tells that an invocation is in progress, and nothing is refused."""
+
+        def untaken(monitor: Any, worker: Any, errorMessage: Any = None) -> Any: return worker()
+
+        for name in ("test_a_change_from_a_handler_is_refused_before_it_is_made", "test_the_refusal_says_that_reentrancy_is_not_allowed",
+                     "test_managers_that_share_a_monitor_refuse_each_other_during_an_invocation"):
+            with self.subTest(bench = name): self.__assertFalls(TestAnInvocationRefusesChanges, name, ((Event, {"Process": untaken}),))
+
+    def test_the_group_bench_falls_when_a_manager_looks_whether_it_is_empty_first(self) -> None:
+        """A manager without handler would answer None to an invocation within the invocation of another
+        manager of its group, instead of refusing it."""
+
+        def emptyFirst(self: Any, sender: Any, args: Any) -> Any:
+            return None if self.IsEmpty() else Process(getattr(self, "_EventManager__monitor"), lambda: self._InvokeEvents(sender, args, self._GetEvents()), ErrorMessages.ReentrancyNotAllowed)
+
+        self.__assertFalls(TestAnInvocationRefusesChanges, "test_managers_that_share_a_monitor_refuse_each_other_during_an_invocation", ((EventManager, {"Invoke": emptyFirst}),))
+
+    def test_the_release_bench_falls_when_a_failure_leaves_the_monitor_taken(self) -> None:
+        """As a manager that would take its monitor without a with statement."""
+
+        def unreleased(monitor: Any, worker: Any, errorMessage: Any = None) -> Any:
+            monitor.ThrowIfBusy(errorMessage)
+            monitor.Initialize()
+
+            result: Any = worker()
+
+            monitor.Dispose()
+
+            return result
+
+        self.__assertFalls(TestAnInvocationRefusesChanges, "test_the_manager_accepts_changes_again_once_the_invocation_is_over", ((Event, {"Process": unreleased}),))
+
+    def test_the_message_bench_falls_on_the_name_of_the_member(self) -> None:
+        """As before 91b7ac07: a string enum converts as the other enums do, to its name."""
+
+        nameOf: Any = vars(IEquatableEnum)["ToString"]
+
+        self.__assertFalls(TestAnInvocationRefusesChanges, "test_the_refusal_says_that_reentrancy_is_not_allowed", ((StrEnum, {"ToString": nameOf}),))
+
+    def test_the_copy_bench_falls_when_the_group_is_subscripted_by_a_type_parameter(self) -> None:
+        """As before d8543a35: the group of a manager was built by InvocationExceptionGroup[T](…)."""
+
+        def subscripted[T: Exception](self: Any, items: Iterable[T]) -> Any: return InvocationExceptionGroup[T](CreateSequence(items))
+
+        self.__assertFalls(TestTheInvocationGroup, "test_a_group_raised_by_a_manager_can_be_copied_and_pickled", ((vars(Event)["_ExceptionGroupBuilder"], {"_CreateList": subscripted}),))
 if __name__ == "__main__": unittest.main()
