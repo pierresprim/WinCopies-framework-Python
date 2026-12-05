@@ -364,6 +364,19 @@ class EventMonitorBase(Abstract, IEventMonitor):
     def _Invoke[TSender, TArgs](self, eventManager: IEventManager[TSender, TArgs], sender: TSender, args: TArgs) -> None:
         ...
 
+@final
+class _Node(Abstract, IRemovable):
+    def __init__(self, monitor: IEventMonitor, node: IRemovable) -> None:
+        super().__init__()
+
+        self.__monitor: IEventMonitor = monitor
+        self.__node: IRemovable = node
+
+    def Remove(self) -> None:
+        self.__monitor.AssertReentrancy()
+
+        self.__node.Remove()
+
 class EventMonitor(EventMonitorBase):
     @final
     class _Invoker(Abstract, IEventInvoker):
@@ -384,7 +397,7 @@ class EventMonitor(EventMonitorBase):
     def _AddHandler[TSender, TArgs](self, eventManager: IEventManager[TSender, TArgs], handler: EventHandler[TSender, TArgs]) -> IRemovable:
         self.AssertReentrancy()
 
-        with self._GetMonitor(): return eventManager.Add(handler)
+        with self._GetMonitor(): return _Node(self, eventManager.Add(handler))
         
         raise
 
