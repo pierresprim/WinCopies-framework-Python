@@ -31,6 +31,10 @@ class IWorker(IInterface):
     def IsBusy(self) -> bool:
         ...
 
+    @final
+    def ThrowIfBusy(self, errorMessage: str|ErrorMessages|None = None) -> None:
+        if self.IsBusy(): ThrowMonitorBusyError(errorMessage)
+
 class IMonitor(IWorker, IDisposable):
     def __init__(self) -> None: super().__init__()
 class Monitor(Abstract, IMonitor):
@@ -41,7 +45,7 @@ class Monitor(Abstract, IMonitor):
     
     @final
     def Initialize(self) -> None:
-        if self.IsBusy(): ThrowMonitorBusyError()
+        self.ThrowIfBusy()
 
         self.__isBusy = True
     
@@ -113,11 +117,8 @@ class AtomicMonitor(Abstract, ISafeMonitor):
         try: self.__lock.release()
         except RuntimeError as e: raise GetMonitorNotBusyError() from e
 
-def __CheckMonitor(monitor: IMonitor, errorMessage: str|ErrorMessages|None = None) -> None:
-    if monitor.IsBusy(): ThrowMonitorBusyError(errorMessage)
-
 def DoWork(monitor: IMonitor, worker: Action, errorMessage: str|ErrorMessages|None = None) -> None:
-    __CheckMonitor(monitor, errorMessage)
+    monitor.ThrowIfBusy(errorMessage)
 
     with monitor: worker()
 def TryDoWork(monitor: IMonitor, worker: Action) -> bool:
@@ -139,7 +140,7 @@ def TryDoWork(monitor: IMonitor, worker: Action) -> bool:
     return True
 
 def Process[T](monitor: IMonitor, worker: Function[T], errorMessage: str|ErrorMessages|None = None) -> T:
-    __CheckMonitor(monitor, errorMessage)
+    monitor.ThrowIfBusy(errorMessage)
     
     with monitor: return worker()
 
