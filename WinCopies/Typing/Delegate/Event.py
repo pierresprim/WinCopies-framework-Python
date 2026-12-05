@@ -13,7 +13,7 @@ from WinCopies.Collections.Linked.Singly import IList as _IList, Queue
 from WinCopies.Collections.Linked.Doubly.Node import INode
 from WinCopies.Collections.Linked.Doubly.Welded import IList, List
 from WinCopies.Collections.Loop import ForEachItem, DoForEachItem
-from WinCopies.Collections.Util import CreateSequence
+from WinCopies.Collections.Util import CreateTuple
 from WinCopies.Enums import ErrorMessages
 from WinCopies.Typing.Extensions import IExceptionGroupBuilder, StrictExceptionGroupBuilder
 from WinCopies.Typing.Monitoring import IWorker, IMonitor, Monitor, Process
@@ -394,4 +394,4 @@ def CreateInvocationExceptionGroup[T: Exception](exceptions: Iterable[T]) -> Inv
         ValueError: exceptions is empty.
         TypeError: exceptions holds a BaseException that is not an Exception.
     """
-    return InvocationExceptionGroup(CreateSequence(exceptions))
+    return InvocationExceptionGroup(CreateTuple(exceptions))
