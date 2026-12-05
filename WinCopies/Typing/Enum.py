@@ -9,7 +9,7 @@ from enum import (_EnumDict, # pyright: ignore[reportPrivateUsage]
 from types import DynamicClassAttribute
 from typing import TYPE_CHECKING, final, Any, Generic, Self, Type, TypeVar, cast
 
-from WinCopies import IInterface
+from WinCopies import IInterface, IStringableBase
 from WinCopies.Collections import ReadOnlyArray
 from WinCopies.Typing import IEnum
 from WinCopies.Typing.Operand.Arithmetic import IAdditionableItem
@@ -152,10 +152,16 @@ class OrderedEnum(OrderedEnumBase[_TComparableEnum, _V], EquatableEnum[_TCompara
     
     def __new__(cls, value: _V|Self) -> Self: return super().__new__(cls, value)
 
-class _EnumBase(Enum, metaclass=_EnumType):
+class _EnumBase(IStringableBase, Enum, metaclass=_EnumType):
     def __init__(self) -> None: super().__init__()
-class _FlagBase(Flag, metaclass=_EnumType):
+
+    def __str__(self) -> str:
+        return self.ToString()
+class _FlagBase(IStringableBase, Flag, metaclass=_EnumType):
     def __init__(self) -> None: super().__init__()
+
+    def __str__(self) -> str:
+        return self.ToString()
 
 class IIntEnum(ITypedEnum[int]):
     def __init__(self) -> None: super().__init__()
@@ -210,6 +216,8 @@ class StrEnum(EquatableEnum["StrEnum", str], _EnumBase):
 
     @final
     def GetEnumValue(self) -> StrEnum: return self
+
+    def ToString(self) -> str: return self.value
 
 type IntegerEnum = IntEnum|_IntEnum
 type StringEnum = StrEnum|_StrEnum
