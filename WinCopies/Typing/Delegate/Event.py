@@ -339,8 +339,18 @@ class IEventMonitor(IWorker):
     
     @abstractmethod
     def AssertReentrancy(self) -> None:
+        """
+        Refuses a write of the object that owns this monitor while one of the managers it guards invokes its handlers, and does nothing otherwise.
+
+        Raises:
+            InvalidOperationError: This monitor is busy, as it is while one of the managers it guards invokes its handlers."""
         ...
 class EventMonitorBase(Abstract, IEventMonitor):
+    """
+    Guards a group of event managers for the object that owns them, so that a handler can change neither the owner nor the group while one of the managers invokes its handlers.
+
+    The owner subscribes to its managers through _AddHandler and invokes them through _Invoke. Before each of its own writes, it calls AssertReentrancy, which refuses the write during an invocation. EventMonitor guards managers that keep monitors of their own, and SharedEventMonitor managers to which it gives its monitor.
+    """
     def __init__(self) -> None:
         super().__init__()
         
@@ -348,6 +358,12 @@ class EventMonitorBase(Abstract, IEventMonitor):
 
     @final
     def _GetMonitor(self) -> IMonitor:
+        """
+        Returns the monitor that marks the invocations of the group.
+
+        Returns:
+            The monitor, the same for the lifetime of this event monitor. SharedEventMonitor gives it to the managers it guards. EventMonitor must not, since it takes it itself before calling them, and they would then refuse every subscription and every invocation.
+        """
         return self.__monitor
 
     @final
@@ -358,10 +374,33 @@ class EventMonitorBase(Abstract, IEventMonitor):
     
     @abstractmethod
     def _AddHandler[TSender, TArgs](self, eventManager: IEventManager[TSender, TArgs], handler: EventHandler[TSender, TArgs]) -> IRemovable:
+        """
+        Subscribes a handler to one of the managers of the group.
+
+        Args:
+            eventManager: The manager, one of the group.
+            handler: The handler to subscribe.
+
+        Returns:
+            The subscription. Its removal is refused while one of the managers of the group invokes its handlers.
+
+        Raises:
+            InvalidOperationError: One of the managers of the group is invoking its handlers."""
         ...
 
     @abstractmethod
     def _Invoke[TSender, TArgs](self, eventManager: IEventManager[TSender, TArgs], sender: TSender, args: TArgs) -> None:
+        """
+        Calls the handlers of one of the managers of the group.
+
+        Args:
+            eventManager: The manager, one of the group.
+            sender: The object that raises the event.
+            args: The arguments of the event, passed to each handler.
+
+        Raises:
+            InvalidOperationError: One of the managers of the group is invoking its handlers.
+            InvocationExceptionGroup: At least one handler raised an Exception. The handlers that asked to be removed are removed all the same."""
         ...
 
 @final
@@ -378,6 +417,11 @@ class _Node(Abstract, IRemovable):
         self.__node.Remove()
 
 class EventMonitor(EventMonitorBase):
+    """
+    Guards managers that keep monitors of their own, such as managers that the owner does not build.
+
+    It takes its monitor around each subscription and each invocation made through it, and wraps the subscriptions, so that their removal asks it first. It only guards what goes through the owner. A subscription made on a manager directly, or an invocation that does not go through _Invoke, escapes it, and the owner is not busy during such an invocation. Its monitor must not be given to the managers, which would then refuse every subscription and every invocation.
+    """
     @final
     class _Invoker(Abstract, IEventInvoker):
         def __init__(self, monitor: EventMonitor) -> None:
@@ -410,6 +454,11 @@ class EventMonitor(EventMonitorBase):
     def _AsInvoker(self) -> IEventInvoker:
         return self.__invoker
 class SharedEventMonitor(EventMonitorBase):
+    """
+    Guards managers built with its monitor, which they take while they invoke their handlers, and which makes them refuse subscriptions, removals and invocations meanwhile, whatever the path.
+
+    The managers must be given the monitor that _GetMonitor returns. Otherwise nothing fails, but the owner is never busy, and a handler can write to it during an invocation. Since the managers take the monitor themselves, the owner may invoke them directly as well as through _Invoke.
+    """
     def __init__(self) -> None: super().__init__()
     
     def _AddHandler[TSender, TArgs](self, eventManager: IEventManager[TSender, TArgs], handler: EventHandler[TSender, TArgs]) -> IRemovable: return eventManager.Add(handler)
