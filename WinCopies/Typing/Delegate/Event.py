@@ -385,7 +385,7 @@ def CreateInvocationExceptionGroup[T: Exception](exceptions: Iterable[T]) -> Inv
     Creates the group of the exceptions raised by the handlers of an event, from any iterable of them.
 
     Args:
-        exceptions: The exceptions, in the order of the handlers that raised them. An iterable that is not a sequence, such as a generator, is read once, into a tuple.
+        exceptions: The exceptions, in the order of the handlers that raised them. An iterable that is not a tuple, such as a list or a generator, is read once, into a tuple.
 
     Returns:
         The group of these exceptions.
