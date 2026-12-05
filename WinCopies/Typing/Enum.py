@@ -32,6 +32,13 @@ _TComparableEnum = TypeVar('_TComparableEnum', bound=ComparableProtocol)
 
 class IEquatableEnum[TEnum: EquatableProtocol, TValue: SupportsEqualityComparison](IEnum[TEnum], IHashableOperand[TValue]):
     def __init__(self) -> None: super().__init__()
+
+    @abstractmethod
+    def _GetEnumType(self) -> Type[Enum]:
+        ...
+
+    def ToString(self) -> str:
+        return self._GetEnumType().__str__(cast(Enum, self.GetEnumValue()))
 class IComparableEnum[TEnum: ComparableProtocol, TValue: SupportsEqualityAndRichComparison](IEquatableEnum[TEnum, TValue], IHashableComparableOperand[TValue]):
     def __init__(self) -> None: super().__init__()
 
@@ -125,10 +132,16 @@ class EquatableEnum(EquatableEnumBase[_TEquatableEnum, _U], TypedEnum[_U]):
     def __init__(self, value: _U|Self) -> None: super().__init__(value)
     
     def __new__(cls, value: _U|Self) -> Self: return super().__new__(cls, value)
+
+    @final
+    def _GetEnumType(self) -> Type[Enum]: return Enum
 class EquatableFlag(EquatableEnumBase[_TEquatableEnum, _U], TypedFlag[_U]):
     def __init__(self, value: _U|Self) -> None: super().__init__(value)
     
     def __new__(cls, value: _U|Self) -> Self: return super().__new__(cls, value)
+
+    @final
+    def _GetEnumType(self) -> Type[Enum]: return Flag
 
 class OrderedEnumBase(EquatableEnumBase[_TComparableEnum, _V], IComparableEnum[_TComparableEnum, _V]):
     def __init__(self, value: _V|Self) -> None: super().__init__(value)

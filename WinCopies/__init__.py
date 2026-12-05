@@ -111,12 +111,14 @@ class IInvalidatable(IInterface):
     def Invalidate(self) -> None:
         ...
 
-class IStringable(IInterface):
+class IStringableBase(IInterface):
     def __init__(self) -> None: super().__init__()
     
     @abstractmethod
     def ToString(self) -> str:
         ...
+class IStringable(IStringableBase):
+    def __init__(self) -> None: super().__init__()
 
     @final
     def __str__(self) -> str: return self.ToString()
