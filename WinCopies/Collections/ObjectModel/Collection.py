@@ -15,9 +15,10 @@ from WinCopies.Collections.Range import SetItems, RemoveItems
 from WinCopies.Collections.Util import GetSequenceIndex, GetSequenceInsertionIndex
 from WinCopies.Typing import INullable
 from WinCopies.Typing.Delegate import Method, IFunction, EqualityComparison, ValueFunctionUpdater
-from WinCopies.Typing.Delegate.Event import IEventManager, IEventInvoker, EventHandler, EventManager, EventMonitor
+from WinCopies.Typing.Delegate.Event import IEventManager, EventHandler, EventManager, SharedEventMonitor
 from WinCopies.Typing.Enum import UnorderedIntEnum
 from WinCopies.Typing.Generic import IGenericConstraintImplementation, GenericConstraint
+from WinCopies.Typing.Monitoring import IMonitor
 
 class CollectionAbstractor[T](MutableSequence[T], KeyableBase[int, T], IList[T]):
     def __init__(self) -> None: super().__init__()
@@ -205,15 +206,17 @@ class IObservableCollectionEvents[T](IInterface):
 
 @final
 class _ObservableCollectionEvent[T](Abstract):
-    def __init__(self) -> None:
+    def __init__(self, monitor: IMonitor) -> None:
+        def createEventManager() -> IEventManager[IObservableCollection[T], CollectionChangedEventArgs]: return EventManager[IObservableCollection[T], CollectionChangedEventArgs](monitor)
+        
         super().__init__()
         
-        self.__itemAddedEvents: IEventManager[IObservableCollection[T], CollectionChangedEventArgs] = EventManager[IObservableCollection[T], CollectionChangedEventArgs]()
-        self.__itemUpdatedEvents: IEventManager[IObservableCollection[T], CollectionChangedEventArgs] = EventManager[IObservableCollection[T], CollectionChangedEventArgs]()
-        self.__itemsSwappedEvents: IEventManager[IObservableCollection[T], CollectionChangedEventArgs] = EventManager[IObservableCollection[T], CollectionChangedEventArgs]()
-        self.__itemMovedEvents: IEventManager[IObservableCollection[T], CollectionChangedEventArgs] = EventManager[IObservableCollection[T], CollectionChangedEventArgs]()
-        self.__itemsReversedEvents: IEventManager[IObservableCollection[T], CollectionChangedEventArgs] = EventManager[IObservableCollection[T], CollectionChangedEventArgs]()
-        self.__itemRemovedEvents: IEventManager[IObservableCollection[T], CollectionChangedEventArgs] = EventManager[IObservableCollection[T], CollectionChangedEventArgs]()
+        self.__itemAddedEvents: IEventManager[IObservableCollection[T], CollectionChangedEventArgs] = createEventManager()
+        self.__itemUpdatedEvents: IEventManager[IObservableCollection[T], CollectionChangedEventArgs] = createEventManager()
+        self.__itemsSwappedEvents: IEventManager[IObservableCollection[T], CollectionChangedEventArgs] = createEventManager()
+        self.__itemMovedEvents: IEventManager[IObservableCollection[T], CollectionChangedEventArgs] = createEventManager()
+        self.__itemsReversedEvents: IEventManager[IObservableCollection[T], CollectionChangedEventArgs] = createEventManager()
+        self.__itemRemovedEvents: IEventManager[IObservableCollection[T], CollectionChangedEventArgs] = createEventManager()
     
     def GetAdded(self) -> IEventManager[IObservableCollection[T], CollectionChangedEventArgs]:
         return self.__itemAddedEvents
@@ -242,15 +245,14 @@ class _ObservableCollectionEventManager[T](Abstract, IObservableCollectionEvents
     def OnItemRemoved(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IRemovable: return self.__events.OnItemRemoved(handler)
 @final
 class _ObservableCollectionEventInvoker[T](Abstract):
-    def __init__(self, monitor: IEventInvoker, sender: IObservableCollection[T], events: _ObservableCollectionEvent[T]) -> None:
+    def __init__(self, sender: IObservableCollection[T], events: _ObservableCollectionEvent[T]) -> None:
         super().__init__()
 
-        self.__monitor: IEventInvoker = monitor
         self.__sender: IObservableCollection[T] = sender
         self.__events: _ObservableCollectionEvent[T] = events
     
     def __OnCollectionChanged(self, eventManager: IEventManager[IObservableCollection[T], CollectionChangedEventArgs], args: CollectionChangedEventArgs) -> None:
-        self.__monitor.Invoke(eventManager, self.__sender, args)
+        eventManager.Invoke(self.__sender, args)
     
     def OnItemAdded(self, args: CollectionChangedEventArgs) -> None:
         self.__OnCollectionChanged(self.__events.GetAdded(), args)
@@ -266,13 +268,13 @@ class _ObservableCollectionEventInvoker[T](Abstract):
         self.__OnCollectionChanged(self.__events.GetRemoved(), args)
 
 @final
-class _ObservableCollectionEvents[T](EventMonitor, IObservableCollectionEvents[T]):
+class _ObservableCollectionEvents[T](SharedEventMonitor, IObservableCollectionEvents[T]):
     def __init__(self, sender: IObservableCollection[T]) -> None:
         super().__init__()
 
-        events: _ObservableCollectionEvent[T] = _ObservableCollectionEvent[T]()
+        events: _ObservableCollectionEvent[T] = _ObservableCollectionEvent[T](self._GetMonitor())
         
-        self.__invoker: _ObservableCollectionEventInvoker[T] = _ObservableCollectionEventInvoker[T](self._AsInvoker(), sender, events)
+        self.__invoker: _ObservableCollectionEventInvoker[T] = _ObservableCollectionEventInvoker[T](sender, events)
         self.__events: _ObservableCollectionEvent[T] = events
     
     def AsInvoker(self) -> _ObservableCollectionEventInvoker[T]:

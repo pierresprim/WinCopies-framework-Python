@@ -340,7 +340,31 @@ class IEventMonitor(IWorker):
     @abstractmethod
     def AssertReentrancy(self) -> None:
         ...
-class EventMonitor(Abstract, IEventMonitor):
+class EventMonitorBase(Abstract, IEventMonitor):
+    def __init__(self) -> None:
+        super().__init__()
+        
+        self.__monitor: IMonitor = Monitor()
+
+    @final
+    def _GetMonitor(self) -> IMonitor:
+        return self.__monitor
+
+    @final
+    def IsBusy(self) -> bool: return self._GetMonitor().IsBusy()
+    
+    @final
+    def AssertReentrancy(self) -> None: _ThrowIfBusy(self._GetMonitor())
+    
+    @abstractmethod
+    def _AddHandler[TSender, TArgs](self, eventManager: IEventManager[TSender, TArgs], handler: EventHandler[TSender, TArgs]) -> IRemovable:
+        ...
+
+    @abstractmethod
+    def _Invoke[TSender, TArgs](self, eventManager: IEventManager[TSender, TArgs], sender: TSender, args: TArgs) -> None:
+        ...
+
+class EventMonitor(EventMonitorBase):
     @final
     class _Invoker(Abstract, IEventInvoker):
         def __init__(self, monitor: EventMonitor) -> None:
@@ -355,30 +379,29 @@ class EventMonitor(Abstract, IEventMonitor):
     def __init__(self) -> None:
         super().__init__()
         
-        self.__monitor: IMonitor = Monitor()
         self.__invoker: IEventInvoker = EventMonitor._Invoker(self)
-
-    @final
-    def IsBusy(self) -> bool: return self.__monitor.IsBusy()
-    
-    @final
-    def AssertReentrancy(self) -> None: _ThrowIfBusy(self.__monitor)
     
     def _AddHandler[TSender, TArgs](self, eventManager: IEventManager[TSender, TArgs], handler: EventHandler[TSender, TArgs]) -> IRemovable:
         self.AssertReentrancy()
 
-        with self.__monitor: return eventManager.Add(handler)
+        with self._GetMonitor(): return eventManager.Add(handler)
         
         raise
 
     def _Invoke[TSender, TArgs](self, eventManager: IEventManager[TSender, TArgs], sender: TSender, args: TArgs) -> None:
         self.AssertReentrancy()
         
-        with self.__monitor: eventManager.Invoke(sender, args)
+        with self._GetMonitor(): eventManager.Invoke(sender, args)
 
     @final
     def _AsInvoker(self) -> IEventInvoker:
         return self.__invoker
+class SharedEventMonitor(EventMonitorBase):
+    def __init__(self) -> None: super().__init__()
+    
+    def _AddHandler[TSender, TArgs](self, eventManager: IEventManager[TSender, TArgs], handler: EventHandler[TSender, TArgs]) -> IRemovable: return eventManager.Add(handler)
+
+    def _Invoke[TSender, TArgs](self, eventManager: IEventManager[TSender, TArgs], sender: TSender, args: TArgs) -> None: eventManager.Invoke(sender, args)
 
 def CreateInvocationExceptionGroup[T: Exception](exceptions: Iterable[T]) -> InvocationExceptionGroup[T]:
     """
