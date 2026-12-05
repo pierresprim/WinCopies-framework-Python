@@ -13,8 +13,9 @@ cancelled once the invocation is over.
 These benches assert what is decided and implemented (92d6099d, 73c11a2c, b9d91626). Since d8543a35,
 the first step of the second way of the fix, a manager refuses a subscription, an explicit removal
 and a nested invocation during an invocation, before anything is written, and managers given the same
-monitor refuse them for one another. What the next steps bring, the monitor that the managers of an
-observable collection share, is not asserted yet.
+monitor refuse them for one another. Since 4b49a3fc and 3813fa50, an event monitor guards a group of
+managers for the object that owns them, whether it gives them its monitor or not; the managers of an
+observable collection share its monitor, which the ObjectModel benches assert.
 """
 
 import copy
@@ -41,7 +42,7 @@ from WinCopies.Collections.Util import CreateSequence
 from WinCopies.Enums import ErrorMessages
 from WinCopies.Typing import InvalidOperationError
 from WinCopies.Typing.Delegate import Function
-from WinCopies.Typing.Delegate.Event import (CancellableEventArgs, CancellableEventManager, EventHandler, EventManager, IEventManager,
+from WinCopies.Typing.Delegate.Event import (CancellableEventArgs, CancellableEventManager, EventHandler, EventManager, IEventManager, EventMonitor, SharedEventMonitor,
                                              InvocationExceptionGroup, CreateInvocationExceptionGroup, GetEventHandler)
 from WinCopies.Typing.Enum import IEquatableEnum, StrEnum
 from WinCopies.Typing.Extensions import ExceptionGroupBuilder
@@ -652,6 +653,96 @@ _RECURSIVE_HANDLERS: ReadOnlyArray[tuple[str, Callable[[object], RecursiveEnumer
     ("RecursiveEnumerationHandler", RecursiveEnumerationHandler[object, int]),
     ("RecursiveStackedEnumerationHandler", RecursiveStackedEnumerationHandler[object, int]))
 
+class _EventMonitorOwner(EventMonitor):
+    """Two managers with monitors of their own, which the owner subscribes to and invokes."""
+
+    def __init__(self) -> None:
+        super().__init__()
+
+        self.first: _Manager = EventManager[object, CancellableEventArgs]()
+        self.second: _Manager = EventManager[object, CancellableEventArgs]()
+
+    def Subscribe(self, manager: _Manager, handler: EventHandler[object, CancellableEventArgs]) -> IRemovable: return self._AddHandler(manager, handler)
+    def Fire(self, manager: _Manager) -> None: self._Invoke(manager, None, CancellableEventArgs())
+class _SharedEventMonitorOwner(SharedEventMonitor):
+    """Two managers given the monitor of the owner, which subscribes to them and invokes them."""
+
+    def __init__(self) -> None:
+        super().__init__()
+
+        self.first: _Manager = EventManager[object, CancellableEventArgs](self._GetMonitor())
+        self.second: _Manager = EventManager[object, CancellableEventArgs](self._GetMonitor())
+
+    def Subscribe(self, manager: _Manager, handler: EventHandler[object, CancellableEventArgs]) -> IRemovable: return self._AddHandler(manager, handler)
+    def Fire(self, manager: _Manager) -> None: self._Invoke(manager, None, CancellableEventArgs())
+
+type _Owner = _EventMonitorOwner|_SharedEventMonitorOwner
+
+_OWNERS: ReadOnlyArray[tuple[str, Function[_Owner]]] = (("EventMonitor", _EventMonitorOwner), ("SharedEventMonitor", _SharedEventMonitorOwner))
+
+class TestAnEventMonitorGuardsTheGroupOfItsManagers(unittest.TestCase):
+    """The second step of the second way of the fix of D-108 (4b49a3fc, 3813fa50, Enumeration 9.5 §9). An
+    event monitor guards a group of managers for the object that owns them, which subscribes to them
+    through _AddHandler and invokes them through _Invoke. While one manager of the group is invoked, a
+    handler can neither subscribe to another, nor unsubscribe a handler of another, nor invoke another,
+    and the owner is busy, so that it can refuse its own writes (D-107). Everything goes through again
+    once the invocation is over.
+
+    SharedEventMonitor gives its monitor to the managers, which refuse by themselves. EventMonitor, for
+    managers that keep monitors of their own, takes its own around the invocation, and wraps the
+    subscriptions, so that their removal asks it first. Before 3813fa50, EventMonitor let a handler
+    unsubscribe a handler of another manager."""
+
+    def test_a_handler_cannot_change_the_group_during_an_invocation(self) -> None:
+        for kind, create in _OWNERS:
+            with self.subTest(monitor = kind):
+                owner: _Owner = create()
+                heard: list[str] = []
+                busy: list[bool] = []
+                answers: dict[str, _Outcome] = {}
+
+                def other(sender: object, args: CancellableEventArgs) -> bool:
+                    heard.append("other")
+
+                    return False
+
+                subscription: IRemovable = owner.Subscribe(owner.second, other)
+                changes: ReadOnlyArray[tuple[str, Function[object]]] = (
+                    ("a subscription to another manager",           lambda: owner.Subscribe(owner.second, _stayHandler)),
+                    ("the removal of a handler of another manager", subscription.Remove),
+                    ("the invocation of another manager",           lambda: owner.Fire(owner.second)),
+                    ("a write of the owner",                        owner.AssertReentrancy))
+
+                def handle(sender: object, args: CancellableEventArgs) -> bool:
+                    if not busy:
+                        busy.append(owner.IsBusy())
+
+                        for name, change in changes: answers[name] = _outcome(change)
+
+                    return False
+
+                owner.Subscribe(owner.first, handle)
+                owner.Fire(owner.first)
+
+                self.assertEqual(busy, [True], "the owner was not busy during the invocation")
+
+                for name, _ in changes:
+                    with self.subTest(during = name):
+                        self.assertEqual(answers[name][0], "raised", f"{name} went through")
+                        self.assertIs(type(answers[name][1]), InvalidOperationError, f"{name} was answered by {answers[name][1]!r}")
+
+                heard.clear()
+                owner.Fire(owner.second)
+
+                self.assertEqual(heard, ["other"], "the refused removal was made")
+                self.assertFalse(owner.IsBusy(), "the owner is still busy once the invocation is over")
+
+                for name, change in changes:
+                    with self.subTest(after = name):
+                        outcome: _Outcome = _outcome(change)
+
+                        self.assertEqual(outcome[0], "returned", f"{name} is still refused once the invocation is over: {outcome[1]!r}")
+
 class TestTheRecursiveEnumerationHandlerRaisesItsEvents(unittest.TestCase):
     """WinCopies.Collections.ObjectModel.Enumeration had no bench: when IEvent was removed, the module
     kept importing it, and only a checker saw it (Enumeration 9.2 §3.2). Its handlers reach the same
@@ -958,4 +1049,26 @@ class TestTheEventBenchesCanFail(unittest.TestCase):
         """As d8543a35 left it: the group was created through CreateSequence(), which keeps a sequence as it is."""
 
         self.__assertFalls(TestTheInvocationGroup, "test_a_group_created_from_a_list_does_not_depend_on_it", ((Event, {"CreateTuple": CreateSequence}),))
+
+    def test_the_group_bench_falls_when_the_event_monitor_returns_the_subscription_of_the_manager(self) -> None:
+        """As before 3813fa50: EventMonitor._AddHandler returned the subscription of the manager, whose
+        removal asks the monitor of the manager alone."""
+
+        def bare(self: Any, eventManager: Any, handler: Any) -> Any:
+            self.AssertReentrancy()
+
+            with self._GetMonitor(): return eventManager.Add(handler)
+
+        self.__assertFalls(TestAnEventMonitorGuardsTheGroupOfItsManagers, "test_a_handler_cannot_change_the_group_during_an_invocation", ((EventMonitor, {"_AddHandler": bare}),))
+
+    def test_the_group_bench_falls_when_the_managers_do_not_check_their_monitor(self) -> None:
+        """As before d8543a35: a subscription and its removal did not check the monitor of the manager.
+        SharedEventMonitor leaves the check to the managers."""
+
+        subscription: Any = vars(Event)["_Event"]
+
+        def add(self: Any, handler: Any) -> Any: return subscription(getattr(self, "_EventManager__cookies").AddLast(handler), getattr(self, "_EventManager__monitor"))
+        def remove(self: Any) -> None: getattr(self, "_Event__node").Remove()
+
+        self.__assertFalls(TestAnEventMonitorGuardsTheGroupOfItsManagers, "test_a_handler_cannot_change_the_group_during_an_invocation", ((EventManager, {"Add": add}), (subscription, {"Remove": remove})))
 if __name__ == "__main__": unittest.main()

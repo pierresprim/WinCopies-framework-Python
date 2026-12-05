@@ -20,20 +20,24 @@ from contextlib import ExitStack
 from typing import cast, Any, NoReturn
 from unittest import mock
 
+import WinCopies.Collections.ObjectModel.Collection as Collection
+import WinCopies.Typing.Delegate.Event as Event
+
 from WinCopies.Collections import ReadOnlyArray
 from WinCopies.Collections.Abstraction.Collection import List
 from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateOrderedSet
 from WinCopies.Collections.Core import Mutability
 from WinCopies.Collections.Extensions import ITuple, IList, ILinkedCursorProvider
 from WinCopies.Collections.Extensions.Collection import BufferedStackBase
+from WinCopies.Collections.Generation import IRemovable
 from WinCopies.Collections.Linked.Singly import IReadOnlyCountableEnumerableList, ICountableEnumerableList, ICountableEnumerableQueue, ICountableEnumerableStack
 from WinCopies.Collections.ObjectModel.Collection import (CollectionChangedAction, CollectionChangedEventArgs,
                                                           IObservableCollection, ObservableCollection)
 
 from WinCopies.Typing import INullable, InvalidOperationError
 from WinCopies.Typing.Delegate import Function, Converter, NullablePredicate
-from WinCopies.Typing.Delegate.Event import EventMonitor, GetEventHandler, InvocationExceptionGroup
-from WinCopies.Typing.Monitoring import Monitor
+from WinCopies.Typing.Delegate.Event import EventManager, GetEventHandler, InvocationExceptionGroup
+from WinCopies.Typing.Monitoring import IMonitor
 
 type _Call = NullablePredicate[ObservableCollection[int]]
 type _Record = tuple[str, CollectionChangedAction]
@@ -686,7 +690,10 @@ class TestAHandlerCannotChangeTheCollectionItListensTo(unittest.TestCase):
     chained until the collection was empty, an addition from an OnItemAdded one until RecursionError.
     The handlers now run inside the monitor (b1adfcb, 870a5d1), and a subscription asserts the monitor
     free before entering it (dc3d94e), since entering it from a handler and leaving it freed it while the
-    invocation still ran. No bench wrote from a handler.
+    invocation still ran. No bench wrote from a handler. Since 4b49a3fc, the six managers of the
+    collection share its monitor, the second way of the fix of D-108 (Enumeration 9.5 §9): each takes it
+    while it invokes its handlers, and refuses meanwhile a subscription, a removal and an invocation, so
+    that a handler cannot unsubscribe a handler of another channel either.
 
     Neither R nor R' is contradicted: each handler catches what it is refused, so that nothing is
     asserted of what reaches an outer call when a handler does not (R); and each is alone on its channel
@@ -794,6 +801,42 @@ class TestAHandlerCannotChangeTheCollectionItListensTo(unittest.TestCase):
         self.assertIsInstance(answers.get("write"), InvalidOperationError, f"the write after it answered {answers.get('write')!r}: the subscription freed the monitor")
         self.assertEqual(tuple(items.AsIterable()), _CONTENT[1:], "the handler changed the collection")
 
+    def test_unsubscribing_from_a_handler_is_refused_on_every_channel(self) -> None:
+        """A handler of OnItemRemoved unsubscribes a handler of each channel, its own included. The removal
+        is refused, and the handler still hears its channel afterwards. Until 4b49a3fc, only the removal of
+        a handler of the same channel was refused, by its manager: the managers had monitors of their own."""
+
+        triggers: dict[str, tuple[str, _Call]] = {}
+
+        for name, call, channel in _ELEMENTARY: triggers.setdefault(channel, (name, call))
+
+        for channel, _ in _CHANNELS:
+            with self.subTest(channel = channel):
+                self.assertIn(channel, triggers, f"no elementary operation reaches {channel}")
+
+                items: ObservableCollection[int] = _create()
+                heard: list[bool] = []
+                answers: dict[str, Any] = {}
+                subscription: IRemovable = getattr(items.GetEventManager(), channel)(GetEventHandler(lambda sender, args: heard.append(True)))
+
+                def handle(sender: IObservableCollection[int], args: CollectionChangedEventArgs) -> bool:
+                    if "removal" not in answers: answers["removal"] = _attempt(items, lambda o: subscription.Remove())
+
+                    return False
+
+                items.GetEventManager().OnItemRemoved(handle)
+                items.TryRemoveAt(0)
+
+                self.assertIn("removal", answers, "the removal did not reach the handler; the bench measures nothing")
+                self.assertIsInstance(answers["removal"], InvalidOperationError, f"the removal of a handler of {channel} went through, answering {answers['removal']!r}, rather than being refused")
+
+                name, trigger = triggers[channel]
+
+                heard.clear()
+                trigger(items)
+
+                self.assertTrue(heard, f"the handler of {channel} did not hear {name}: the refused removal was made")
+
     def test_a_handler_changes_another_collection(self) -> None:
         """The counter-example: each collection has its own monitor. A handler of one subscribes to
         another and writes to it, and the new handler hears the write."""
@@ -877,7 +920,8 @@ class TestTheObservableCollectionBenchesCanFail(unittest.TestCase):
     """The benches of D-101, D-105, D-106 and D-107, and of the one announcement of PushItems, run
     against the code as it stood before each was closed: green on the intact tree, red on the rebuilt
     one, and red on their assertions rather than on an error. The views are reached through the objects;
-    EventMonitor and BufferedStackBase by their public names."""
+    BufferedStackBase and EventManager by their public names; the modules of the collection and of the
+    event managers by their namespaces."""
 
     def __assertFalls(self, bench: type[unittest.TestCase], name: str, target: Any, rebuilt: dict[str, Any], alsoRebuilt: ReadOnlyArray[tuple[Any, dict[str, Any]]] = ()) -> None:
         self.assertTrue(_runBench(bench, name).wasSuccessful(), f"{name} is expected to pass on the intact tree")
@@ -940,42 +984,44 @@ class TestTheObservableCollectionBenchesCanFail(unittest.TestCase):
 
         self.__assertFalls(TestTheObservableCollectionProvidesCursors, "test_pushing_several_items_announces_once", BufferedStackBase, {"PushItems": itemByItem})
 
-    def test_the_write_benches_fall_when_handlers_run_outside_the_monitor(self) -> None:
-        """As at 8d136f3: the collection invoked its handlers directly, and the monitor was busy only
-        while a handler was being added. EventMonitor carries _Invoke, through which the collection
-        invokes them now; it is rebuilt as that direct call."""
+    def test_the_reentrancy_benches_fall_when_the_managers_do_not_share_the_monitor_of_the_collection(self) -> None:
+        """As managers that would keep a monitor of their own, rather than the one of the collection
+        (Enumeration 9.3 §9): the collection is not busy while they invoke its handlers, and a write from a
+        handler goes through, as at 8d136f3; so does the removal of a handler of another channel, as before
+        4b49a3fc. The collection builds its managers through the name EventManager of its module, which is
+        given a manager that ignores the monitor it receives."""
 
-        def direct(self: Any, eventManager: Any, sender: Any, args: Any) -> None: eventManager.Invoke(sender, args)
+        class OwnMonitor[TSender, TArgs](EventManager[TSender, TArgs]):
+            def __init__(self, monitor: IMonitor|None = None) -> None: super().__init__()
 
-        for test in ("test_a_write_from_a_handler_is_refused_on_every_path", "test_a_write_from_a_handler_is_refused_on_every_channel"):
-            with self.subTest(bench = test): self.__assertFalls(TestAHandlerCannotChangeTheCollectionItListensTo, test, EventMonitor, {"_Invoke": direct})
+        for test in ("test_a_write_from_a_handler_is_refused_on_every_path", "test_a_write_from_a_handler_is_refused_on_every_channel", "test_unsubscribing_from_a_handler_is_refused_on_every_channel"):
+            with self.subTest(bench = test): self.__assertFalls(TestAHandlerCannotChangeTheCollectionItListensTo, test, Collection, {"EventManager": OwnMonitor})
 
-    def test_the_subscription_bench_falls_when_subscribing_enters_the_busy_monitor(self) -> None:
-        """As at 870a5d1: _AddHandler entered the monitor without asserting it free, and leaving it freed
-        it. EventMonitor carries _AddHandler; its monitor is read under the name Python gives
-        EventMonitor.__monitor, the attribute that version used. Since 654492f1, Monitor.Initialize
-        refuses a busy monitor by itself, which would refuse the rebuilt _AddHandler in its place: it is
-        rebuilt as it stood then, setting the flag without a check."""
+    def test_the_subscription_bench_falls_when_the_managers_do_not_check_their_monitor(self) -> None:
+        """As EventManager.Add stood before d8543a35: it did not check its monitor. The collection leaves
+        the check to its managers, through SharedEventMonitor, so a subscription from a handler goes
+        through."""
 
-        def entering(self: Any, eventManager: Any, handler: Any) -> Any:
-            with self._EventMonitor__monitor: return eventManager.Add(handler)
+        subscription: Any = vars(Event)["_Event"]
 
-        def unchecked(self: Any) -> None: setattr(self, "_Monitor__isBusy", True)
+        def unchecked(self: Any, handler: Any) -> Any: return subscription(getattr(self, "_EventManager__cookies").AddLast(handler), getattr(self, "_EventManager__monitor"))
 
-        self.__assertFalls(TestAHandlerCannotChangeTheCollectionItListensTo, "test_subscribing_from_a_handler_is_refused", EventMonitor, {"_AddHandler": entering}, ((Monitor, {"Initialize": unchecked}),))
+        self.__assertFalls(TestAHandlerCannotChangeTheCollectionItListensTo, "test_subscribing_from_a_handler_is_refused", EventManager, {"Add": unchecked})
 
     def test_the_failure_bench_falls_when_a_failing_invocation_leaves_the_collection_busy(self) -> None:
-        """As an invocation that would take the monitor without a with statement: the failure of a
-        handler leaves it busy, and the collection refuses the next write."""
+        """As a manager that would take the monitor of the collection without a with statement: the
+        failure of a handler leaves it busy, and the collection refuses the next write."""
 
-        def unreleased(self: Any, eventManager: Any, sender: Any, args: Any) -> None:
-            monitor: Any = getattr(self, "_EventMonitor__monitor")
-
-            self.AssertReentrancy()
+        def unreleased(monitor: Any, worker: Any, errorMessage: Any = None) -> Any:
+            monitor.ThrowIfBusy(errorMessage)
             monitor.Initialize()
-            eventManager.Invoke(sender, args)
+
+            result: Any = worker()
+
             monitor.Dispose()
 
-        self.__assertFalls(TestTheFailureOfAHandlerComesOutOfTheWrite, "test_the_write_is_done_and_the_group_comes_out_of_it", EventMonitor, {"_Invoke": unreleased})
+            return result
+
+        self.__assertFalls(TestTheFailureOfAHandlerComesOutOfTheWrite, "test_the_write_is_done_and_the_group_comes_out_of_it", Event, {"Process": unreleased})
 
 if __name__ == "__main__": unittest.main()
