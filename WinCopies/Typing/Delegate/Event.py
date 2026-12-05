@@ -13,11 +13,10 @@ from WinCopies.Collections.Linked.Singly import IList as _IList, Queue
 from WinCopies.Collections.Linked.Doubly.Node import INode
 from WinCopies.Collections.Linked.Doubly.Welded import IList, List
 from WinCopies.Collections.Loop import ForEachItem, DoForEachItem
-from WinCopies.Collections.Util import MakeSequence
+from WinCopies.Collections.Util import CreateSequence
 from WinCopies.Enums import ErrorMessages
-from WinCopies.Typing import InvalidOperationError
 from WinCopies.Typing.Extensions import IExceptionGroupBuilder, StrictExceptionGroupBuilder
-from WinCopies.Typing.Monitoring import IWorker, IMonitor, Monitor
+from WinCopies.Typing.Monitoring import IWorker, IMonitor, Monitor, Process
 
 type EventHandler[TSender, TArgs] = Callable[[TSender, TArgs], bool]
 """
@@ -174,23 +173,30 @@ class NotifyableEventArgs(NotifyableEventArgsBase[bool|None], INotifyableEventAr
     def _IsProcessed(self, value: bool|None) -> bool:
         return value is None
 
+def _ThrowIfBusy(monitor: IMonitor) -> None:
+    monitor.ThrowIfBusy(ErrorMessages.ReentrancyNotAllowed)
+
 @final
 class _Event[TSender, TArgs](Abstract, IRemovable):
-    def __init__(self, node: INode[EventHandler[TSender, TArgs]]) -> None:
+    def __init__(self, node: INode[EventHandler[TSender, TArgs]], monitor: IMonitor) -> None:
         super().__init__()
 
         self.__node: INode[EventHandler[TSender, TArgs]] = node
+        self.__monitor: IMonitor = monitor
     
-    def Remove(self) -> None: self.__node.Remove()
+    def Remove(self) -> None:
+        _ThrowIfBusy(self.__monitor)
+
+        self.__node.Remove()
 
 @final
-class InvocationExceptionGroup(ExceptionGroup[Exception]):
+class InvocationExceptionGroup[T: Exception](ExceptionGroup[T]):
     """
     The exceptions raised by the handlers of an event during one invocation.
 
     An event manager goes on calling its handlers after one of them raised, and raises this group once the invocation is over if at least one handler raised an Exception, even if only one did. Its message is always the same, so it is built from the exceptions alone.
     """
-    def __new__(cls, exceptions: Sequence[Exception]) -> Self:
+    def __new__(cls, exceptions: Sequence[T]) -> Self:
         """
         Creates the group of the exceptions raised by the handlers of an event.
 
@@ -204,9 +210,9 @@ class InvocationExceptionGroup(ExceptionGroup[Exception]):
         return super().__new__(cls, "One or more event handlers failed.", exceptions)
 
     # Only for the checkers, which read the signature of __init__ in ExceptionGroup. The exceptions are passed on alone, so that args matches the signature of __new__, which copy and pickle rely on.
-    def __init__(self, exceptions: Sequence[Exception]) -> None: super().__init__(exceptions) # type: ignore[call-arg, arg-type]
+    def __init__(self, exceptions: Sequence[T]) -> None: super().__init__(exceptions) # type: ignore[call-arg, arg-type]
 
-    def derive(self, excs: Sequence[Exception]) -> InvocationExceptionGroup: return InvocationExceptionGroup(excs) # type: ignore[override]
+    def derive(self, excs: Sequence[T]) -> InvocationExceptionGroup[T]: return InvocationExceptionGroup(excs) # type: ignore[override]
 
     def __repr__(self) -> str: return f"{type(self).__name__}({self.exceptions})"
 
@@ -214,7 +220,7 @@ class InvocationExceptionGroup(ExceptionGroup[Exception]):
 class _ExceptionGroupBuilder(StrictExceptionGroupBuilder):
     def __init__(self) -> None: super().__init__()
 
-    def _CreateList(self, items: Iterable[Exception]) -> ExceptionGroup[Exception]: return InvocationExceptionGroup(MakeSequence(*items))
+    def _CreateList(self, items: Iterable[Exception]) -> ExceptionGroup[Exception]: return CreateInvocationExceptionGroup(items)
 @final
 class _ExceptionGroupBuilderProvider(Abstract, IExceptionGroupBuilderProvider):
     def __init__(self, nodes: _IList[IRemovable]) -> None:
@@ -228,11 +234,13 @@ class _ExceptionGroupBuilderProvider(Abstract, IExceptionGroupBuilderProvider):
         for node in self.__nodes.AsGenerator(): node.Remove()
 
 class EventManager[TSender, TArgs](Abstract, IEventManager[TSender, TArgs]):
-    def __init__(self) -> None:
+    def __init__(self, monitor: IMonitor|None = None) -> None:
         super().__init__()
 
         self.__cookies: IList[EventHandler[TSender, TArgs]] = List[EventHandler[TSender, TArgs]]()
         self.__events: IResumableEnumerable[INode[EventHandler[TSender, TArgs]]] = self.__cookies.AsNodeEnumerable()
+        
+        self.__monitor: IMonitor = Monitor() if monitor is None else monitor
     
     @final
     def _GetEvents(self) -> IResumableEnumerable[INode[EventHandler[TSender, TArgs]]]:
@@ -254,15 +262,15 @@ class EventManager[TSender, TArgs](Abstract, IEventManager[TSender, TArgs]):
     def HasItems(self) -> bool: return self.__cookies.HasItems()
     
     @final
-    def Add(self, handler: EventHandler[TSender, TArgs]) -> IRemovable: return _Event(self.__cookies.AddLast(handler))
+    def Add(self, handler: EventHandler[TSender, TArgs]) -> IRemovable:
+        _ThrowIfBusy(self.__monitor)
+
+        return _Event(self.__cookies.AddLast(handler), self.__monitor)
     
     @final
-    def Invoke(self, sender: TSender, args: TArgs) -> bool|None:
-        events: IResumableEnumerable[INode[EventHandler[TSender, TArgs]]] = self._GetEvents()
-
-        return None if self.IsEmpty() else self._InvokeEvents(sender, args, events)
+    def Invoke(self, sender: TSender, args: TArgs) -> bool|None: return Process(self.__monitor, lambda: None if self.IsEmpty() else self._InvokeEvents(sender, args, self._GetEvents()), ErrorMessages.ReentrancyNotAllowed)
 class CancellableEventManager[TSender, TArgs: ICancellableEvent](EventManager[TSender, TArgs]):
-    def __init__(self) -> None: super().__init__()
+    def __init__(self, monitor: IMonitor|None = None) -> None: super().__init__(monitor)
     
     def _InvokeEvents(self, sender: TSender, args: TArgs, events: IResumableEnumerable[INode[EventHandler[TSender, TArgs]]]) -> bool:
         def process(event: INode[EventHandler[TSender, TArgs]]) -> bool:
@@ -334,8 +342,7 @@ class EventMonitor(Abstract, IEventMonitor):
     def IsBusy(self) -> bool: return self.__monitor.IsBusy()
     
     @final
-    def AssertReentrancy(self) -> None:
-        if self.__monitor.IsBusy(): raise InvalidOperationError(ErrorMessages.ReentrancyNotAllowed.value)
+    def AssertReentrancy(self) -> None: _ThrowIfBusy(self.__monitor)
     
     def _AddHandler[TSender, TArgs](self, eventManager: IEventManager[TSender, TArgs], handler: EventHandler[TSender, TArgs]) -> IRemovable:
         self.AssertReentrancy()
@@ -352,3 +359,6 @@ class EventMonitor(Abstract, IEventMonitor):
     @final
     def _AsInvoker(self) -> IEventInvoker:
         return self.__invoker
+
+def CreateInvocationExceptionGroup[T: Exception](exceptions: Iterable[T]) -> InvocationExceptionGroup[T]:
+    return InvocationExceptionGroup(CreateSequence(exceptions))
