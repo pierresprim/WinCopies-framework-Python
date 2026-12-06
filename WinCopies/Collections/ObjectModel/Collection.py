@@ -183,25 +183,96 @@ class Collection[T](CollectionBase[T, IList[T]], IGenericConstraintImplementatio
     def __init__(self, items: IList[T]) -> None: super().__init__(items)
 
 class IObservableCollectionEvents[T](IInterface):
+    """
+    The events of an observable collection, one for each kind of write, which form one group.
+
+    A write is announced on the event that names it once it is done, whether it is made on the collection or through one of its views or cursors, and each handler is called with the collection and the arguments of the event. Some writes to a slice are made in several steps, each announced once it is done (IObservableCollection). While the handlers of an event are called, a handler can neither write to the collection, nor subscribe to any of its events, nor unsubscribe a handler of any of them, and InvalidOperationError refuses it. It can still read the collection, and write to another one. A handler that returns True is removed once the invocation is over. If handlers raise an Exception, the other handlers are called all the same, and the exceptions come out of the write in an InvocationExceptionGroup once the invocation is over. Any other BaseException comes out as it is, and stops the invocation.
+    """
     def __init__(self) -> None: super().__init__()
 
     @abstractmethod
     def OnItemAdded(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IRemovable:
+        """
+        Subscribes a handler to the writes that add items.
+
+        Args:
+            handler: The handler, called with the collection and the arguments of the event after each such write. It returns True to be removed once the invocation is over.
+
+        Returns:
+            The subscription. Its removal is refused while the handlers of an event of the collection are called.
+
+        Raises:
+            InvalidOperationError: The handlers of an event of the collection are being called."""
         ...
     @abstractmethod
     def OnItemUpdated(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IRemovable:
+        """
+        Subscribes a handler to the writes that replace items.
+
+        Args:
+            handler: The handler, called with the collection and the arguments of the event after each such write. It returns True to be removed once the invocation is over.
+
+        Returns:
+            The subscription. Its removal is refused while the handlers of an event of the collection are called.
+
+        Raises:
+            InvalidOperationError: The handlers of an event of the collection are being called."""
         ...
     @abstractmethod
     def OnItemsSwapped(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IRemovable:
+        """
+        Subscribes a handler to the writes that swap two items.
+
+        Args:
+            handler: The handler, called with the collection and the arguments of the event after each such write. It returns True to be removed once the invocation is over.
+
+        Returns:
+            The subscription. Its removal is refused while the handlers of an event of the collection are called.
+
+        Raises:
+            InvalidOperationError: The handlers of an event of the collection are being called."""
         ...
     @abstractmethod
     def OnItemMoved(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IRemovable:
+        """
+        Subscribes a handler to the writes that move an item.
+
+        Args:
+            handler: The handler, called with the collection and the arguments of the event after each such write. It returns True to be removed once the invocation is over.
+
+        Returns:
+            The subscription. Its removal is refused while the handlers of an event of the collection are called.
+
+        Raises:
+            InvalidOperationError: The handlers of an event of the collection are being called."""
         ...
     @abstractmethod
     def OnItemsReversed(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IRemovable:
+        """
+        Subscribes a handler to the writes that reverse the order of the items.
+
+        Args:
+            handler: The handler, called with the collection and the arguments of the event after each such write. It returns True to be removed once the invocation is over.
+
+        Returns:
+            The subscription. Its removal is refused while the handlers of an event of the collection are called.
+
+        Raises:
+            InvalidOperationError: The handlers of an event of the collection are being called."""
         ...
     @abstractmethod
     def OnItemRemoved(self, handler: EventHandler[IObservableCollection[T], CollectionChangedEventArgs]) -> IRemovable:
+        """
+        Subscribes a handler to the writes that remove items.
+
+        Args:
+            handler: The handler, called with the collection and the arguments of the event after each such write. It returns True to be removed once the invocation is over.
+
+        Returns:
+            The subscription. Its removal is refused while the handlers of an event of the collection are called.
+
+        Raises:
+            InvalidOperationError: The handlers of an event of the collection are being called."""
         ...
 
 @final
@@ -296,6 +367,13 @@ class IReadOnlyObservableCollection[T](ITuple[T]):
 class IFixedSizeObservableCollection[T](IReadOnlyObservableCollection[T], IArray[T]):
     def __init__(self) -> None: super().__init__()
 class IObservableCollection[T](IFixedSizeObservableCollection[T], IList[T]):
+    """
+    A list that announces its writes through the events of GetEventManager.
+
+    A write is announced on the event that names it once it is done, whether it is made on the collection or through one of its views or cursors, and a write that is refused announces nothing. While the handlers of an event are called, the collection refuses every write with InvalidOperationError. If handlers raise an Exception, their exceptions come out of the write once it is done, in an InvocationExceptionGroup, and any other BaseException comes out as it is.
+
+    Some writes to a slice are made in several steps, each announced once it is done, so that its handlers see the collection between two steps, and a step that writes nothing announces nothing. An assignment to a slice whose step is 1 or -1 removes the items of the slice, and then inserts the new ones. An assignment to a slice whose step is neither 1 nor -1, like the deletion of such a slice, writes item by item. If a handler raises during such a write, the exceptions come out once the step that called it is done, and the following steps are not made. A caller that needs such a write to be made whole must make sure that no handler raises, for instance by having the handlers catch their own exceptions.
+    """
     def __init__(self) -> None: super().__init__()
     
     @abstractmethod
