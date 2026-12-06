@@ -754,7 +754,13 @@ class TestTheRecursiveEnumerationHandlerRaisesItsEvents(unittest.TestCase):
     later call (Enumeration 9.3, fixed by d1257303). It showed too that RecursiveEnumerationHandler, the
     handler of the module that does not stack, did not implement AsStackHandler(), so that the checkers
     refused to build it (D-149). Its stacked view is now the one of the handlers of
-    Enumeration.Recursive, built by the same updater."""
+    Enumeration.Recursive, built by the same updater.
+
+    The handler has no monitor of its own any more: the one that d1257303 fixed was taken only while a
+    handler was being added, so that no call could ever find it busy. Each manager refuses the changes
+    to itself during its own invocation; a subscriber may still subscribe to the other events, or
+    unsubscribe from them, since their managers hold nothing that the invocation reads (the fourth step of
+    the second way of the fix of D-108)."""
 
     def test_subscribing_leaves_the_handler_usable(self) -> None:
         for name, create in _RECURSIVE_HANDLERS:
@@ -974,21 +980,6 @@ class TestTheEventBenchesCanFail(unittest.TestCase):
                               ("test_except_star_keeps_its_type", {"derive": ExceptionGroup.derive}),
                               ("test_copying_and_pickling_keep_the_group", {"__init__": withMessage})):
             with self.subTest(bench = name): self.__assertFalls(TestTheInvocationGroup, name, ((InvocationExceptionGroup, members),))
-
-
-    def test_the_recursive_handler_benches_fall_when_a_subscription_takes_the_monitor_twice(self) -> None:
-        """As before d1257303: the subscription took the monitor, then entered it."""
-
-        def twice(self: Any, eventManager: Any, handler: Any) -> Any:
-            monitor: Any = getattr(self, "_RecursiveEnumerationHandlerBase__monitor")
-
-            monitor.Initialize()
-
-            with monitor: return eventManager.Add(handler)
-
-        for name in ("test_subscribing_leaves_the_handler_usable", "test_a_handler_of_the_stopped_event_is_called_with_the_sender_and_can_leave"):
-            with self.subTest(bench = name): self.__assertFalls(TestTheRecursiveEnumerationHandlerRaisesItsEvents, name, ((RecursiveEnumerationHandlerBase, {"_RecursiveEnumerationHandlerBase__OnEvent": twice}),))
-
 
     def test_the_stack_handler_bench_falls_without_the_stacked_view(self) -> None:
         """As before D-149 was fixed: AsStackHandler() is the abstract method of the interface, which
