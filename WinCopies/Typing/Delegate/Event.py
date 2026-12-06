@@ -332,6 +332,17 @@ class IEventInvoker(IWorker):
 
     @abstractmethod
     def Invoke[TSender, TArgs](self, eventManager: IEventManager[TSender, TArgs], sender: TSender, args: TArgs) -> None:
+        """
+        Calls the handlers of one of the managers of a group, as the event monitor that gives this invoker does through its own _Invoke.
+
+        Args:
+            eventManager: The manager, one of the group.
+            sender: The object that raises the event.
+            args: The arguments of the event, passed to each handler.
+
+        Raises:
+            InvalidOperationError: One of the managers of the group is invoking its handlers.
+            InvocationExceptionGroup: At least one handler raised an Exception. The handlers that asked to be removed are removed all the same."""
         ...
 
 class IEventMonitor(IWorker):
@@ -452,6 +463,12 @@ class EventMonitor(EventMonitorBase):
 
     @final
     def _AsInvoker(self) -> IEventInvoker:
+        """
+        Returns the invoker through which an object that does not derive from this monitor invokes the managers of the group, as _Invoke does.
+
+        Returns:
+            The invoker, the same for the lifetime of this monitor, and busy whenever this monitor is.
+        """
         return self.__invoker
 class SharedEventMonitor(EventMonitorBase):
     """
