@@ -18,13 +18,20 @@ from itertools import chain, product
 from typing import Any
 from unittest import mock
 
+import WinCopies.Collections.Abstraction.Mapping.Extensions as MappingExtensions
 import WinCopies.Collections.Extensions as Extensions
+import WinCopies.Collections.Extensions.Collection as ExtensionsCollection
 import WinCopies.Collections.Util as Util
 
 from WinCopies.Collections import ReadOnlyArray
-from WinCopies.Collections.Abstraction.Collection import Tuple, CreateTuple, CreateEquatableTuple, CreateHashableTuple, CreateArray, CreateList, CreateSizedList, CreateSortedList
+from WinCopies.Collections.Abstraction.Collection import Tuple, SortedList, CreateTuple, CreateEquatableTuple, CreateHashableTuple, CreateArray, CreateList, CreateSizedList, CreateSortedList
+from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateOrderedSet
+from WinCopies.Collections.Abstraction.Selection import Converters
+from WinCopies.Collections.Abstraction.Selection.Collection import List as SelectionList
+from WinCopies.Collections.Circular import CircularList, CircularTuple, RotatableList, RotatableTuple
 from WinCopies.Collections.Extensions import ITuple, IList, ISortedTuple, ImmutableTuple, ImmutableEquatableTuple
 from WinCopies.Collections.Iteration import Select
+from WinCopies.Collections.ObjectModel.Collection import ObservableCollection
 from WinCopies.Collections.Range import SetValues
 from WinCopies.Collections.Util import MakeSequence, CreateSequence, CreateTuple as CreatePyTuple, CreateList as CreatePyList
 from WinCopies.Delegates import Compare
@@ -615,6 +622,58 @@ class TestToImmutableCopiesWhatTheCollectionReads(unittest.TestCase):
 
         self.assertIs(CreateTuple(items).ToImmutable().AsSequence(), items)
 
+_INDEXED: ReadOnlyArray[int] = (1, 2, 1, 3)
+
+def _indexables() -> Iterator[tuple[str, Any]]:
+    """Every indexable carrier at hand, built on (1, 2, 1, 3), where 1 comes back, or on (3, 1, 2) for an
+    ordered set, which holds each item once, or on (1, 1, 2, 3) for a sorted list; each with its reversed
+    view, its read-only view, and the immutable view of its reversed view. The circular types start at
+    their second item."""
+
+    factories: ReadOnlyArray[tuple[str, Callable[[], Any]]] = (
+        ("Tuple", lambda: CreateTuple(_INDEXED)),
+        ("EquatableTuple", lambda: CreateEquatableTuple(_INDEXED)),
+        ("HashableTuple", lambda: CreateHashableTuple(_INDEXED)),
+        ("Array", lambda: CreateArray(CreatePyList(_INDEXED))),
+        ("List", lambda: CreateList(CreatePyList(_INDEXED))),
+        ("SortedList", lambda: CreateSortedList((1, 1, 2, 3))),
+        ("ImmutableTuple", lambda: ImmutableTuple[int](_INDEXED)),
+        ("ObservableCollection", lambda: ObservableCollection[int](CreateList(CreatePyList(_INDEXED)))),
+        ("SelectionList", lambda: SelectionList[int, int](CreateList(CreatePyList(_INDEXED)), Converters[int, int](int, int))),
+        ("OrderedSet.AsList()", lambda: CreateOrderedSet((3, 1, 2)).AsList()),
+        ("OrderedSet.AsTuple()", lambda: CreateOrderedSet((3, 1, 2)).AsTuple()),
+        ("CircularList", lambda: CircularList[int](CreateList(CreatePyList(_INDEXED)), 1)),
+        ("CircularTuple", lambda: CircularTuple[int](CreateList(CreatePyList(_INDEXED)).AsImmutable(), 1)),
+        ("RotatableList", lambda: RotatableList[int](CreateList(CreatePyList(_INDEXED)), 1)),
+        ("RotatableTuple", lambda: RotatableTuple[int](CreateTuple(_INDEXED), 1)),
+        ("RotatableList.AsCircular()", lambda: RotatableList[int](CreateList(CreatePyList(_INDEXED)), 1).AsCircular()))
+
+    for name, create in factories:
+        yield (name, create())
+        yield (f"{name}.AsReversed()", create().AsReversed())
+        yield (f"{name}.AsReadOnly()", create().AsReadOnly())
+        yield (f"{name}.AsReversed().AsImmutable()", create().AsReversed().AsImmutable())
+
+class TestASearchAnswersTheIndexThatGetAtReads(unittest.TestCase):
+    """D-152: FindFirstIndex and FindLastIndex answer the index counted from the start, the one that GetAt
+    reads, so that GetAt(FindLastIndex(x)) reads x, as Pierre settled (Immuabilité 6.2 §3). Until
+    b09207ae, FindLastIndex answered the index that it found in the reversed view, counted from the end,
+    on every carrier but ImmutableTuple and the bisection of a sorted list, and the reversed views
+    answered the index of their source: their FindFirstIndex was right only through that error. Each
+    search runs without a predicate, which a sorted list answers by bisection, and with one."""
+
+    def test_on_every_carrier(self) -> None:
+        for name, items in _indexables():
+            read: ReadOnlyArray[int] = _dump(items)
+
+            for value in (*sorted(set(read)), 9):
+                first, last = (read.index(value), len(read) - 1 - read[::-1].index(value)) if value in read else (-1, -1)
+
+                for predicate in (None, _equal):
+                    with self.subTest(carrier = name, value = value, predicate = predicate is not None):
+                        self.assertEqual(items.FindFirstIndex(value, predicate), first)
+                        self.assertEqual(items.FindLastIndex(value, predicate), last)
+
 _NAN: float = float("nan")
 
 _SEARCHED: Sequence[ReadOnlyArray[float]] = ((), (1,), (1, 1), (0, 1, 2), (1, 1, 2), (1, 2, 1), (5, 7), (5, 7, 5), (1, 1, 1), (1, 1, 1, 1), (1, 1, 1, 2), (_NAN, 1, _NAN))
@@ -749,8 +808,8 @@ def _getIndexOfSequence(*, ignoresTheStart: bool = False, answersTheEnd: bool = 
     return getIndexOfSequence
 
 class TestTheseBenchesCanFail(unittest.TestCase):
-    """The benches of the immutable tuples, of ToImmutable and of the searches of Util, run against
-    rebuilt defects: green on the intact tree, red on the rebuilt one. Each defect is rebuilt alone,
+    """The benches of the immutable tuples, of ToImmutable, of the searches of the carriers and of those of
+    Util, run against rebuilt defects: green on the intact tree, red on the rebuilt one. Each defect is rebuilt alone,
     where the code looks it up. The search benches call Util through the module, where the searches
     built on GetIndexOf and GetIndexOfSequence look them up as well."""
 
@@ -872,5 +931,28 @@ class TestTheseBenchesCanFail(unittest.TestCase):
             return (Util.GetIndexOfSequence(l, values, initialResult + 1)[0] is not None, initialResult, length, valuesLength)
 
         self.__assertSearchFalls("test_a_sequence_is_found_once_or_more_without_overlapping", {"ContainsSequenceMultipleTimes": containsSequenceMultipleTimes})
+
+    def test_the_search_bench_falls_on_each_search_that_D152_answered_from_the_end(self) -> None:
+        """As at 3e46743a, each site alone: the FindLastIndex of TupleAbstract, which searched the
+        reversed view; that of a sorted list given a predicate; the reversed views, generic and of the
+        ordered set, which answered the index of their source."""
+
+        bisect: Callable[[Any, Any, Any], int] = getattr(SortedList, "FindLastIndex")
+
+        def findLastIndex(self: Any, item: Any, predicate: Any = None) -> Any: return Util.FindIndex(self.AsReversed().AsSequence(), item, predicate)
+        def sortedFindLastIndex(self: Any, item: Any, predicate: Any = None) -> Any: return bisect(self, item, None) if predicate is None else findLastIndex(self, item, predicate)
+        def reversedFindFirstIndex(self: Any, item: Any, predicate: Any = None) -> Any: return self._GetInnerContainer().FindLastIndex(item, predicate)
+        def reversedFindLastIndex(self: Any, item: Any, predicate: Any = None) -> Any: return self._GetInnerContainer().FindFirstIndex(item, predicate)
+        def setFindFirstIndex(self: Any, item: Any, predicate: Any = None) -> Any: return self._GetContainer().FindLastIndex(item, predicate)
+        def setFindLastIndex(self: Any, item: Any, predicate: Any = None) -> Any: return self._GetContainer().FindFirstIndex(item, predicate)
+
+        reversedView: Any = getattr(ExtensionsCollection, "_ReversedAbstract")
+        reversedSet: Any = getattr(MappingExtensions, "_ReadOnlyOrderedSetReversedTuple")
+
+        for site, patches in (("TupleAbstract", (mock.patch.object(ExtensionsCollection.TupleAbstract, "FindLastIndex", findLastIndex),)),
+                              ("SortedList", (mock.patch.object(SortedList, "FindLastIndex", sortedFindLastIndex),)),
+                              ("the reversed views", (mock.patch.object(reversedView, "FindFirstIndex", reversedFindFirstIndex), mock.patch.object(reversedView, "FindLastIndex", reversedFindLastIndex))),
+                              ("the reversed view of the ordered set", (mock.patch.object(reversedSet, "FindFirstIndex", setFindFirstIndex), mock.patch.object(reversedSet, "FindLastIndex", setFindLastIndex)))):
+            with self.subTest(site = site): _assertFalls(self, TestASearchAnswersTheIndexThatGetAtReads, "test_on_every_carrier", *patches)
 
 if __name__ == "__main__": unittest.main()
