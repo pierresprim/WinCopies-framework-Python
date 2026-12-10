@@ -105,7 +105,7 @@ class TestAWriteReachesOnlyTheActiveMonitors(unittest.TestCase):
         log: list[str] = []
         monitor: _Monitor = _Monitor("M", log)
 
-        source.GetCollectionMonitors().RegisterMonitor(monitor)
+        source.TryGetCollectionMonitors().RegisterMonitor(monitor)
         source.TrySetAt(0, 7)
 
         self.assertEqual(log, [])
@@ -115,7 +115,7 @@ class TestAWriteReachesOnlyTheActiveMonitors(unittest.TestCase):
         log: list[str] = []
         monitor: _Monitor = _Monitor("M", log, True)
 
-        source.GetCollectionMonitors().RegisterMonitor(monitor)
+        source.TryGetCollectionMonitors().RegisterMonitor(monitor)
         source.TrySetAt(0, 7)
 
         self.assertEqual(log, ["M"])
@@ -179,7 +179,7 @@ class TestAnInvalidatedRegistryIsDeactivated(unittest.TestCase):
         log: list[str] = []
         monitor: _Monitor = _Monitor("M", log, True)
 
-        source.GetCollectionMonitors().RegisterMonitor(monitor)
+        source.TryGetCollectionMonitors().RegisterMonitor(monitor)
         source.TrySetAt(0, 7)
         source.TrySetAt(1, 8)
 
@@ -196,8 +196,8 @@ class TestAMonitorActivatedDuringAnInvalidationIsReachedByIt(unittest.TestCase):
         later: _Monitor = _Monitor("B", log)
         first: _Monitor = _Monitor("A", log, True, later.Activate)
 
-        source.GetCollectionMonitors().RegisterMonitor(first)
-        source.GetCollectionMonitors().RegisterMonitor(later)
+        source.TryGetCollectionMonitors().RegisterMonitor(first)
+        source.TryGetCollectionMonitors().RegisterMonitor(later)
         source.TrySetAt(0, 7)
 
         self.assertEqual(log, ["A", "B"])
@@ -208,8 +208,8 @@ class TestAMonitorActivatedDuringAnInvalidationIsReachedByIt(unittest.TestCase):
         passed: _Monitor = _Monitor("B", log, True)
         last: _Monitor = _Monitor("A", log, True, passed.Activate)
 
-        source.GetCollectionMonitors().RegisterMonitor(passed)
-        source.GetCollectionMonitors().RegisterMonitor(last)
+        source.TryGetCollectionMonitors().RegisterMonitor(passed)
+        source.TryGetCollectionMonitors().RegisterMonitor(last)
         source.TrySetAt(0, 7)
 
         self.assertEqual(log, ["B", "A", "B"])
@@ -262,7 +262,7 @@ class TestAWriteDuringAnInvalidationIsRefused(unittest.TestCase):
         log: list[str] = []
         writer: _Monitor = _Monitor("W", log, True, lambda: source.TrySetAt(1, 9))
 
-        source.GetCollectionMonitors().RegisterMonitor(writer)
+        source.TryGetCollectionMonitors().RegisterMonitor(writer)
 
         with self.assertRaises(InvalidOperationError): source.TrySetAt(0, 7)
 
@@ -273,7 +273,7 @@ class TestAWriteDuringAnInvalidationIsRefused(unittest.TestCase):
         source: Any = _source()
         writer: _Monitor = _Monitor("W", [], True, lambda: source.TrySetAt(1, 9))
 
-        source.GetCollectionMonitors().RegisterMonitor(writer)
+        source.TryGetCollectionMonitors().RegisterMonitor(writer)
 
         with self.assertRaises(InvalidOperationError): source.TrySetAt(0, 7)
 
@@ -292,7 +292,7 @@ class TestARemovedInactiveMonitorIsInvalidatedNoMore(unittest.TestCase):
         before: tuple[int, int] = _entries(registries)
         log: list[str] = []
         monitor: _Monitor = _Monitor("M", log)
-        handle: IRemovable = source.GetCollectionMonitors().RegisterMonitor(monitor)
+        handle: IRemovable = source.TryGetCollectionMonitors().RegisterMonitor(monitor)
 
         handle.Remove()
         monitor.Activate()
@@ -367,8 +367,8 @@ class TestAMonitorThatRaisesLeavesEveryEntryInPlace(unittest.TestCase):
         failing: _Monitor = _Monitor("A", log, True, _raise)
         other: _Monitor = _Monitor("B", log, True)
 
-        source.GetCollectionMonitors().RegisterMonitor(failing)
-        source.GetCollectionMonitors().RegisterMonitor(other)
+        source.TryGetCollectionMonitors().RegisterMonitor(failing)
+        source.TryGetCollectionMonitors().RegisterMonitor(other)
 
         with self.assertRaises(_Failure): source.TrySetAt(0, 7)
 
@@ -393,7 +393,7 @@ class TestAMonitorThatRaisesLeavesEveryEntryInPlace(unittest.TestCase):
             raise _Failure()
 
         monitors.append(_Monitor("A", log, True, failing))
-        source.GetCollectionMonitors().RegisterMonitor(monitors[0])
+        source.TryGetCollectionMonitors().RegisterMonitor(monitors[0])
 
         with self.assertRaises(_Failure): source.TrySetAt(0, 7)
 
