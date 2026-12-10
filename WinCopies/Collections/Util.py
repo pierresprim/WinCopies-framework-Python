@@ -3,7 +3,7 @@ from typing import overload, Callable, NoReturn, SupportsIndex
 
 from WinCopies import Not
 from WinCopies.Collections import ReadOnlyArray, Generator, DuplicateKeyError
-from WinCopies.Delegates import CompareEquality
+from WinCopies.Delegates import Compare
 from WinCopies.String import StringifyIfNone
 from WinCopies.Typing import INullable, InvalidOperationError, GetNullable, GetNullValue
 from WinCopies.Typing.Comparison import HashableProtocol
@@ -242,7 +242,7 @@ def GetIndexOf[T](l: Sequence[T], value: T, i: int = 0, length: int|None = None,
     
     if length == 0 or i < 0: return getNullValue(length)
     
-    if predicate is None: predicate = CompareEquality
+    if predicate is None: predicate = Compare
     
     while i < length:
         if predicate(l[i], value): return getReturnValue(i, length)
@@ -265,24 +265,9 @@ def GetIndexOfSequence[T](l: Sequence[T], values: Sequence[T], i: int = 0) -> tu
     def getResult(result: int|None) -> tuple[int|None, int, int]: return (result, length, valuesLength)
 
     if length == 0 or valuesLength == 0 or valuesLength > length: return getResult(None)
-    
-    if valuesLength == 1:
-        result: DualNullableValueInfo[int, int]|None = GetIndexOf(l, values[0])
-        
-        if result is None: raise NotImplementedError() # Should not end up here
-        
-        return (result.GetKey(), result.GetValue(), valuesLength)
-    
-    j: int = 0
 
-    while i < length:
-        if l[i] == values[j]:
-            j += 1
-
-            if j == valuesLength: return getResult(i)
-        
-        else:
-            j = 0
+    while i <= length - valuesLength:
+        if all(Compare(l[i + j], values[j]) for j in range(valuesLength)): return getResult(i)
 
         i += 1
     
@@ -328,15 +313,13 @@ def ContainsOne[T](l: Sequence[T], value: T) -> INullable[bool]|None:
     return GetNullValue() if _result is None else GetNullable(_result)
 
 def ContainsSequenceMultipleTimes[T](l: Sequence[T], values: Sequence[T], i: int = 0) -> tuple[bool|None, int|None, int, int]:
-    result: tuple[int|None, int, int] = GetIndexOfSequence(l, values, i)
+    initialResult, length, valuesLength = GetIndexOfSequence(l, values, i)
     
-    initialResult: int|None = result[0]
-
-    if initialResult is None: return (None, None, result[1], result[2])
+    if initialResult is None: return (None, None, length, valuesLength)
     
-    result = GetIndexOfSequence(l, values, initialResult + 1)
+    result, length, valuesLength = GetIndexOfSequence(l, values, initialResult + valuesLength)
     
-    return (result[0] is not None, initialResult, result[1], result[2])
+    return (result is not None, initialResult, length, valuesLength)
 def ContainsMultipleSequences[T](l: Sequence[T], values: Sequence[T]) -> bool|None:
     return ContainsSequenceMultipleTimes(l, values)[0]
 
