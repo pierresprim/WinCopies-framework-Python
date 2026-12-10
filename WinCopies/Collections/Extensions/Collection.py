@@ -35,7 +35,7 @@ from WinCopies.Collections.Registry.Collection import IManagedCollection as _IMa
 from WinCopies.Collections.Registry.Collection.Indexable import IResumableEnumeratorMonitor, ICollectionRegistries as _ICollectionRegistries, MonitorsBase, CollectionRegistriesBase, IResumableEnumeratorRegistry
 from WinCopies.Collections.Iteration.Extensions import Reverse
 from WinCopies.Collections.ObjectModel import ReadOnlyCollection, ReadOnlyEquatableCollection, SortedCollection as SortedCollectionBase, FixedSizeCollection
-from WinCopies.Collections.Util import FindIndex, ReverseIndexFromLast, GetSequenceIndex, GetSequenceInsertionIndex
+from WinCopies.Collections.Util import FindIndex, ReverseIndexFromLast, ReverseFoundIndex, GetSequenceIndex, GetSequenceInsertionIndex
 
 from WinCopies.Typing import INullable, GetNullable, GetNullValue
 from WinCopies.Typing.Comparison import INotHashableValue, EquatableProtocol, HashableProtocol
@@ -71,9 +71,9 @@ class _ReversedAbstract[TItem, TCollectionIn, TCollectionOut](SequenceBase[TItem
     def Contains(self, value: TItem|object) -> bool: return self._GetInnerContainer().Contains(value)
     
     @final
-    def FindFirstIndex(self, item: TItem, predicate: EqualityComparison[TItem]|None = None) -> int: return self._GetInnerContainer().FindLastIndex(item, predicate)
+    def FindFirstIndex(self, item: TItem, predicate: EqualityComparison[TItem]|None = None) -> int: return ReverseFoundIndex(self._GetInnerContainer().FindLastIndex(item, predicate), self.GetCount())
     @final
-    def FindLastIndex(self, item: TItem, predicate: EqualityComparison[TItem]|None = None) -> int: return self._GetInnerContainer().FindFirstIndex(item, predicate)
+    def FindLastIndex(self, item: TItem, predicate: EqualityComparison[TItem]|None = None) -> int: return ReverseFoundIndex(self._GetInnerContainer().FindFirstIndex(item, predicate), self.GetCount())
     
     @final
     def ToString(self) -> str: return GetViewString(self, self._GetInnerContainer())
@@ -341,7 +341,7 @@ class TupleAbstract[T](TupleAbstractBase[T]):
     @final
     def FindFirstIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return FindIndex(self.AsSequence(), item, predicate)
     @final
-    def FindLastIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return FindIndex(self.AsReversed().AsSequence(), item, predicate)
+    def FindLastIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return ReverseFoundIndex(FindIndex(self.AsReversed().AsSequence(), item, predicate), self.GetCount())
 
 class ITupleBase[T](ITupleAbstract[T]):
     def __init__(self) -> None: super().__init__()

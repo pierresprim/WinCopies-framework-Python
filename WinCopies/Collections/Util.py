@@ -140,6 +140,19 @@ def ReverseIndexFromLast(index: int, lastIndex: int) -> int:
     return lastIndex - index
 def ReverseIndex(index: int, length: int) -> int:
     return ReverseIndexFromLast(index, length - 1)
+def ReverseFoundIndex(index: int, length: int) -> int:
+    """
+    Brings the index that a search found in one order of a sequence into the other order.
+
+    Args:
+        index: The index found, or -1 if the search found nothing.
+        length: The length of the sequence.
+
+    Returns:
+        - The index of the same item, counted from the other end.
+        - -1: the search found nothing.
+    """
+    return index if index < 0 else ReverseIndex(index, length)
 
 def GetSequenceIndex(index: SupportsIndex, length: int) -> int:
     """

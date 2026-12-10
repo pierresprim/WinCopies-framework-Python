@@ -29,7 +29,7 @@ from WinCopies.Collections.Linked.Singly import ICountableEnumerableQueue, Creat
 from WinCopies.Collections.Loop import AreEquals
 from WinCopies.Collections.Range import RemoveItems
 from WinCopies.Collections.Range.Extensions import SetOrderedItems, TrySetOrderedValue
-from WinCopies.Collections.Util import CreateTuple, MakeSet, CreateSet, GetSequenceIndex, GetSequenceInsertionIndex, GetDuplicateItemError, ThrowDuplicateItemError, ThrowRepeatedItemError
+from WinCopies.Collections.Util import CreateTuple, MakeSet, ReverseFoundIndex, CreateSet, GetSequenceIndex, GetSequenceInsertionIndex, GetDuplicateItemError, ThrowDuplicateItemError, ThrowRepeatedItemError
 from WinCopies.Typing import INullable
 from WinCopies.Typing.Comparison import INotHashableValue, HashableProtocol
 from WinCopies.Typing.Delegate import Method, Converter, NullablePredicate, EqualityComparison, IndexedValueAction, IndexedValueComparison, IFunction, ValueFunctionUpdater
@@ -242,8 +242,8 @@ class _ReadOnlyOrderedSetReversedTuple[T: HashableProtocol](_ReadOnlyOrderedSetT
     def _ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable().AsReversed()
     def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._GetContainer().ToImmutable(base=False).AsReversed()
     
-    def FindFirstIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return self._GetContainer().FindLastIndex(item, predicate)
-    def FindLastIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return self._GetContainer().FindFirstIndex(item, predicate)
+    def FindFirstIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return ReverseFoundIndex(self._GetContainer().FindLastIndex(item, predicate), self.GetCount())
+    def FindLastIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return ReverseFoundIndex(self._GetContainer().FindFirstIndex(item, predicate), self.GetCount())
     
     def Equals(self, item: object) -> bool: return item is self or self._Equals(self, item)
     
