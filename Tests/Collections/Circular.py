@@ -48,11 +48,11 @@ from typing import Any
 from unittest import mock
 
 from WinCopies.Collections import ReadOnlyArray
-from WinCopies.Collections.Abstraction.Collection import SizedList, CreateList, TryCreateSizedList
+from WinCopies.Collections.Abstraction.Collection import SizedList, CreateArray, CreateList, TryCreateSizedList
 from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateOrderedSet
 from WinCopies.Collections.Abstraction.Selection import Converters
 from WinCopies.Collections.Abstraction.Selection.Collection import List as SelectionList
-from WinCopies.Collections.Circular import CircularAbstract, CircularList, RotatableAbstract, RotatableList, RotatableTuple
+from WinCopies.Collections.Circular import CircularAbstract, CircularList, RotatableAbstract, RotatableArray, RotatableList, RotatableTuple
 from WinCopies.Collections.Iteration import Select
 from WinCopies.Collections.ObjectModel.Collection import ObservableCollection
 from WinCopies.Collections.Generation import IRemovable
@@ -564,20 +564,34 @@ directly or through another of its views. A rotatable list adds its start, _ROTA
 
 _ROTATING: ReadOnlyArray[tuple[str, Operator[Any]]] = (("c.SetStart(1)", lambda c, s: c.SetStart(1)),)
 
-def _overSources() -> ReadOnlyArray[tuple[str, Function[tuple[Any, Any]], ReadOnlyArray[tuple[str, Operator[Any]]]]]:
-    """Both circular lists over a source of their own, each with the changes it can undergo: since
-    D-116, only the rotatable one exposes its start."""
+_REVOKING_AN_ARRAY: ReadOnlyArray[tuple[str, Operator[Any]]] = (
+    ("c.SetAt(0, 7)",                lambda c, s: c.SetAt(0, 7)),
+    ("c.Swap(0, 1)",                 lambda c, s: c.Swap(0, 1)),
+    ("src.SetAt(0, 7)",              lambda c, s: s.SetAt(0, 7)),
+    ("src.AsReversed().SetAt(0, 9)", lambda c, s: s.AsReversed().SetAt(0, 9)))
+"""The paths of _REVOKING that a rotatable array over an array opens: its size and its source's are
+fixed, so they change only by what they hold and where."""
 
-    def over(create: Converter[Any, Any]) -> Function[tuple[Any, Any]]:
+def _overSources() -> ReadOnlyArray[tuple[str, Function[tuple[Any, Any]], ReadOnlyArray[tuple[str, Operator[Any]]]]]:
+    """Both circular lists and the rotatable array over a source of their own, each with the changes
+    it can undergo: since D-116, only the rotatable ones expose their start. The rotatable array is
+    the only one built here, and could not be built at all between dc89efa3 and the fix that followed
+    it, while no bench noticed (Immuabilité 6.1 §6.1)."""
+
+    def over(items: Function[Any], create: Converter[Any, Any]) -> Function[tuple[Any, Any]]:
         def build() -> tuple[Any, Any]:
-            source: Any = CreateList([0, 1, 2, 3])
+            source: Any = items()
 
             return (source, create(source))
 
         return build
 
-    return (("CircularList",  over(lambda source: CircularList[int](source, 2)),  _REVOKING),
-            ("RotatableList", over(lambda source: RotatableList[int](source, 2)), _ROTATING + _REVOKING))
+    def aList() -> Any: return CreateList([0, 1, 2, 3])
+    def anArray() -> Any: return CreateArray([0, 1, 2, 3])
+
+    return (("CircularList",   over(aList,   lambda source: CircularList[int](source, 2)),   _REVOKING),
+            ("RotatableList",  over(aList,   lambda source: RotatableList[int](source, 2)),  _ROTATING + _REVOKING),
+            ("RotatableArray", over(anArray, lambda source: RotatableArray[int](source, 2)), _ROTATING + _REVOKING_AN_ARRAY))
 
 def _revoked(view: Any) -> bool:
     try: list(view.AsIterable())
