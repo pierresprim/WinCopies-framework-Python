@@ -285,7 +285,7 @@ def ContainsMultipleTimes[T](l: Sequence[T], value: T, i: int = 0, length: int|N
     
     if index is None: return (None, None, length)
     
-    result = GetIndexOf(l, value, index + 1, length - 1 - (index - i))
+    result = GetIndexOf(l, value, index + 1, length)
     
     return None if result is None else (result.GetKey() is not None, result.GetKey(), result.GetValue())
 
