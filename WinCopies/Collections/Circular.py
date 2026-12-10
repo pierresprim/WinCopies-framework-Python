@@ -581,8 +581,11 @@ class CircularArray[T](CircularArrayBase[T, IArray[T]], Array[T], IGenericSpecia
     def SliceAt(self, key: slice) -> IArray[T]: return self._GetContainer().SliceAt(self._GetKey(key))
 class RotatableArray[T](RotatableArrayBase[T, IArray[T]], RotatableArrayAbstract[T, IArray[T]], Array[T], IGenericSpecializedConstraintImplementation[ITuple[T], IArray[T]]):
     def __init__(self, items: IArray[T], start: int) -> None:
+        def updateReversed(func: IFunction[IArray[T]]) -> None: self.__reversed = func
+
         super().__init__(items, start)
 
+        self.__reversed: IFunction[IArray[T]] = self._GetReversedUpdater(updateReversed) # type: ignore[no-redef]
         self.__circular: ICircularArray[T] = self._CreateCircularArray()
 
     @final
@@ -590,7 +593,7 @@ class RotatableArray[T](RotatableArrayBase[T, IArray[T]], RotatableArrayAbstract
         self._MoveFromArray(x, y, self._GetContainer(), action)
 
     @final
-    def _AsReversed(self) -> IArray[T]: return self.AsCircular().AsReversed()
+    def _AsReversed(self) -> IArray[T]: return self.__reversed.GetValue()
 
     @final
     def AsReadOnly(self) -> ITuple[T]: return self.AsCircular().AsReadOnly()
@@ -765,15 +768,18 @@ class CircularList[T](CircularAbstract[T, IList[T]], _CircularListBase[T], IGene
     def GetMutability(self) -> Mutability: return Mutability.Mutable
 class RotatableList[T](RotatableAbstract[T, IList[T]], _CircularListBase[T], RotatableListBase[T], IGenericSpecializedConstraintImplementation[ITuple[T], IList[T]]):
     def __init__(self, items: IList[T], start: int) -> None:
+        def updateReversed(func: IFunction[IList[T]]) -> None: self.__reversed = func
+
         super().__init__(items, start)
 
+        self.__reversed: IFunction[IList[T]] = self._GetReversedUpdater(updateReversed) # type: ignore[no-redef]
         self.__circular: ICircularList[T] = self._CreateCircularList()
 
     @final
     def _GetSource(self) -> IList[T]: return self._GetContainer()
 
     @final
-    def _AsReversed(self) -> IList[T]: return self.AsCircular().AsReversed()
+    def _AsReversed(self) -> IList[T]: return self.__reversed.GetValue()
 
     @final
     def AsReadOnly(self) -> ITuple[T]: return self.AsCircular().AsReadOnly()
