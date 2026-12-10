@@ -1,11 +1,11 @@
 from abc import abstractmethod
 from collections.abc import Iterable
 from importlib import import_module
-from inspect import FrameInfo, stack, getfile
+from inspect import FrameInfo, getfile, stack
 from os import path, sep
 from sys import modules, builtin_module_names
 from types import ModuleType, FrameType
-from typing import overload, final, Any, Callable, List, Type
+from typing import overload, final, Any, Callable, Literal, List, Type
 
 from WinCopies import IInterface, Abstract
 from WinCopies.Assertion import TryEnsureTrue, EnsureTrue
@@ -484,6 +484,14 @@ def AreSameClass[T](x: Type[T], y: Type[T]) -> bool:
     return x is y
 def AreFromSameClass[T](x: T, y: T) -> bool:
     return AreSameClass(type(x), type(y))
+
+@overload
+def IsFromClass[T](obj: T, t: Type[T], cast: Literal[False] = False) -> bool: ...
+@overload
+def IsFromClass[T](obj: T, t: Type[T], cast: Literal[True]) -> T|None: ...
+
+def IsFromClass[T](obj: T, t: Type[T], cast: bool = False) -> bool|T|None:
+    return (obj if cast else True) if type(obj) is t else (None if cast else False)
 
 def IsSubclass[T](cls: Type[T], types: Iterable[Type[T]]) -> bool:
     """
