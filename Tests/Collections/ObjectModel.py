@@ -27,9 +27,8 @@ from WinCopies.Collections import ReadOnlyArray
 from WinCopies.Collections.Abstraction.Collection import List
 from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateOrderedSet
 from WinCopies.Collections.Core import Mutability
-from WinCopies.Collections.Core.Buffering import ILinkedCursorProvider
-from WinCopies.Collections.Core.Buffering.Collection import BufferedStackBase
-from WinCopies.Collections.Extensions import ITuple, IList
+from WinCopies.Collections.Extensions import ITuple, IList, ILinkedCursorProvider
+from WinCopies.Collections.Extensions.Collection import BufferedStackBase
 from WinCopies.Collections.Generation import IRemovable
 from WinCopies.Collections.Linked.Singly import IReadOnlyCountableEnumerableList, ICountableEnumerableList, ICountableEnumerableQueue, ICountableEnumerableStack
 from WinCopies.Collections.ObjectModel.Collection import (CollectionChangedAction, CollectionChangedEventArgs,

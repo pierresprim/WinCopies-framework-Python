@@ -22,9 +22,6 @@ def AlwaysTrue(*obj: Any) -> bool:
 def AlwaysFalse(*obj: Any) -> bool:
     return False
 
-def CompareEquality[T](x: T, y: T) -> bool:
-    return x == y
-
 def RetrieveValue[T](func: Function[T]) -> T:
     return func()
 
@@ -356,6 +353,11 @@ def GetNotFunc(func: Function[bool]) -> Function[bool]:
     return lambda: not func()
 
 
+
+def CompareIdentity[T](x: T, y: T) -> bool:
+    return x is y
+def CompareEquality[T](x: T, y: T) -> bool:
+    return x == y
 
 def Compare[T](x: T, y: T) -> bool:
     return x is y or x == y

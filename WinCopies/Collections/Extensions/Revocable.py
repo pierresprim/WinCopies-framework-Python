@@ -2,24 +2,21 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from collections.abc import Iterable, Sized
-from typing import overload, final, Self
+from typing import Self, overload, final
 
 
 
 from WinCopies import IInterface, Abstract
 
 from WinCopies.Collections.Core import Mutability
-from WinCopies.Collections.Core.Buffering import IReadOnlyLinkedCursorProvider
 from WinCopies.Collections.Enumeration.Core import IEnumerator
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
-from WinCopies.Collections.Extensions import (IRevocableViewMonitor, ICollectionViewMonitor, IEquatableCollectionViewMonitor, ISortedCollectionViewMonitor, ICollectionMonitors,
-                                              ITuple, IEquatableTuple, ISortedTuple,
-                                              IDefaultEquatableTuple, IDefaultSortedTuple,
-                                              CollectionViewMonitor, EquatableCollectionViewMonitor, SortedCollectionViewMonitor,
+from WinCopies.Collections.Extensions import (IReadOnlyLinkedCursorProvider,
+                                              IRevocableViewMonitor, ICollectionViewMonitor, IEquatableCollectionViewMonitor, ICollectionMonitors,
+                                              ITuple, IEquatableTuple,
+                                              CollectionViewMonitor, EquatableCollectionViewMonitor,
                                               SequenceAbstract,
-                                              ImmutableTuple, ImmutableEquatableTuple, SortedImmutableTuple,
-                                              GetTupleString,
-                                              TryGetEnumerator, TryGetResumableEnumerator)
+                                              GetTupleString)
 from WinCopies.Collections.Linked.Singly import IReadOnlyCountableEnumerableList, IReadOnlyCountableEnumerableQueue, IReadOnlyCountableEnumerableStack
 from WinCopies.Collections.Registry import IActivationObject, IActivatableMonitor, IActivatableRegistry
 from WinCopies.Collections.Registry.Collection.Indexable import IResumableEnumeratorMonitor
@@ -31,8 +28,6 @@ from WinCopies.Typing import INullable
 from WinCopies.Typing.Delegate import Method, Function, Converter, EqualityComparison, IFunction, ValueFunctionUpdater
 from WinCopies.Typing.Discard import DiscardReason, IInvalidatable, InvalidatableObjectProvider, ThrowDiscardedError
 from WinCopies.Typing.Generic import IGenericConstraint, IGenericConstraintImplementation
-from WinCopies.Typing.Pairing import DualValueBool
-from WinCopies.Typing.Protocols import SupportsEqualityAndRichComparison
 
 class _IRevocableViewCookieAbstract[T](IInterface):
     def __init__(self) -> None: super().__init__()
@@ -142,9 +137,6 @@ class RevocableViewMonitor(Abstract, IRevocableViewMonitor):
 
     @final
     def CreateRevocableView[T](self, items: IEquatableTuple[T]|ITuple[T], onDisposed: Method[DiscardReason]|None = None) -> IEquatableTuple[T]|ITuple[T]: return self._GetRegistry().CreateRevocableView(items, onDisposed)
-
-    @final
-    def CreateSortedRevocableView[T: SupportsEqualityAndRichComparison](self, items: ISortedTuple[T], onDisposed: Method[DiscardReason]|None = None) -> ISortedTuple[T]: return self._GetRegistry().CreateSortedRevocableView(items, onDisposed)
 @final
 class _RevocableViewMonitorUpdater(ValueFunctionUpdater[IRevocableViewMonitor]):
     def __init__(self, registry: IRevocableViewRegistry, updater: Method[IFunction[IRevocableViewMonitor]]) -> None:
@@ -236,14 +228,6 @@ class _ReversedEquatableViewProvider[T](_ReversedViewProviderBase[IEquatableTupl
 
     def _GetView(self, monitor: IEquatableCollectionViewMonitor[T]) -> IEquatableTuple[T]: return monitor.GetImmutableView()
 
-@final
-class _ReversedSortedViewProvider[T: SupportsEqualityAndRichComparison](_ReversedViewProviderBase[ISortedTuple[T], ISortedCollectionViewMonitor[T]]):
-    def __init__(self, items: ISortedTuple[T]) -> None: super().__init__(items)
-
-    def _CreateMonitor(self, items: ISortedTuple[T]) -> ISortedCollectionViewMonitor[T]: return SortedCollectionViewMonitor[T](items)
-
-    def _GetView(self, monitor: ISortedCollectionViewMonitor[T]) -> ISortedTuple[T]: return monitor.GetImmutableView()
-
 class _ReversedCollectionViewMonitorUpdater[T](ValueFunctionUpdater[IViewProvider[T]]):
     def __init__(self, updater: Method[IFunction[IViewProvider[T]]]) -> None: super().__init__(updater)
 
@@ -294,10 +278,8 @@ class RevocableViewAbstract[TItem, TCollection](SequenceAbstract[TItem], _IRevoc
         self.__reversedCollectionMonitor: IFunction[IViewProvider[TCollection]] = RevocableViewAbstract[TItem, TCollection]._ReversedCollectionMonitorUpdater(self, update) # type: ignore[no-redef]
 
     @final
-    def __GetEnumeratorMonitor(self) -> IResumableEnumeratorMonitor|None:
-        collectionMonitors: ICollectionMonitors|None = self.TryGetCollectionMonitors()
-
-        return None if collectionMonitors is None else collectionMonitors.GetEnumeratorMonitor()
+    def __GetEnumeratorMonitor(self) -> IResumableEnumeratorMonitor:
+        return self.GetCollectionMonitors().GetEnumeratorMonitor()
 
     @final
     def _GetItems(self) -> ITuple[TItem]:
@@ -323,12 +305,12 @@ class RevocableViewAbstract[TItem, TCollection](SequenceAbstract[TItem], _IRevoc
     def TryGetValue(self, key: int) -> INullable[TItem]: return self._GetItems().TryGetValue(key)
 
     @final
-    def TryGetCollectionMonitors(self) -> ICollectionMonitors|None: return self._GetItems().TryGetCollectionMonitors()
+    def GetCollectionMonitors(self) -> ICollectionMonitors: return self._GetItems().GetCollectionMonitors()
 
     @final
-    def TryGetEnumerator(self) -> IEnumerator[TItem]: return TryGetEnumerator(self._GetItems(), self.__GetEnumeratorMonitor(), True)
+    def TryGetEnumerator(self) -> IEnumerator[TItem]: return self.__GetEnumeratorMonitor().CreateEnumerator(self._GetItems(), True)
     @final
-    def TryGetResumableEnumerator(self) -> IResumableEnumerator[TItem]: return TryGetResumableEnumerator(self._GetItems(), self.__GetEnumeratorMonitor(), True)
+    def TryGetResumableEnumerator(self) -> IResumableEnumerator[TItem]: return self.__GetEnumeratorMonitor().CreateResumableEnumerator(self._GetItems(), True)
 
     @final
     def _AsReversed(self) -> TCollection:
@@ -369,20 +351,6 @@ class EquatableRevocableViewBase[T](RevocableViewAbstract[T, IEquatableTuple[T]]
     def AsReadOnly(self) -> IEquatableTuple[T]: return self
     @final
     def AsImmutable(self) -> IEquatableTuple[T]: return self
-
-class SortedRevocableViewBase[T: SupportsEqualityAndRichComparison](RevocableViewAbstract[T, ISortedTuple[T]], ISortedTuple[T], IGenericConstraintImplementation[ISortedTuple[T]]):
-    def __init__(self) -> None: super().__init__()
-    
-    @final
-    def SliceAt(self, key: slice) -> ISortedTuple[T]: return self._GetSource().SliceAt(key) # TODO: The return type should reflect the type of the inner collection (IArray, IList, etc).
-
-    @final
-    def AsReversed(self) -> ISortedTuple[T]: return self._AsReversed()
-    
-    @final
-    def AsReadOnly(self) -> ISortedTuple[T]: return self
-    @final
-    def AsImmutable(self) -> ISortedTuple[T]: return self
 
 class _IRevocableView[TItem, TCollection](_IRevocableViewBase[TItem, TCollection], IReadOnlyLinkedCursorProvider[TItem]):
     def __init__(self) -> None: super().__init__()
@@ -438,10 +406,8 @@ class _RevocableView[T](RevocableViewBase[T], _IRevocableView[T, ITuple[T]]):
     def _AsReversedView(self, items: ITuple[T]) -> ITuple[T]: return items.AsReversed()
 
     def _CreateViewProvider(self, items: ITuple[T]) -> IViewProvider[ITuple[T]]: return _ReversedViewProvider[T](items)
-
-    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetSource().ToImmutable()
 @final
-class _EquatableRevocableView[T](EquatableRevocableViewBase[T], _IRevocableView[T, IEquatableTuple[T]], IDefaultEquatableTuple[T]):
+class _EquatableRevocableView[T](EquatableRevocableViewBase[T], _IRevocableView[T, IEquatableTuple[T]]):
     def __init__(self, cookie: _IRevocableViewCookie[IEquatableTuple[T]]) -> None:
         def update(func: IFunction[IReadOnlyLinkedCursorProvider[T]]) -> None: self.__cursorProvider = func
 
@@ -452,45 +418,13 @@ class _EquatableRevocableView[T](EquatableRevocableViewBase[T], _IRevocableView[
 
     def _GetCursorProvider(self) -> IFunction[IReadOnlyLinkedCursorProvider[T]]: return self.__cursorProvider
 
+    def Equals(self, item: Self|object) -> bool: return self._GetSource().Equals(item)
+
     def _GetCookie(self) -> _IRevocableViewCookie[IEquatableTuple[T]]: return self.__cookie
 
     def _AsReversedView(self, items: IEquatableTuple[T]) -> IEquatableTuple[T]: return items.AsReversed()
 
-    def _ToImmutable(self) -> ImmutableTuple[T]: return self._GetSource().ToImmutable()
-    def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._GetSource().ToImmutable(base=False)
-
     def _CreateViewProvider(self, items: IEquatableTuple[T]) -> IViewProvider[IEquatableTuple[T]]: return _ReversedEquatableViewProvider[T](items)
-
-    def Equals(self, item: Self|object) -> bool: return self._GetSource().Equals(item)
-
-@final
-class _SortedRevocableView[T: SupportsEqualityAndRichComparison](SortedRevocableViewBase[T], _IRevocableView[T, ISortedTuple[T]], IDefaultSortedTuple[T]):
-    def __init__(self, cookie: _IRevocableViewCookie[ISortedTuple[T]]) -> None:
-        def update(func: IFunction[IReadOnlyLinkedCursorProvider[T]]) -> None: self.__cursorProvider = func
-
-        super().__init__()
-
-        self.__cookie: _IRevocableViewCookie[ISortedTuple[T]] = cookie
-        self.__cursorProvider: IFunction[IReadOnlyLinkedCursorProvider[T]] = self._CreateCursorProviderUpdater(update) # type: ignore[no-redef]
-
-    def _GetCursorProvider(self) -> IFunction[IReadOnlyLinkedCursorProvider[T]]: return self.__cursorProvider
-
-    def _GetCookie(self) -> _IRevocableViewCookie[ISortedTuple[T]]: return self.__cookie
-
-    def _AsReversedView(self, items: ISortedTuple[T]) -> ISortedTuple[T]: return items.AsReversed()
-
-    def _ToImmutable(self) -> ImmutableTuple[T]: return self._GetSource().ToImmutable()
-    def _ToSortedImmutable(self) -> SortedImmutableTuple[T]: return self._GetSource().ToImmutable(base=False)
-
-    def _CreateViewProvider(self, items: ISortedTuple[T]) -> IViewProvider[ISortedTuple[T]]: return _ReversedSortedViewProvider[T](items)
-
-    def TryBisect(self, item: T, right: bool = False) -> DualValueBool[int]: return self._GetSource().TryBisect(item, right)
-    def TryBisectWithKey[U: SupportsEqualityAndRichComparison](self, item: U, converter: Converter[T, U], right: bool = False) -> DualValueBool[int]: return self._GetSource().TryBisectWithKey(item, converter, right)
-
-def _CreateRevocableViewCookie[U, V](items: U, selector: Converter[_IRevocableViewCookie[U], V], onDisposed: Method[DiscardReason]|None) -> tuple[V, IInvalidatable]:
-    cookie: _IRevocableViewCookie[U] = _RevocableViewCookie[U].Create(items, onDisposed)
-    
-    return (selector(cookie), cookie)
 
 @overload
 def _CreateRevocableView[T](items: IEquatableTuple[T], onDisposed: Method[DiscardReason]|None = None) -> tuple[IEquatableTuple[T], IInvalidatable]: ...
@@ -498,10 +432,12 @@ def _CreateRevocableView[T](items: IEquatableTuple[T], onDisposed: Method[Discar
 def _CreateRevocableView[T](items: ITuple[T], onDisposed: Method[DiscardReason]|None = None) -> tuple[ITuple[T], IInvalidatable]: ...
 
 def _CreateRevocableView[T](items: IEquatableTuple[T]|ITuple[T], onDisposed: Method[DiscardReason]|None = None) -> tuple[IEquatableTuple[T]|ITuple[T], IInvalidatable]:
-    return _CreateRevocableViewCookie(items, _EquatableRevocableView, onDisposed) if isinstance(items, IEquatableTuple) else _CreateRevocableViewCookie(items, _RevocableView, onDisposed)
-
-def _CreateSortedRevocableView[T: SupportsEqualityAndRichComparison](items: ISortedTuple[T], onDisposed: Method[DiscardReason]|None = None) -> tuple[ISortedTuple[T], IInvalidatable]:
-    return _CreateRevocableViewCookie(items, _SortedRevocableView, onDisposed)
+    def create[U, V](items: U, selector: Converter[_IRevocableViewCookie[U], V]) -> tuple[V, IInvalidatable]:
+        cookie: _IRevocableViewCookie[U] = _RevocableViewCookie[U].Create(items, onDisposed)
+        
+        return (selector(cookie), cookie)
+    
+    return create(items, _EquatableRevocableView) if isinstance(items, IEquatableTuple) else create(items, _RevocableView)
 
 type RevocableView[T] = _RevocableView[T]
 type EquatableRevocableView[T] = _EquatableRevocableView[T]
@@ -532,14 +468,6 @@ class RevocableViewRegistry(Abstract, IRevocableViewRegistry):
     def CreateRevocableView[T](self, items: IEquatableTuple[T]|ITuple[T], onDisposed: Method[DiscardReason]|None = None) -> IEquatableTuple[T]|ITuple[T]:
         view: tuple[IEquatableTuple[T]|ITuple[T], IInvalidatable] = _CreateRevocableView(items, onDisposed)
 
-        self._GetRegistry().RegisterObject(view[1])
-
-        return view[0]
-
-    @final
-    def CreateSortedRevocableView[T: SupportsEqualityAndRichComparison](self, items: ISortedTuple[T], onDisposed: Method[DiscardReason]|None = None) -> ISortedTuple[T]:
-        view: tuple[ISortedTuple[T], IInvalidatable] = _CreateSortedRevocableView(items, onDisposed)
-        
         self._GetRegistry().RegisterObject(view[1])
 
         return view[0]

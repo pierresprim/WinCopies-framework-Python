@@ -51,7 +51,6 @@ from WinCopies import Abstract, IDisposable
 
 from WinCopies.Collections import ReadOnlyArray
 from WinCopies.Collections.Abstraction.Collection import List, CreateList
-from WinCopies.Collections.Core.Enumeration import EnumeratorRegistry, TupleEnumerator, ResumableTupleEnumerator
 from WinCopies.Collections.Enumeration import IterationState, IterationResult, IterationData, EnumerationAbortReason, IIterationStatus, IterationStatus
 from WinCopies.Collections.Enumeration.Abstraction import AbstractEnumeratorBase, AbstractionEnumerator, Selector, ConverterEnumerator
 from WinCopies.Collections.Enumeration import GetNoDataEnumerationStatus, GetIterationInactiveError
@@ -60,6 +59,7 @@ from WinCopies.Collections.Enumeration.Core import IEnumerator, IInvalidatableEn
 from WinCopies.Collections.Enumeration.Extensions import IncrementalEnumerator
 # `_Registrar` is internal on purpose: the phantom-entry point below has to build
 # the real registry chain, and no public entry point exposes it.
+from WinCopies.Collections.Extensions.Enumeration import EnumeratorRegistry, TupleEnumerator, ResumableTupleEnumerator
 from WinCopies.Collections.Generation import IRemovable
 from WinCopies.Collections.Linked.Doubly.Welded import CreateList as CreateDoublyList
 from WinCopies.Collections.Linked.Enumeration import NodeEnumeratorAbstract

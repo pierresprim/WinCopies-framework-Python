@@ -15,8 +15,8 @@ from WinCopies import Abstract
 from WinCopies.Collections import Generator, EnumerationOrder
 from WinCopies.Collections.Abstraction.Collection import CreateList
 from WinCopies.Collections.Core import ICountable
-from WinCopies.Collections.Core.Enumeration import ResumableTupleEnumerator
 from WinCopies.Collections.Enumeration.Core import IEnumerator
+from WinCopies.Collections.Extensions.Enumeration import ResumableTupleEnumerator
 from WinCopies.Collections.Generation.Iteration import IIterator
 from WinCopies.Collections.Linked.Doubly import IReadOnlyList
 from WinCopies.Collections.Linked.Doubly.Core import IReadWriteList

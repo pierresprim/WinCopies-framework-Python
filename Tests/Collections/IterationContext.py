@@ -316,9 +316,7 @@ def _contextClosingEveryGenerator(items: Any, disposeGenerator: bool = False) ->
 def _includeWhileAsAt22f4f550(items: Any, predicate: Any) -> Any:
     """IncludeWhile before daa87084, without a with statement."""
 
-    def enumerate() -> _Generator[Any]: yield from Iteration.TryEnumerate(items)
-
-    for item in enumerate():
+    for item in Iteration.TryEnumerate(items):
         if predicate(item): yield item
         else: break
 

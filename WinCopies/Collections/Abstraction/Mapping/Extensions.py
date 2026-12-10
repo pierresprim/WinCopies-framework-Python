@@ -8,28 +8,24 @@ from WinCopies.Collections.Abstraction.Collection import List
 from WinCopies.Collections.Abstraction.Enumeration import TryCreateEnumerator
 from WinCopies.Collections.Abstraction.Mapping import Set
 from WinCopies.Collections.Core import Mutability, IDefaultWriteOnlyIndexable
-from WinCopies.Collections.Core.Buffering import IReadOnlyLinkedCursorProvider, ILinkedCursorProvider
-from WinCopies.Collections.Core.Buffering.Collection import IReadOnlyCursorProvider, ICursorProvider
-from WinCopies.Collections.Core.Enumeration import TupleEnumerator, ResumableTupleEnumerator
 from WinCopies.Collections.Enumeration import GetIterationContext
 from WinCopies.Collections.Enumeration.Buffering import BuildIterable
 from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumerator, CountableEnumerable
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
-from WinCopies.Collections.Extensions import (ICollectionMonitors, IEquatableCollectionViewMonitor,
+from WinCopies.Collections.Extensions import (IReadOnlyLinkedCursorProvider, ILinkedCursorProvider,
+                                              ICollectionMonitors, IEquatableCollectionViewMonitor,
                                               ITuple, IEquatableTuple, IArray, IList,
-                                              IDefaultEquatableTuple,
                                               EquatableCollectionViewMonitor,
-                                              ImmutableTuple, ImmutableEquatableTuple,
                                               SequenceAbstract, MutableSequence,
                                               GetViewString)
-from WinCopies.Collections.Extensions.Collection import MutableList, CollectionAbstract
+from WinCopies.Collections.Extensions.Collection import MutableList, CollectionAbstract, IReadOnlyCursorProvider, ICursorProvider
 from WinCopies.Collections.Extensions.Mapping import IReadOnlyOrderedSet, IReadOnlyKeyedSet, ISet, IOrderedSet, IKeyedSet
 from WinCopies.Collections.Iteration import Select
 from WinCopies.Collections.Linked.Singly import ICountableEnumerableQueue, CreateCountableEnumerableQueue
 from WinCopies.Collections.Loop import AreEquals
 from WinCopies.Collections.Range import RemoveItems
 from WinCopies.Collections.Range.Extensions import SetOrderedItems, TrySetOrderedValue
-from WinCopies.Collections.Util import CreateTuple, MakeSet, CreateSet, GetSequenceIndex, GetSequenceInsertionIndex, GetDuplicateItemError, ThrowDuplicateItemError, ThrowRepeatedItemError
+from WinCopies.Collections.Util import MakeSet, CreateSet, GetSequenceIndex, GetSequenceInsertionIndex, GetDuplicateItemError, ThrowDuplicateItemError, ThrowRepeatedItemError
 from WinCopies.Typing import INullable
 from WinCopies.Typing.Comparison import INotHashableValue, HashableProtocol
 from WinCopies.Typing.Delegate import Method, Converter, NullablePredicate, EqualityComparison, IndexedValueAction, IndexedValueComparison, IFunction, ValueFunctionUpdater
@@ -141,7 +137,7 @@ class _OrderedSetList[T: HashableProtocol](Abstract, MutableList[T], CollectionA
     def TryGetEnumerator(self) -> IEnumerator[T]|None: return self.__list.TryGetEnumerator()
     def TryGetResumableEnumerator(self) -> IResumableEnumerator[T]|None: return self.__list.TryGetResumableEnumerator()
     
-    def TryGetCollectionMonitors(self) -> ICollectionMonitors|None: return self.__list.TryGetCollectionMonitors()
+    def GetCollectionMonitors(self) -> ICollectionMonitors: return self.__list.GetCollectionMonitors()
     
     def Clear(self) -> None: self.__items.Clear()
     
@@ -150,10 +146,7 @@ class _OrderedSetList[T: HashableProtocol](Abstract, MutableList[T], CollectionA
     def ToString(self) -> str: return self.__items.ToString()
 
     def AsReversed(self) -> IList[T]: return self.__reversed.GetValue()
-
     def AsImmutable(self) -> ITuple[T]: return self.__list.AsImmutable()
-    def ToImmutable(self) -> ImmutableTuple[T]: return self.__list.ToImmutable()
-    
     def AsReadOnly(self) -> IEquatableTuple[T]: return self.__items.AsReadOnly().AsTuple()
     def AsFixedSize(self) -> IArray[T]: return self.__fixedSize.GetValue()
     
@@ -224,11 +217,10 @@ class _ReadOnlyOrderedSetTupleBase[TItem: HashableProtocol, TCollection](Sequenc
             case _: return False
     
     @final
-    def TryGetCollectionMonitors(self) -> ICollectionMonitors|None: return self._GetInnerContainer().TryGetCollectionMonitors()
+    def GetCollectionMonitors(self) -> ICollectionMonitors: return self._GetInnerContainer().GetCollectionMonitors()
 
     @final
     def AsReadOnly(self) -> IEquatableTuple[TItem]: return self
-
     @final
     def AsImmutable(self) -> IEquatableTuple[TItem]: return self.__monitor.GetImmutableView()
     
@@ -236,11 +228,8 @@ class _ReadOnlyOrderedSetTupleBase[TItem: HashableProtocol, TCollection](Sequenc
     def ToString(self) -> str: return GetViewString(self, self._GetInnerContainer())
 
 @final
-class _ReadOnlyOrderedSetReversedTuple[T: HashableProtocol](_ReadOnlyOrderedSetTupleBase[T, IEquatableTuple[T]], IDefaultEquatableTuple[T], IGenericConstraintImplementation[IEquatableTuple[T]]):
+class _ReadOnlyOrderedSetReversedTuple[T: HashableProtocol](_ReadOnlyOrderedSetTupleBase[T, IEquatableTuple[T]], IGenericConstraintImplementation[IEquatableTuple[T]]):
     def __init__(self, items: IEquatableTuple[T]) -> None: super().__init__(items)
-
-    def _ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable().AsReversed()
-    def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._GetContainer().ToImmutable(base=False).AsReversed()
     
     def FindFirstIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return self._GetContainer().FindLastIndex(item, predicate)
     def FindLastIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return self._GetContainer().FindFirstIndex(item, predicate)
@@ -249,14 +238,8 @@ class _ReadOnlyOrderedSetReversedTuple[T: HashableProtocol](_ReadOnlyOrderedSetT
     
     def TryGetValue(self, key: int) -> INullable[T]: return self._GetContainer().TryGetValue(self.ReverseIndex(key))
     
-    def TryGetEnumerator(self) -> IEnumerator[T]:
-        collectionMonitors: ICollectionMonitors|None = self.TryGetCollectionMonitors()
-
-        return TupleEnumerator[T](self) if collectionMonitors is None else collectionMonitors.GetEnumeratorMonitor().CreateEnumerator(self)
-    def TryGetResumableEnumerator(self) -> IResumableEnumerator[T]:
-        collectionMonitors: ICollectionMonitors|None = self.TryGetCollectionMonitors()
-
-        return ResumableTupleEnumerator[T](self) if collectionMonitors is None else collectionMonitors.GetEnumeratorMonitor().CreateResumableEnumerator(self)
+    def TryGetEnumerator(self) -> IEnumerator[T]: return self.GetCollectionMonitors().GetEnumeratorMonitor().CreateEnumerator(self)
+    def TryGetResumableEnumerator(self) -> IResumableEnumerator[T]: return self.GetCollectionMonitors().GetEnumeratorMonitor().CreateResumableEnumerator(self)
     
     def SliceAt(self, key: slice) -> IEquatableTuple[T]: return _ReadOnlyOrderedSetTuple(self._GetContainer().SliceAt(self.ReverseKey(key)))
     
@@ -271,16 +254,13 @@ class _ReadOnlyOrderedSetReversedTupleUpdater[T: HashableProtocol](ValueFunction
     def _GetValue(self) -> IEquatableTuple[T]: return _ReadOnlyOrderedSetReversedTuple[T](self.__items) # The _ReadOnlyOrderedSetReversedTuple type already reverses indices.
 
 @final
-class _ReadOnlyOrderedSetTuple[T: HashableProtocol](_ReadOnlyOrderedSetTupleBase[T, ITuple[T]], IDefaultEquatableTuple[T], IGenericConstraintImplementation[ITuple[T]]):
+class _ReadOnlyOrderedSetTuple[T: HashableProtocol](_ReadOnlyOrderedSetTupleBase[T, ITuple[T]], IGenericConstraintImplementation[ITuple[T]]):
     def __init__(self, items: ITuple[T]) -> None:
         def update(func: IFunction[IEquatableTuple[T]]) -> None: self.__reversed = func
         
         super().__init__(items)
 
         self.__reversed: IFunction[IEquatableTuple[T]] = _ReadOnlyOrderedSetReversedTupleUpdater[T](self, update) # type: ignore[no-redef]
-
-    def _ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable()
-    def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return ImmutableEquatableTuple[T](CreateTuple(self._GetContainer().AsSequence()))
     
     def FindFirstIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return self._GetContainer().FindFirstIndex(item, predicate)
     def FindLastIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return self._GetContainer().FindLastIndex(item, predicate)

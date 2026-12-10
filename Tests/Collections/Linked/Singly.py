@@ -26,8 +26,8 @@ from WinCopies.Collections.Abstraction.Collection import CreateList
 from WinCopies.Collections.Abstraction.Selection import Converters
 from WinCopies.Collections.Abstraction.Selection.Collection import List as SelectionList
 from WinCopies.Collections.Core import ICountable
-from WinCopies.Collections.Core.Buffering.Collection import BufferedStackBase
 from WinCopies.Collections.Enumeration.Core import IEnumerable
+from WinCopies.Collections.Extensions.Collection import BufferedStackBase
 from WinCopies.Collections.Linked.Doubly.Welded import CreateList as CreateDoublyList
 from WinCopies.Collections.Linked.Singly import IListBase, IList, IReadOnlyList
 from WinCopies.Collections.Linked.Singly.Priority import PriorityLevel, PriorityItemList, IPriorityList, PriorityQueue, PriorityStack
