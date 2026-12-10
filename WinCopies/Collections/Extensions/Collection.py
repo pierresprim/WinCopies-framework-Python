@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from collections.abc import Iterable, Sequence as SequenceBase
-from typing import overload, final, Callable, SupportsIndex
+from typing import overload, final, SupportsIndex
 
 
 
@@ -12,140 +12,37 @@ from WinCopies.Collections.Abstraction.Enumeration import TryCreateEnumerator, T
 from WinCopies.Collections.Abstraction.Selection.Enumeration import CreateCountableEnumerable
 from WinCopies.Collections.Range import SetItems
 from WinCopies.Collections.Core import Mutability, IIndexableCollectionBase, IAbstractionWriteOnlyIndexable, IGetter, ISetter, ISwappable, Tuple as _Tuple, Array as _Array, List as _List, SortedList as _SortedList
-from WinCopies.Collections.Enumeration.Core import IInvalidatableEnumeratorBase, ICountableEnumerable, IEnumerator, CountableEnumerable
+from WinCopies.Collections.Core.Buffering import IReadOnlyLinkedCursorProvider, ILinkedCursorProvider
+from WinCopies.Collections.Core.Buffering.Collection import IReadOnlyCursorProvider, ICursorProvider
+from WinCopies.Collections.Core.Enumeration import TupleEnumerator, ResumableTupleEnumerator, ResumableEnumeratorRegistry
+from WinCopies.Collections.Enumeration.Core import IInvalidatableEnumeratorBase, ICountableEnumerable, IEnumerator
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
-from WinCopies.Collections.Extensions import (ICollectionViewMonitor, IEquatableCollectionViewMonitor, IHashableCollectionViewMonitor,
+from WinCopies.Collections.Extensions import (ICollectionViewMonitor, IEquatableCollectionViewMonitor, IHashableCollectionViewMonitor, ISortedCollectionViewMonitor,
                                               ICollectionMonitors, IRevocableViewMonitor, ICollection,
-                                              IReadOnlyLinkedCursorProvider, ILinkedCursorProvider,
-                                              GetViewString, AreTuplesEqual, GetTupleHash,
                                               ITupleBase as ITupleAbstract, ITuple, IEquatableTuple, IHashableTuple, ISortedTuple,
                                               IArray,
                                               IListBase, IList, ISortedList,
-                                              CollectionViewMonitor, EquatableCollectionViewMonitor,
-                                              SequenceAbstract, MutableSequenceAbstract, Sequence, MutableSequence)
-from WinCopies.Collections.Extensions.Enumeration import TupleEnumerator, ResumableTupleEnumerator, ResumableEnumeratorRegistry
+                                              IDefaultEquatableTuple, IDefaultHashableTuple, IDefaultSortedTuple, IDefaultSortedList,
+                                              CollectionViewMonitor, EquatableCollectionViewMonitor, SortedCollectionViewMonitor,
+                                              ImmutableTuple, ImmutableEquatableTuple, SortedImmutableTuple,
+                                              SequenceAbstract, MutableSequenceAbstract, Sequence, MutableSequence,
+                                              GetViewString, AreTuplesEqual, GetTupleHash,
+                                              TryGetEnumerator, TryGetResumableEnumerator)
 from WinCopies.Collections.Extensions.Revocable import IRevocableViewRegistry, RevocableViewRegistry
+from WinCopies.Collections.Generation import IRemovable
+from WinCopies.Collections.Registry import IActivatableMonitor
 from WinCopies.Collections.Registry.Collection import IManagedCollection as _IManagedCollection
-from WinCopies.Collections.Registry.Collection.Indexable import ICollectionRegistries as _ICollectionRegistries, MonitorsBase, CollectionRegistriesBase, IResumableEnumeratorRegistry
+from WinCopies.Collections.Registry.Collection.Indexable import IResumableEnumeratorMonitor, ICollectionRegistries as _ICollectionRegistries, MonitorsBase, CollectionRegistriesBase, IResumableEnumeratorRegistry
 from WinCopies.Collections.Iteration.Extensions import Reverse
-from WinCopies.Collections.Linked.Singly import ICountableCollection, IReadOnlyCountableEnumerableList, IReadOnlyCountableEnumerableQueue, IReadOnlyCountableEnumerableStack, ICountableEnumerableList, ICountableEnumerableQueue, ICountableEnumerableStack
 from WinCopies.Collections.ObjectModel import ReadOnlyCollection, ReadOnlyEquatableCollection, SortedCollection as SortedCollectionBase, FixedSizeCollection
 from WinCopies.Collections.Util import FindIndex, ReverseIndexFromLast, GetSequenceIndex, GetSequenceInsertionIndex
 
-from WinCopies.Delegates import Self
-
 from WinCopies.Typing import INullable, GetNullable, GetNullValue
 from WinCopies.Typing.Comparison import INotHashableValue, EquatableProtocol, HashableProtocol
-from WinCopies.Typing.Delegate import Method, Function, Predicate, Converter, Selector, EqualityComparison, IndexedValueFunction, IFunction, ValueFunctionUpdater
+from WinCopies.Typing.Delegate import Method, Function, Converter, NullableConverter, EqualityComparison, IndexedValueFunction, IFunction, ValueFunctionUpdater
 from WinCopies.Typing.Generic import IGenericConstraint, GenericConstraint, GenericSpecializedConstraint, IGenericConstraintImplementation, IGenericSpecializedConstraintImplementation
 from WinCopies.Typing.Pairing import DualValueBool
 from WinCopies.Typing.Protocols import SupportsEqualityAndRichComparison
-
-class _ReadOnlyCursor[TItems, TList](CountableEnumerable[TItems], IReadOnlyCountableEnumerableList[TItems], GenericConstraint[TList, ITuple[TItems]]):
-    def __init__(self, items: TList) -> None:
-        super().__init__()
-
-        self.__list: TList = items
-    
-    @final
-    def _GetContainer(self) -> TList: return self.__list
-    
-    @final
-    def IsEmpty(self) -> bool: return self._GetInnerContainer().IsEmpty()
-
-    @final
-    def GetCount(self) -> int: return self._GetInnerContainer().GetCount()
-    
-    @final
-    def TryPeek(self) -> INullable[TItems]: return self._GetInnerContainer().TryGetValue(0)
-
-    @final
-    def TryGetEnumerator(self) -> IEnumerator[TItems]|None: return self._GetInnerContainer().TryGetEnumerator()
-class _Cursor[TItems, TList](_ReadOnlyCursor[TItems, TList], ICountableEnumerableList[TItems], ICountableCollection[TItems], GenericSpecializedConstraint[TList, ITuple[TItems], IList[TItems]]):
-    def __init__(self, items: TList) -> None:
-        def update(func: IFunction[ICountableEnumerable[TItems]]) -> None: self.__generator = func
-
-        super().__init__(items)
-
-        self.__generator: IFunction[ICountableEnumerable[TItems]] = self._AsCountableGenerator(update) # type: ignore[no-redef]
-    
-    @final
-    def TryPop(self) -> INullable[TItems]:
-        result: INullable[TItems] = self.TryPeek()
-        
-        if result.HasValue(): self._GetSpecializedContainer().TryRemoveAt(0)
-        
-        return result
-    
-    @final
-    def Clear(self) -> None: self._GetSpecializedContainer().Clear()
-
-    @final
-    def AsCountableGenerator(self) -> ICountableEnumerable[TItems]: return self.__generator.GetValue()
-
-class ReadOnlyBufferedQueueBase[TItems, TList](_ReadOnlyCursor[TItems, TList], IReadOnlyCountableEnumerableQueue[TItems]):
-    def __init__(self, items: TList) -> None: super().__init__(items)
-class BufferedQueueBase[TItems, TList](_Cursor[TItems, TList], ICountableEnumerableQueue[TItems]):
-    def __init__(self, items: TList) -> None:
-        super().__init__(items)
-
-        self.__readOnly: IReadOnlyCountableEnumerableQueue[TItems] = _ReadOnlyBufferedQueue[TItems](self._GetInnerContainer())
-    
-    @final
-    def Push(self, value: TItems) -> None: self._GetSpecializedContainer().Add(value)
-    @final
-    def PushItems(self, items: Iterable[TItems]) -> bool: return self._GetSpecializedContainer().AddRange(items)
-    @final
-    def PushRange(self, items: Iterable[TItems]) -> bool: return self._GetSpecializedContainer().AddRange(items)
-
-    @final
-    def AsReadOnly(self) -> IReadOnlyCountableEnumerableQueue[TItems]: return self.__readOnly
-
-class ReadOnlyBufferedStackBase[TItems, TList](_ReadOnlyCursor[TItems, TList], IReadOnlyCountableEnumerableStack[TItems]):
-    def __init__(self, items: TList) -> None: super().__init__(items)
-class BufferedStackBase[TItems, TList](_Cursor[TItems, TList], ICountableEnumerableStack[TItems]):
-    def __init__(self, items: TList) -> None:
-        super().__init__(items)
-
-        self.__readOnly: IReadOnlyCountableEnumerableStack[TItems] = _ReadOnlyBufferedStack[TItems](self._GetInnerContainer())
-
-    @final
-    def __Push[T](self, items: T, containerProvider: Selector[IList[TItems]], add: Callable[[IList[TItems], bool], Predicate[T]]) -> bool:
-        return add(containerProvider(self._GetSpecializedContainer()), self.IsEmpty())(items)
-    
-    @final
-    def Push(self, value: TItems) -> None: self._GetSpecializedContainer().Add(value) if self.IsEmpty() else self._GetSpecializedContainer().Insert(0, value)
-    @final
-    def PushItems(self, items: Iterable[TItems]) -> bool: return self.__Push(items, lambda items: items.AsReversed(), lambda items, _: items.AddRange)
-    @final
-    def PushRange(self, items: Iterable[TItems]) -> bool: return self.__Push(items, Self, lambda items, empty: items.AddRange if empty else lambda item: items.InsertRange(0, item))
-
-    @final
-    def AsReadOnly(self) -> IReadOnlyCountableEnumerableStack[TItems]: return self.__readOnly
-
-@final
-class _ReadOnlyBufferedQueue[T](ReadOnlyBufferedQueueBase[T, ITuple[T]], IGenericConstraintImplementation[ITuple[T]]):
-    def __init__(self, l: ITuple[T]) -> None: super().__init__(l)
-@final
-class _BufferedQueue[T](BufferedQueueBase[T, IList[T]], IGenericSpecializedConstraintImplementation[ITuple[T], IList[T]]):
-    def __init__(self, l: IList[T]) -> None: super().__init__(l)
-
-@final
-class _ReadOnlyBufferedStack[T](ReadOnlyBufferedStackBase[T, ITuple[T]], IGenericConstraintImplementation[ITuple[T]]):
-    def __init__(self, l: ITuple[T]) -> None: super().__init__(l)
-@final
-class _BufferedStack[T](BufferedStackBase[T, IList[T]], IGenericSpecializedConstraintImplementation[ITuple[T], IList[T]]):
-    def __init__(self, l: IList[T]) -> None: super().__init__(l)
-
-class _IReversed[T](ITuple[T]):
-    def __init__(self) -> None: super().__init__()
-
-    @abstractmethod
-    def _GetCollectionViewMonitor(self) -> ICollectionViewMonitor[T]:
-        ...
-
-    @final
-    def AsImmutable(self) -> ITuple[T]: return self._GetCollectionViewMonitor().GetImmutableView()
 
 class _ReversedAbstract[TItem, TCollectionIn, TCollectionOut](SequenceBase[TItem], ITuple[TItem], GenericConstraint[TCollectionIn, ITuple[TItem]]):
     def __init__(self, items: TCollectionIn) -> None:
@@ -182,17 +79,23 @@ class _ReversedAbstract[TItem, TCollectionIn, TCollectionOut](SequenceBase[TItem
     def ToString(self) -> str: return GetViewString(self, self._GetInnerContainer())
 class _ReversedBase[TItem, TCollectionIn, TCollectionOut](_ReversedAbstract[TItem, TCollectionIn, TCollectionOut]):
     def __init__(self, items: TCollectionIn) -> None: super().__init__(items)
+
+    @final
+    def _TryGetEnumeratorMonitor(self) -> IResumableEnumeratorMonitor|None:
+        collectionMonitors: ICollectionMonitors|None = self.TryGetCollectionMonitors()
+        
+        return None if collectionMonitors is None else collectionMonitors.GetEnumeratorMonitor()
     
     @final
-    def GetCollectionMonitors(self) -> ICollectionMonitors: return self._GetInnerContainer().GetCollectionMonitors()
+    def TryGetCollectionMonitors(self) -> ICollectionMonitors|None: return self._GetInnerContainer().TryGetCollectionMonitors()
     
     @final
     def TryGetSourceMutability(self) -> Mutability: return self._GetInnerContainer().GetSourceMutability()
     
     @final
-    def TryGetEnumerator(self) -> IEnumerator[TItem]: return self.GetCollectionMonitors().GetEnumeratorMonitor().CreateEnumerator(self)
+    def TryGetEnumerator(self) -> IEnumerator[TItem]: return TryGetEnumerator(self, self._TryGetEnumeratorMonitor())
     @final
-    def TryGetResumableEnumerator(self) -> IResumableEnumerator[TItem]: return self.GetCollectionMonitors().GetEnumeratorMonitor().CreateResumableEnumerator(self)
+    def TryGetResumableEnumerator(self) -> IResumableEnumerator[TItem]: return TryGetResumableEnumerator(self, self._TryGetEnumeratorMonitor())
 
 class _Reversed[TItem, TCollection](_ReversedBase[TItem, TCollection, TCollection]):
     def __init__(self, items: TCollection) -> None: super().__init__(items)
@@ -235,130 +138,6 @@ class _RevocableEquatableTupleProvider[T](Abstract, IFunction[IEquatableTuple[T]
 
     def GetValue(self) -> IEquatableTuple[T]: return self.__items.GetValue()
 
-class _CursorProviderUpdaterBase[TCollection, TCursor](ValueFunctionUpdater[TCursor]):
-    def __init__(self, items: TCollection, updater: Method[IFunction[TCursor]]) -> None:
-        super().__init__(updater)
-
-        self.__items: TCollection = items
-
-    @abstractmethod
-    def _CreateCursor(self, items: TCollection) -> TCursor:
-        ...
-
-    @final
-    def _GetValue(self) -> TCursor: return self._CreateCursor(self.__items)
-
-@final
-class _ReadOnlyQueuedCursorUpdater[T](_CursorProviderUpdaterBase[ITuple[T], IReadOnlyCountableEnumerableQueue[T]]):
-    def __init__(self, items: ITuple[T], updater: Method[IFunction[IReadOnlyCountableEnumerableQueue[T]]]) -> None: super().__init__(items, updater)
-
-    def _CreateCursor(self, items: ITuple[T]) -> IReadOnlyCountableEnumerableQueue[T]: return _ReadOnlyBufferedQueue[T](items)
-@final
-class _ReadOnlyStackedCursorUpdater[T](_CursorProviderUpdaterBase[ITuple[T], IReadOnlyCountableEnumerableStack[T]]):
-    def __init__(self, items: ITuple[T], updater: Method[IFunction[IReadOnlyCountableEnumerableStack[T]]]) -> None: super().__init__(items, updater)
-
-    def _CreateCursor(self, items: ITuple[T]) -> IReadOnlyCountableEnumerableStack[T]: return _ReadOnlyBufferedStack[T](items)
-
-@final
-class _QueuedCursorUpdater[T](_CursorProviderUpdaterBase[IList[T], ICountableEnumerableQueue[T]]):
-    def __init__(self, items: IList[T], updater: Method[IFunction[ICountableEnumerableQueue[T]]]) -> None: super().__init__(items, updater)
-
-    def _CreateCursor(self, items: IList[T]) -> ICountableEnumerableQueue[T]: return _BufferedQueue[T](items)
-@final
-class _StackedCursorUpdater[T](_CursorProviderUpdaterBase[IList[T], ICountableEnumerableStack[T]]):
-    def __init__(self, items: IList[T], updater: Method[IFunction[ICountableEnumerableStack[T]]]) -> None: super().__init__(items, updater)
-
-    def _CreateCursor(self, items: IList[T]) -> ICountableEnumerableStack[T]: return _BufferedStack[T](items)
-
-class _CursorProviderBase[TItem, TCollection, TQueue, TStack](Abstract, IReadOnlyLinkedCursorProvider[TItem]):
-    def __init__(self, items: TCollection) -> None:
-        def updateQueued(func: IFunction[TQueue]) -> None: self.__queued = func
-        def updateStacked(func: IFunction[TStack]) -> None: self.__stacked = func
-        
-        super().__init__()
-
-        self.__queued: IFunction[TQueue] = self._CreateQueueUpdater(items, updateQueued) # type: ignore[no-redef]
-        self.__stacked: IFunction[TStack] = self._CreateStackUpdater(items, updateStacked) # type: ignore[no-redef]
-
-    @abstractmethod
-    def _CreateQueueUpdater(self, items: TCollection, updater: Method[IFunction[TQueue]]) -> IFunction[TQueue]:
-        ...
-    @abstractmethod
-    def _CreateStackUpdater(self, items: TCollection, updater: Method[IFunction[TStack]]) -> IFunction[TStack]:
-        ...
-
-    def _AsQueuedCursor(self) -> TQueue: return self.__queued.GetValue()
-    def _AsStackedCursor(self) -> TStack: return self.__stacked.GetValue()
-
-@final
-class _ReadOnlyCursorProvider[T](_CursorProviderBase[T, ITuple[T], IReadOnlyCountableEnumerableQueue[T], IReadOnlyCountableEnumerableStack[T]]):
-    def __init__(self, items: ITuple[T]) -> None: super().__init__(items)
-
-    def _CreateQueueUpdater(self, items: ITuple[T], updater: Method[IFunction[IReadOnlyCountableEnumerableQueue[T]]]) -> IFunction[IReadOnlyCountableEnumerableQueue[T]]: return _ReadOnlyQueuedCursorUpdater[T](items, updater)
-    def _CreateStackUpdater(self, items: ITuple[T], updater: Method[IFunction[IReadOnlyCountableEnumerableStack[T]]]) -> IFunction[IReadOnlyCountableEnumerableStack[T]]: return _ReadOnlyStackedCursorUpdater[T](items, updater)
-
-    def AsQueuedCursor(self) -> IReadOnlyCountableEnumerableQueue[T]: return self._AsQueuedCursor()
-    def AsStackedCursor(self) -> IReadOnlyCountableEnumerableStack[T]: return self._AsStackedCursor()
-@final
-class _CursorProvider[T](_CursorProviderBase[T, IList[T], ICountableEnumerableQueue[T], ICountableEnumerableStack[T]], ILinkedCursorProvider[T]):
-    def __init__(self, items: IList[T]) -> None: super().__init__(items)
-
-    def _CreateQueueUpdater(self, items: IList[T], updater: Method[IFunction[ICountableEnumerableQueue[T]]]) -> IFunction[ICountableEnumerableQueue[T]]: return _QueuedCursorUpdater[T](items, updater)
-    def _CreateStackUpdater(self, items: IList[T], updater: Method[IFunction[ICountableEnumerableStack[T]]]) -> IFunction[ICountableEnumerableStack[T]]: return _StackedCursorUpdater[T](items, updater)
-
-    def AsQueuedCursor(self) -> ICountableEnumerableQueue[T]: return self._AsQueuedCursor()
-    def AsStackedCursor(self) -> ICountableEnumerableStack[T]: return self._AsStackedCursor()
-
-@final
-class _ReadOnlyCursorProviderUpdater[T](ValueFunctionUpdater[IReadOnlyLinkedCursorProvider[T]]):
-    def __init__(self, items: ITuple[T], updater: Method[IFunction[IReadOnlyLinkedCursorProvider[T]]]) -> None:
-        super().__init__(updater)
-
-        self.__items: ITuple[T] = items
-
-    def _GetValue(self) -> IReadOnlyLinkedCursorProvider[T]: return _ReadOnlyCursorProvider[T](self.__items)
-@final
-class _CursorProviderUpdater[T](ValueFunctionUpdater[ILinkedCursorProvider[T]]):
-    def __init__(self, items: IList[T], updater: Method[IFunction[ILinkedCursorProvider[T]]]) -> None:
-        super().__init__(updater)
-
-        self.__items: IList[T] = items
-
-    def _GetValue(self) -> ILinkedCursorProvider[T]: return _CursorProvider[T](self.__items)
-
-class _ICursorProviderBase[TItem, TCursorProvider](ITuple[TItem]):
-    def __init__(self) -> None: super().__init__()
-
-    @abstractmethod
-    def _CreateCursorProvider(self, updater: Method[IFunction[TCursorProvider]]) -> IFunction[TCursorProvider]:
-        ...
-    @abstractmethod
-    def _GetCursorProvider(self) -> IFunction[TCursorProvider]:
-        ...
-
-    @final
-    def _GetCursor(self) -> TCursorProvider: return self._GetCursorProvider().GetValue()
-class IReadOnlyCursorProvider[T](_ICursorProviderBase[T, IReadOnlyLinkedCursorProvider[T]]):
-    def __init__(self) -> None: super().__init__()
-
-    @final
-    def _CreateCursorProvider(self, updater: Method[IFunction[IReadOnlyLinkedCursorProvider[T]]]) -> IFunction[IReadOnlyLinkedCursorProvider[T]]: return _ReadOnlyCursorProviderUpdater[T](self, updater)
-
-    @final
-    def AsQueuedCursor(self) -> IReadOnlyCountableEnumerableQueue[T]: return self._GetCursor().AsQueuedCursor()
-    @final
-    def AsStackedCursor(self) -> IReadOnlyCountableEnumerableStack[T]: return self._GetCursor().AsStackedCursor()
-class ICursorProvider[T](IList[T], _ICursorProviderBase[T, ILinkedCursorProvider[T]]):
-    def __init__(self) -> None: super().__init__()
-
-    @final
-    def _CreateCursorProvider(self, updater: Method[IFunction[ILinkedCursorProvider[T]]]) -> IFunction[ILinkedCursorProvider[T]]: return _CursorProviderUpdater[T](self, updater)
-
-    @final
-    def AsQueuedCursor(self) -> ICountableEnumerableQueue[T]: return self._GetCursor().AsQueuedCursor()
-    @final
-    def AsStackedCursor(self) -> ICountableEnumerableStack[T]: return self._GetCursor().AsStackedCursor()
-
 class _ReversedTupleAbstract[TItem, TCollection](_Reversed[TItem, TCollection], IReadOnlyCursorProvider[TItem]):
     def __init__(self, items: TCollection) -> None:
         def update(func: IFunction[IReadOnlyLinkedCursorProvider[TItem]]) -> None: self.__cursorProvider = func
@@ -369,13 +148,8 @@ class _ReversedTupleAbstract[TItem, TCollection](_Reversed[TItem, TCollection], 
 
     @final
     def _GetCursorProvider(self) -> IFunction[IReadOnlyLinkedCursorProvider[TItem]]: return self.__cursorProvider
-class _ReversedTupleBase[TItem, TCollection](_ReversedTupleAbstract[TItem, TCollection]):
-    def __init__(self, items: TCollection) -> None: super().__init__(items)
-
-    @final
-    def AsReadOnly(self) -> ITuple[TItem]: return self
 @final
-class _ReversedTuple[T](_ReversedTupleBase[T, ITuple[T]], SequenceAbstract[T], IGenericConstraintImplementation[ITuple[T]]):
+class _ReversedTuple[T](_ReversedTupleAbstract[T, ITuple[T]], SequenceAbstract[T], IGenericConstraintImplementation[ITuple[T]]):
     def __init__(self, items: ITuple[T]) -> None:
         super().__init__(items)
 
@@ -387,7 +161,11 @@ class _ReversedTuple[T](_ReversedTupleBase[T, ITuple[T]], SequenceAbstract[T], I
     def SliceAt(self, key: slice) -> ITuple[T]: return self._ToSlicedAt(key)
 
     def AsReversed(self) -> ITuple[T]: return self._GetContainer()
+
+    def AsReadOnly(self) -> ITuple[T]: return self
+
     def AsImmutable(self) -> ITuple[T]: return self.__func()
+    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable().AsReversed()
 @final
 class _ReversedTupleUpdater[T](ValueFunctionUpdater[ITuple[T]]):
     def __init__(self, array: ITuple[T], updater: Method[IFunction[ITuple[T]]]) -> None:
@@ -398,11 +176,14 @@ class _ReversedTupleUpdater[T](ValueFunctionUpdater[ITuple[T]]):
     def _GetValue(self) -> ITuple[T]: return _ReversedTuple[T](self.__array)
 
 @final
-class _ReversedSortedTuple[T: SupportsEqualityAndRichComparison](_ReversedTupleBase[T, ISortedTuple[T]], SequenceAbstract[T], ISortedTuple[T], IGenericConstraintImplementation[ISortedTuple[T]]):
+class _ReversedSortedTuple[T: SupportsEqualityAndRichComparison](_ReversedTupleAbstract[T, ISortedTuple[T]], SequenceAbstract[T], IDefaultSortedTuple[T], IGenericConstraintImplementation[ISortedTuple[T]]):
     def __init__(self, items: ISortedTuple[T]) -> None:
         super().__init__(items)
 
-        self.__monitor: ICollectionViewMonitor[T] = CollectionViewMonitor[T](items)
+        self.__monitor: ISortedCollectionViewMonitor[T] = SortedCollectionViewMonitor[T](items)
+
+    def _ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable().AsReversed()
+    def _ToSortedImmutable(self) -> SortedImmutableTuple[T]: return self._GetContainer().ToImmutable(base=False).AsReversed()
     
     def GetMutability(self) -> Mutability: return Mutability.ReadOnly
     
@@ -413,7 +194,9 @@ class _ReversedSortedTuple[T: SupportsEqualityAndRichComparison](_ReversedTupleB
     def SliceAt(self, key: slice) -> ISortedTuple[T]: return self._ToSlicedAt(key)
 
     def AsReversed(self) -> ISortedTuple[T]: return self._GetContainer()
-    def AsImmutable(self) -> ITuple[T]: return self.__monitor.GetImmutableView()
+
+    def AsReadOnly(self) -> ISortedTuple[T]: return self
+    def AsImmutable(self) -> ISortedTuple[T]: return self.__monitor.GetImmutableView()
 @final
 class _ReversedSortedTupleUpdater[T: SupportsEqualityAndRichComparison](ValueFunctionUpdater[ISortedTuple[T]]):
     def __init__(self, array: ISortedTuple[T], updater: Method[IFunction[ISortedTuple[T]]]) -> None:
@@ -423,11 +206,11 @@ class _ReversedSortedTupleUpdater[T: SupportsEqualityAndRichComparison](ValueFun
     
     def _GetValue(self) -> ISortedTuple[T]: return _ReversedSortedTuple[T](self.__array)
 
-class _IReadOnlyTupleBase[TItem, TList](ITuple[TItem], GenericConstraint[TList, ITuple[TItem]]):
+class _IReadOnlyTuple[TItem, TList](ITuple[TItem], GenericConstraint[TList, ITuple[TItem]]):
     def __init__(self) -> None: super().__init__()
     
     @final
-    def GetCollectionMonitors(self) -> ICollectionMonitors: return self._GetInnerContainer().GetCollectionMonitors()
+    def TryGetCollectionMonitors(self) -> ICollectionMonitors|None: return self._GetInnerContainer().TryGetCollectionMonitors()
     
     @final
     def GetMutability(self) -> Mutability: return Mutability.ReadOnly
@@ -439,13 +222,13 @@ class _IReadOnlyTupleBase[TItem, TList](ITuple[TItem], GenericConstraint[TList, 
     @final
     def TryGetResumableEnumerator(self) -> IResumableEnumerator[TItem]|None: return TryCreateResumableEnumerator(self._GetInnerContainer().TryGetResumableEnumerator())
 
-class _IReadOnlyTuple[TItem, TList](_IReadOnlyTupleBase[TItem, TList]):
+class _IReadOnlyEquatableTuple[TItem, TList](_IReadOnlyTuple[TItem, TList], IDefaultEquatableTuple[TItem], GenericSpecializedConstraint[TList, ITuple[TItem], IEquatableTuple[TItem]]):
     def __init__(self) -> None: super().__init__()
 
     @final
-    def AsImmutable(self) -> ITuple[TItem]: return self._GetInnerContainer().AsImmutable()
-class _IReadOnlyEquatableTuple[TItem, TList](_IReadOnlyTupleBase[TItem, TList], IEquatableTuple[TItem], GenericSpecializedConstraint[TList, ITuple[TItem], IEquatableTuple[TItem]]):
-    def __init__(self) -> None: super().__init__()
+    def _ToImmutable(self) -> ImmutableTuple[TItem]: return self._GetSpecializedContainer().ToImmutable()
+    @final
+    def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[TItem]: return self._GetSpecializedContainer().ToImmutable(base=False)
 
     @final
     def AsImmutable(self) -> IEquatableTuple[TItem]: return self._GetSpecializedContainer().AsImmutable()
@@ -466,6 +249,9 @@ class _ReadOnlyTuple[T](ReadOnlyCollection[T], _IReadOnlyTuple[T, ITuple[T]], IR
     def AsReversed(self) -> ITuple[T]: return self.__reversed.GetValue()
     
     def AsReadOnly(self) -> ITuple[T]: return self
+
+    def AsImmutable(self) -> ITuple[T]: return self._GetInnerContainer().AsImmutable()
+    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetInnerContainer().ToImmutable()
 @final
 class _ReadOnlyEquatableTuple[T](ReadOnlyEquatableCollection[T], _IReadOnlyEquatableTuple[T, IEquatableTuple[T]], IReadOnlyCursorProvider[T]):
     def __init__(self, items: IEquatableTuple[T]) -> None:
@@ -488,7 +274,7 @@ class _ReadOnlyEquatableTuple[T](ReadOnlyEquatableCollection[T], _IReadOnlyEquat
     def AsReadOnly(self) -> IEquatableTuple[T]: return self
 
 @final
-class _ReadOnlySortedTuple[T: SupportsEqualityAndRichComparison](SortedCollectionBase[T], _IReadOnlyTuple[T, ISortedTuple[T]], IReadOnlyCursorProvider[T]):
+class _ReadOnlySortedTuple[T: SupportsEqualityAndRichComparison](SortedCollectionBase[T], IDefaultSortedTuple[T], _IReadOnlyTuple[T, ISortedTuple[T]], IReadOnlyCursorProvider[T]):
     def __init__(self, items: ISortedList[T]) -> None:
         def updateReversed(func: IFunction[ISortedTuple[T]]) -> None: self.__reversed = func
         def updateCursorProvider(func: IFunction[IReadOnlyLinkedCursorProvider[T]]) -> None: self.__cursorProvider = func
@@ -500,12 +286,17 @@ class _ReadOnlySortedTuple[T: SupportsEqualityAndRichComparison](SortedCollectio
 
     def _GetCursorProvider(self) -> IFunction[IReadOnlyLinkedCursorProvider[T]]: return self.__cursorProvider
     
+    def _ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable()
+    def _ToSortedImmutable(self) -> SortedImmutableTuple[T]: return self._GetContainer().ToImmutable(base=False)
+    
     def TryBisect(self, item: T, right: bool = False) -> DualValueBool[int]: return self._GetContainer().TryBisect(item, right)
     def TryBisectWithKey[_T: SupportsEqualityAndRichComparison](self, item: _T, converter: Converter[T, _T], right: bool = False) -> DualValueBool[int]: return self._GetContainer().TryBisectWithKey(item, converter, right)
     
     def AsReversed(self) -> ISortedTuple[T]: return self.__reversed.GetValue()
     
-    def AsReadOnly(self) -> ITuple[T]: return self
+    def AsReadOnly(self) -> ISortedTuple[T]: return self
+
+    def AsImmutable(self) -> ISortedTuple[T]: return self._GetContainer().AsImmutable()
 
 class GetterBase[TKey, TValue](Abstract, IGetter[TKey, TValue]):
     def __init__(self) -> None: super().__init__()
@@ -571,10 +362,21 @@ class ICollectionRegistries(_ICollectionRegistries):
         ...
 class IManagedCollection[T](ITupleBase[T], _IManagedCollection[ICollectionRegistries]):
     def __init__(self) -> None: super().__init__()
+
+    def __Register[U](self, container: ITuple[U], registrar: Converter[ICollectionMonitors, NullableConverter[IActivatableMonitor, IRemovable]]) -> None:
+        collectionMonitors: ICollectionMonitors|None = container.TryGetCollectionMonitors()
+        
+        if collectionMonitors is not None: registrar(collectionMonitors)(self._GetCollectionRegistries())
     
     @final
-    def GetCollectionMonitors(self) -> ICollectionMonitors:
-        return self._GetCollectionRegistries().AsMonitors()
+    def _RegisterMonitor[U](self, container: ITuple[U]) -> None:
+        self.__Register(container, lambda collectionMonitors: collectionMonitors.RegisterMonitor)
+    @final
+    def _RegisterObject[U](self, container: ITuple[U]) -> None:
+        self.__Register(container, lambda collectionMonitors: collectionMonitors.RegisterObject)
+    
+    @final
+    def TryGetCollectionMonitors(self) -> ICollectionMonitors: return self._GetCollectionRegistries().AsMonitors()
 
 class _TupleBase[T](TupleAbstractBase[T], IManagedCollection[T]):
     def __init__(self) -> None: super().__init__()
@@ -592,13 +394,15 @@ class TupleBase[T](_TupleBase[T], TupleAbstract[T]):
     def __init__(self) -> None: super().__init__()
 
 @final
-class _ReversedEquatableTuple[T: EquatableProtocol](_ReversedTupleAbstract[T, IEquatableTuple[T]], SequenceAbstract[T], IEquatableTuple[T], INotHashableValue, IGenericConstraintImplementation[IEquatableTuple[T]]):
+class _ReversedEquatableTuple[T: EquatableProtocol](_ReversedTupleAbstract[T, IEquatableTuple[T]], SequenceAbstract[T], IDefaultEquatableTuple[T], INotHashableValue, IGenericConstraintImplementation[IEquatableTuple[T]]):
     def __init__(self, items: IEquatableTuple[T]) -> None:
         super().__init__(items)
 
         self.__func: Function[IEquatableTuple[T]] = (lambda: self) if items.IsImmutable() else _RevocableEquatableTupleProvider[T](self)
 
-    @final
+    def _ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable().AsReversed()
+    def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._GetContainer().ToImmutable(base=False).AsReversed()
+
     def GetMutability(self) -> Mutability: return Mutability.ReadOnly
     
     def _SliceAt(self, key: slice) -> IEquatableTuple[T]: return self._GetContainer().SliceAt(key)
@@ -611,8 +415,11 @@ class _ReversedEquatableTuple[T: EquatableProtocol](_ReversedTupleAbstract[T, IE
     def AsImmutable(self) -> IEquatableTuple[T]: return self.__func()
     def AsReadOnly(self) -> IEquatableTuple[T]: return self
 @final
-class _ReversedHashableTuple[T: HashableProtocol](_ReversedTupleAbstract[T, IHashableTuple[T]], SequenceAbstract[T], IHashableTuple[T], IGenericConstraintImplementation[IHashableTuple[T]]):
+class _ReversedHashableTuple[T: HashableProtocol](_ReversedTupleAbstract[T, IHashableTuple[T]], SequenceAbstract[T], IDefaultHashableTuple[T], IGenericConstraintImplementation[IHashableTuple[T]]):
     def __init__(self, items: IHashableTuple[T]) -> None: super().__init__(items)
+
+    def _ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable().AsReversed()
+    def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._GetContainer().ToImmutable(base=False).AsReversed()
     
     def _SliceAt(self, key: slice) -> IHashableTuple[T]: return self._GetContainer().SliceAt(key)
     def SliceAt(self, key: slice) -> IHashableTuple[T]: return self._ToSlicedAt(key)
@@ -678,6 +485,9 @@ class IEquatableCollectionRegistryProvider[T](ICollectionRegistryProviderBase[T,
 class IHashableCollectionRegistryProvider[T](ICollectionRegistryProviderBase[T, IHashableCollectionViewMonitor[T]], IGenericConstraintImplementation[IHashableCollectionViewMonitor[T]]):
     def __init__(self) -> None: super().__init__()
 
+class ISortedCollectionRegistryProvider[T: SupportsEqualityAndRichComparison](ICollectionRegistryProviderBase[T, ISortedCollectionViewMonitor[T]], IGenericConstraintImplementation[ISortedCollectionViewMonitor[T]]):
+    def __init__(self) -> None: super().__init__()
+
 class CollectionRegistryProviderAbstract[TItem, TMonitor](Abstract, ICollectionRegistryProviderBase[TItem, TMonitor]):
     def __init__(self, monitor: TMonitor) -> None:
         super().__init__()
@@ -702,6 +512,11 @@ class EquatableCollectionRegistryProvider[T](EquatableCollectionRegistryProvider
 
 class HashableCollectionRegistryProviderBase[T](CollectionRegistryProviderAbstract[T, IHashableCollectionViewMonitor[T]], IHashableCollectionRegistryProvider[T]):
     def __init__(self, monitor: IHashableCollectionViewMonitor[T]) -> None: super().__init__(monitor)
+
+class SortedCollectionRegistryProviderBase[T: SupportsEqualityAndRichComparison](CollectionRegistryProviderAbstract[T, ISortedCollectionViewMonitor[T]], ISortedCollectionRegistryProvider[T]):
+    def __init__(self, monitor: ISortedCollectionViewMonitor[T]) -> None: super().__init__(monitor)
+class SortedCollectionRegistryProvider[T: SupportsEqualityAndRichComparison](SortedCollectionRegistryProviderBase[T]):
+    def __init__(self, items: ISortedTuple[T]) -> None: super().__init__(SortedCollectionViewMonitor[T](items))
 
 class IGenericManagedCollection[TItem, TRegistryProvider, TMonitor](IManagedCollection[TItem]):
     def __init__(self) -> None: super().__init__()
@@ -867,7 +682,24 @@ class _IMutableTuple[TItem, TList](ITuple[TItem]):
     def __init__(self) -> None: super().__init__()
 
     @abstractmethod
-    def _AsReadOnly(self) -> IFunction[TList]:
+    def _AsReadOnlyTuple(self) -> IFunction[TList]:
+        ...
+
+    @final
+    def _AsReadOnly(self) -> TList:
+        return self._AsReadOnlyTuple().GetValue()
+
+class _IMutableTupleCollection[T](ITuple[T]):
+    def __init__(self) -> None: super().__init__()
+
+    @final
+    def _CreateReadOnlyUpdater(self, updater: Method[IFunction[ITuple[T]]]) -> IFunction[ITuple[T]]:
+        return _ReadOnlyTupleUpdater[T](self, updater)
+class IReversableTuple[TItem, TCollection](ITuple[TItem]):
+    def __init__(self) -> None: super().__init__()
+
+    @abstractmethod
+    def _AsReversed(self) -> TCollection:
         ...
 
 class Tuple[T](_MutableTuple[T]):
@@ -875,15 +707,11 @@ class Tuple[T](_MutableTuple[T]):
 
     @final
     def AsReadOnly(self) -> ITuple[T]: return self
-class MutableTuple[T](_MutableTuple[T], _IMutableTuple[T, ITuple[T]]):
+class MutableTuple[T](_MutableTuple[T], _IMutableTuple[T, ITuple[T]], _IMutableTupleCollection[T]):
     def __init__(self) -> None: super().__init__()
 
     @final
-    def _CreateReadOnlyUpdater(self, updater: Method[IFunction[ITuple[T]]]) -> IFunction[ITuple[T]]:
-        return _ReadOnlyTupleUpdater[T](self, updater)
-
-    @final
-    def AsReadOnly(self) -> ITuple[T]: return self._AsReadOnly().GetValue()
+    def AsReadOnly(self) -> ITuple[T]: return self._AsReadOnly()
 
 class _EquatableTupleCollection[T: EquatableProtocol](_TupleCollection[T, IEquatableCollectionRegistryProvider[T], IEquatableCollectionViewMonitor[T]], GenericManagedCollectionBase[T, IEquatableCollectionRegistryProvider[T], IEquatableCollectionViewMonitor[T]], IEquatableTuple[T], INotHashableValue):
     def __init__(self) -> None:
@@ -920,7 +748,7 @@ class MutableEquatableTupleCollection[T: EquatableProtocol](_EquatableTupleColle
         return _ReadOnlyEquatableTupleUpdater[T](self, updater)
 
     @final
-    def AsReadOnly(self) -> IEquatableTuple[T]: return self._AsReadOnly().GetValue()
+    def AsReadOnly(self) -> IEquatableTuple[T]: return self._AsReadOnly()
 
 class _EquatableTuple[T: EquatableProtocol](_EquatableTupleCollection[T], TupleBase[T], IEquatableTuple[T]):
     def __init__(self) -> None: super().__init__()
@@ -960,21 +788,28 @@ class HashableTupleCollection[T: HashableProtocol](_TupleCollection[T, ICollecti
 class HashableTuple[T: HashableProtocol](HashableTupleCollection[T], TupleBase[T], IHashableTuple[T]):
     def __init__(self) -> None: super().__init__()
 
-class ReversedArrayAbstract[TItem, TCollectionIn, TCollectionOut](_ReversedBase[TItem, TCollectionIn, TCollectionOut], _IReversed[TItem]):
+class ReversedArrayAbstract[TItem, TCollectionIn, TCollectionOut, TMonitor](_ReversedBase[TItem, TCollectionIn, TCollectionOut]):
     def __init__(self, items: TCollectionIn) -> None:
         super().__init__(items)
 
-        self.__monitor: ICollectionViewMonitor[TItem] = CollectionViewMonitor[TItem](self)
+        self.__monitor: TMonitor = self._CreateCollectionViewMonitor()
+
+    @abstractmethod
+    def _CreateCollectionViewMonitor(self) -> TMonitor:
+        ...
 
     @final
-    def _GetCollectionViewMonitor(self) -> ICollectionViewMonitor[TItem]: return self.__monitor
-class ReversedArrayList[TItem, TCollectionIn, TCollectionOut](ReversedArrayAbstract[TItem, TCollectionIn, TCollectionOut], IArray[TItem], IAbstractionWriteOnlyIndexable[TItem], GenericSpecializedConstraint[TCollectionIn, ITuple[TItem], IArray[TItem]]):
+    def _GetCollectionViewMonitor(self) -> TMonitor: return self.__monitor
+class ReversedArrayList[TItem, TCollectionIn, TCollectionOut](ReversedArrayAbstract[TItem, TCollectionIn, TCollectionOut, ICollectionViewMonitor[TItem]], IArray[TItem], IAbstractionWriteOnlyIndexable[TItem], GenericSpecializedConstraint[TCollectionIn, ITuple[TItem], IArray[TItem]]):
     def __init__(self, items: TCollectionIn) -> None:
         def update(func: IFunction[ITuple[TItem]]) -> None: self.__readOnly = func
         
         super().__init__(items)
         
         self.__readOnly: IFunction[ITuple[TItem]] = _ReadOnlyTupleUpdater[TItem](self, update) # type: ignore[no-redef]
+
+    @final
+    def _CreateCollectionViewMonitor(self) -> ICollectionViewMonitor[TItem]: return CollectionViewMonitor[TItem](self)
     
     @final
     def _TrySetAt(self, key: int, value: TItem, throwOnError: bool) -> bool|None:
@@ -994,6 +829,11 @@ class ReversedArrayList[TItem, TCollectionIn, TCollectionOut](ReversedArrayAbstr
     
     @final
     def AsReadOnly(self) -> ITuple[TItem]: return self.__readOnly.GetValue()
+
+    @final
+    def AsImmutable(self) -> ITuple[TItem]: return self._GetCollectionViewMonitor().GetImmutableView()
+    @final
+    def ToImmutable(self) -> ImmutableTuple[TItem]: return self.AsReversed().ToImmutable().AsReversed()
 class ReversedArrayBase[TItem, TCollectionIn, TCollectionOut](ReversedArrayList[TItem, TCollectionIn, TCollectionOut], IReadOnlyCursorProvider[TItem]):
     def __init__(self, items: TCollectionIn) -> None:
         def update(func: IFunction[IReadOnlyLinkedCursorProvider[TItem]]) -> None: self.__cursorProvider = func
@@ -1008,12 +848,14 @@ class ReversedArrayBase[TItem, TCollectionIn, TCollectionOut](ReversedArrayList[
 class ReversedArray[TItem, TCollection](ReversedArrayBase[TItem, TCollection, TCollection]):
     def __init__(self, items: TCollection) -> None: super().__init__(items)
 
-class IArrayAbstract[TItem, TCollection](ITuple[TItem]):
+class IArrayAbstractBase[TItem, TCollection](ITuple[TItem]):
     def __init__(self) -> None: super().__init__()
     
     @abstractmethod
     def _GetReversedUpdater(self, func: Method[IFunction[TCollection]]) -> IFunction[TCollection]:
         ...
+class IArrayAbstract[TItem, TCollection](IArrayAbstractBase[TItem, TCollection], IReversableTuple[TItem, TCollection]):
+    def __init__(self) -> None: super().__init__()
 class ArrayAbstractBase[TItem, TCollection](TupleAbstractBase[TItem], GetterBase[int, TItem], IArrayAbstract[TItem, TCollection]):
     def __init__(self) -> None: super().__init__()
 
@@ -1025,59 +867,34 @@ class ArrayAbstract[TItem, TCollection](ArrayListBase[TItem, TCollection], IMana
 class _ArrayCollectionAbstractBase[TItem, TCollection](ArrayAbstractBase[TItem, TCollection], ITupleBase[TItem]):
     def __init__(self) -> None: super().__init__()
 
-class _ArrayListAbstract[TItem, TCollection](_ArrayCollectionAbstractBase[TItem, TCollection]):
-    def __init__(self) -> None:
-        def updateReversed(func: IFunction[TCollection]) -> None: self.__reversed = func
-        
-        super().__init__()
-
-        self.__reversed: IFunction[TCollection] = self._GetReversedUpdater(updateReversed) # type: ignore[no-redef]
-    
-    @final
-    def _AsReversed(self) -> TCollection:
-        return self.__reversed.GetValue()
+class _ArrayListAbstract[TItem, TCollection](_ArrayCollectionAbstractBase[TItem, TCollection], IReversableTuple[TItem, TCollection]):
+    def __init__(self) -> None: super().__init__()
 class _ArrayListBase[TItem, TCollection](_ArrayListAbstract[TItem, TCollection]):
-    def __init__(self) -> None:
-        def updateReadOnly(func: IFunction[ITuple[TItem]]) -> None: self.__readOnly = func
-        
-        super().__init__()
-
-        self.__readOnly: IFunction[ITuple[TItem]] = _ReadOnlyTupleUpdater[TItem](self, updateReadOnly) # type: ignore[no-redef]
-    
-    @final
-    def AsReadOnly(self) -> ITuple[TItem]: return self.__readOnly.GetValue()
-
-class _ArrayCollectionAbstract[TItem, TCollection](ManagedCollection[TItem], _ArrayCollectionAbstractBase[TItem, TCollection], IManagedCollection[TItem]):
-    def __init__(self) -> None:
-        def updateReversed(func: IFunction[TCollection]) -> None: self.__reversed = func
-        
-        super().__init__()
-
-        self.__reversed: IFunction[TCollection] = self._GetReversedUpdater(updateReversed) # type: ignore[no-redef]
-    
-    @final
-    def _AsReversed(self) -> TCollection:
-        return self.__reversed.GetValue()
-class _ArrayCollectionBase[TItem, TCollection](_ArrayCollectionAbstract[TItem, TCollection]):
-    def __init__(self) -> None:
-        def updateReadOnly(func: IFunction[ITuple[TItem]]) -> None: self.__readOnly = func
-        
-        super().__init__()
-
-        self.__readOnly: IFunction[ITuple[TItem]] = _ReadOnlyTupleUpdater[TItem](self, updateReadOnly) # type: ignore[no-redef]
-    
-    @final
-    def AsReadOnly(self) -> ITuple[TItem]: return self.__readOnly.GetValue()
-
-class ArrayCollectionAbstract[TItem, TCollection](_ArrayListBase[TItem, TCollection], ArrayListBase[TItem, TCollection]):
-    def __init__(self) -> None: super().__init__()
-class ArrayCollectionBase[TItem, TCollection](_ArrayCollectionBase[TItem, TCollection], ArrayAbstract[TItem, TCollection]):
     def __init__(self) -> None: super().__init__()
 
-class _ArrayAbstract[TItem, TCollection](_ArrayCollectionAbstract[TItem, TCollection], _TupleBase[TItem]):
+class _ManagedArrayCollectionBase[TItem, TCollection](_ArrayCollectionAbstractBase[TItem, TCollection], IManagedCollection[TItem]):
     def __init__(self) -> None: super().__init__()
-class _ArrayBase[TItem, TCollection](_ArrayCollectionBase[TItem, TCollection], _TupleBase[TItem]):
+class _ManagedArrayCollection[TItem, TCollection, TRegistry, TMonitor](ManagedCollectionBase[TItem, TRegistry, TMonitor], _ManagedArrayCollectionBase[TItem, TCollection]):
     def __init__(self) -> None: super().__init__()
+
+class _SortedArrayCollectionAbstract[TItem: SupportsEqualityAndRichComparison, TCollection](_ManagedArrayCollection[TItem, TCollection, ISortedCollectionRegistryProvider[TItem], ISortedCollectionViewMonitor[TItem]], _ManagedArrayCollectionBase[TItem, TCollection]):
+    def __init__(self) -> None: super().__init__()
+
+class _ArrayCollectionAbstract[TItem, TCollection, TRegistryProvider, TMonitor](ManagedCollectionBase[TItem, TRegistryProvider, TMonitor], _ManagedArrayCollectionBase[TItem, TCollection], IReversableTuple[TItem, TCollection]):
+    def __init__(self) -> None: super().__init__()
+class _ArrayCollectionBase[TItem, TCollection](ManagedCollection[TItem], _ManagedArrayCollectionBase[TItem, TCollection], IReversableTuple[TItem, TCollection]):
+    def __init__(self) -> None: super().__init__()
+
+class ArrayCollectionAbstract[TItem, TCollection](_ArrayListBase[TItem, TCollection], ArrayListBase[TItem, TCollection], _IMutableTupleCollection[TItem]):
+    def __init__(self) -> None: super().__init__()
+class ArrayCollectionBase[TItem, TCollection](_ArrayCollectionBase[TItem, TCollection], ArrayAbstract[TItem, TCollection], _IMutableTupleCollection[TItem]):
+    def __init__(self) -> None: super().__init__()
+
+class _ArrayBaseAbstract[TItem, TCollection, TRegistryProvider, TMonitor](_ArrayCollectionAbstract[TItem, TCollection, TRegistryProvider, TMonitor], _TupleBase[TItem], _IMutableTupleCollection[TItem]):
+    def __init__(self) -> None: super().__init__()
+class _ArrayBase[TItem, TCollection](_ArrayCollectionBase[TItem, TCollection], _TupleBase[TItem], _IMutableTupleCollection[TItem]):
+    def __init__(self) -> None: super().__init__()
+
 class ArrayBase[TItem, TCollection](_ArrayBase[TItem, TCollection], ArrayCollectionBase[TItem, TCollection], TupleBase[TItem]):
     def __init__(self) -> None: super().__init__()
 
@@ -1088,15 +905,11 @@ class ArrayBase[TItem, TCollection](_ArrayBase[TItem, TCollection], ArrayCollect
 class _ReversedArray[T](ReversedArray[T, IArray[T]], SequenceAbstract[T], IGenericSpecializedConstraintImplementation[ITuple[T], IArray[T]]):
     def __init__(self, items: IArray[T]) -> None: super().__init__(items)
     
-    @final
     def GetMutability(self) -> Mutability: return Mutability.FixedSize
     
-    @final
     def AsReversed(self) -> IArray[T]: return self._GetSpecializedContainer()
     
-    @final
     def _SliceAt(self, key: slice) -> IArray[T]: return self._GetSpecializedContainer().SliceAt(key)
-    @final
     def SliceAt(self, key: slice) -> IArray[T]: return self._AsSpecialized(self._ToSlicedAt(key))
 @final
 class _ReversedArrayUpdater[T](ValueFunctionUpdater[IArray[T]]):
@@ -1149,7 +962,7 @@ class _IReversedCollectionAbstract[T](_IIndexableCollectionAbstract[T], ICollect
     @final
     def Clear(self) -> None: self._GetContainerAsList().Clear()
 
-class ReversedCollectionAbstract[TItem, TList](ReversedArrayAbstract[TItem, TList, TList], _IReversedCollectionAbstract[TItem]):
+class ReversedCollectionAbstract[TItem, TList, TMonitor](ReversedArrayAbstract[TItem, TList, TList, TMonitor], _IReversedCollectionAbstract[TItem]):
     def __init__(self, items: TList) -> None: super().__init__(items)
     
     @abstractmethod
@@ -1189,7 +1002,7 @@ class _FixedSizeArray[T](FixedSizeCollection[T], IArray[T], ISwappable[int, T], 
     def GetMutability(self) -> Mutability: return Mutability.FixedSize
     def TryGetSourceMutability(self) -> Mutability: return self._GetContainer().GetSourceMutability()
     
-    def GetCollectionMonitors(self) -> ICollectionMonitors: return self._GetContainer().GetCollectionMonitors()
+    def TryGetCollectionMonitors(self) -> ICollectionMonitors|None: return self._GetContainer().TryGetCollectionMonitors()
     
     def TryGetEnumerator(self) -> IEnumerator[T]|None: return TryCreateEnumerator(self._GetContainer().TryGetEnumerator())
     def TryGetResumableEnumerator(self) -> IResumableEnumerator[T]|None: return TryCreateResumableEnumerator(self._GetContainer().TryGetResumableEnumerator())
@@ -1197,6 +1010,7 @@ class _FixedSizeArray[T](FixedSizeCollection[T], IArray[T], ISwappable[int, T], 
     def AsReversed(self) -> IArray[T]: return self.__reversed.GetValue()
 
     def AsImmutable(self) -> ITuple[T]: return self._GetContainer().AsImmutable()
+    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable()
 @final
 class _FixedSizeArrayUpdater[T](ValueFunctionUpdater[IArray[T]]):
     def __init__(self, items: IList[T], updater: Method[IFunction[IArray[T]]]) -> None:
@@ -1303,7 +1117,7 @@ class ReversedListBase[TItem, TList](ReversedListAbstract[TItem, TList, TList]):
     @final
     def SliceAt(self, key: slice) -> IList[TItem]: return self._GetInnerContainerAsList(self._ToSlicedAt(key))
 
-class ReversedSortedListAbstract[TItem: SupportsEqualityAndRichComparison, TList](ReversedCollectionAbstract[TItem, TList], Sequence[TItem], ISortedList[TItem]):
+class ReversedSortedListAbstract[TItem: SupportsEqualityAndRichComparison, TList](ReversedCollectionAbstract[TItem, TList, ISortedCollectionViewMonitor[TItem]], Sequence[TItem], IDefaultSortedList[TItem]):
     def __init__(self, items: TList) -> None:
         def update(func: IFunction[ISortedTuple[TItem]]) -> None: self.__readOnly = func
         
@@ -1319,7 +1133,15 @@ class ReversedSortedListAbstract[TItem: SupportsEqualityAndRichComparison, TList
         ...
 
     @final
+    def _CreateCollectionViewMonitor(self) -> ISortedCollectionViewMonitor[TItem]: return SortedCollectionViewMonitor[TItem](self)
+
+    @final
     def _GetContainerAsList(self) -> ISortedList[TItem]: return self._GetInnerContainerAsList(self._GetContainer())
+
+    @final
+    def _ToImmutable(self) -> ImmutableTuple[TItem]: return self._GetContainerAsList().ToImmutable().AsReversed()
+    @final
+    def _ToSortedImmutable(self) -> SortedImmutableTuple[TItem]: return self._GetContainerAsList().ToImmutable(base=False).AsReversed()
     
     @final
     def AddLeft(self, item: TItem) -> None: self._GetContainerAsList().Add(item)
@@ -1339,6 +1161,9 @@ class ReversedSortedListAbstract[TItem: SupportsEqualityAndRichComparison, TList
     
     @final
     def AsReadOnly(self) -> ISortedTuple[TItem]: return self.__readOnly.GetValue()
+
+    @final
+    def AsImmutable(self) -> ISortedTuple[TItem]: return self._GetCollectionViewMonitor().GetImmutableView()
 
 @final
 class _ReversedList[T](ReversedListBase[T, IList[T]], MutableSequenceAbstract[T], IGenericSpecializedConstraintImplementation[ITuple[T], IList[T]]):
@@ -1392,7 +1217,7 @@ class _ReversedSortedListUpdater[T: SupportsEqualityAndRichComparison](ValueFunc
     
     def _GetValue(self) -> ISortedList[T]: return _ReversedSortedList[T](self.__array)
 
-class CollectionAbstract[T](IArrayAbstract[T, IList[T]], IList[T]):
+class CollectionAbstract[T](IArrayAbstractBase[T, IList[T]], IList[T]):
     def __init__(self) -> None: super().__init__()
     
     @final
@@ -1419,7 +1244,7 @@ class Collection[T](_CollectionBase[T], ArrayCollectionBase[T, IList[T]]):
     @final
     def AsReversed(self) -> IList[T]: return self._AsReversed()
 
-class SortedCollection[T: SupportsEqualityAndRichComparison](_SortedList[T], _ArrayCollectionAbstract[T, ISortedList[T]], ISortedList[T], IReadOnlyCursorProvider[T]):
+class SortedCollection[T: SupportsEqualityAndRichComparison](_SortedList[T], _SortedArrayCollectionAbstract[T, ISortedList[T]], ISortedList[T], IReadOnlyCursorProvider[T]):
     def __init__(self) -> None:
         def updateReadOnly(func: IFunction[ISortedTuple[T]]) -> None: self.__readOnly = func
         def updateCursorProvider(func: IFunction[IReadOnlyLinkedCursorProvider[T]]) -> None: self.__cursorProvider = func
@@ -1433,7 +1258,7 @@ class SortedCollection[T: SupportsEqualityAndRichComparison](_SortedList[T], _Ar
     def _GetCursorProvider(self) -> IFunction[IReadOnlyLinkedCursorProvider[T]]: return self.__cursorProvider
     
     @final
-    def AsImmutable(self) -> ITuple[T]: return self._GetCollectionViewMonitor().GetImmutableView()
+    def AsImmutable(self) -> ISortedTuple[T]: return self._GetInnerCollectionViewMonitor().GetImmutableView()
     @final
     def AsReadOnly(self) -> ISortedTuple[T]: return self.__readOnly.GetValue()
     
@@ -1453,7 +1278,21 @@ class List[T](ArrayBase[T, IList[T]], Collection[T], ICursorProvider[T]):
 
     @final
     def _GetCursorProvider(self) -> IFunction[ILinkedCursorProvider[T]]: return self.__cursorProvider
-class SortedList[T: SupportsEqualityAndRichComparison](_ArrayAbstract[T, ISortedList[T]], SortedCollection[T]):
+
+class DefaultSortedCollection[T: SupportsEqualityAndRichComparison](GenericManagedCollectionBase[T, ISortedCollectionRegistryProvider[T], ISortedCollectionViewMonitor[T]], ISortedTuple[T]):
+
+    @final
+    def _AsRegistries(self, registryProvider: ISortedCollectionRegistryProvider[T]) -> ICollectionRegistries: return registryProvider.GetRegistries()
+    
+    @final
+    def _AsCollectionViewMonitor(self, registryProvider: ISortedCollectionRegistryProvider[T]) -> ISortedCollectionViewMonitor[T]: return registryProvider.GetMonitor()
+    @final
+    def _AsMonitor(self, monitor: ICollectionViewMonitor[T]) -> ICollectionViewMonitor[T]: return monitor
+
+    @final
+    def _CreateRegistryProvider(self) -> ISortedCollectionRegistryProvider[T]: return SortedCollectionRegistryProvider[T](self)
+
+class SortedList[T: SupportsEqualityAndRichComparison](_ArrayBaseAbstract[T, ISortedList[T], ISortedCollectionRegistryProvider[T], ISortedCollectionViewMonitor[T]], SortedCollection[T], DefaultSortedCollection[T]):
     def __init__(self) -> None: super().__init__()
     
     @final

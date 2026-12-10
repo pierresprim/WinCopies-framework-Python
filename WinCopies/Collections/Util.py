@@ -3,7 +3,7 @@ from typing import overload, Callable, NoReturn, SupportsIndex
 
 from WinCopies import Not
 from WinCopies.Collections import ReadOnlyArray, Generator, DuplicateKeyError
-from WinCopies.Delegates import Compare
+from WinCopies.Delegates import CompareEquality
 from WinCopies.String import StringifyIfNone
 from WinCopies.Typing import INullable, InvalidOperationError, GetNullable, GetNullValue
 from WinCopies.Typing.Comparison import HashableProtocol
@@ -233,23 +233,27 @@ def SliceToPenultimate[T](l: MutableSequence[T]|Sequence[T]) -> MutableSequence[
     return l[:-1]
 
 def GetIndexOf[T](l: Sequence[T], value: T, i: int = 0, length: int|None = None, predicate: EqualityComparison[T]|None = None) -> DualNullableValueInfo[int, int]|None:
-    def getReturnValue(value: int|None, info: int) -> DualNullableValueInfo[int, int]: return CreateDualNullableValueInfo(value, info)
-    def getNullValue(length: int) -> DualNullableValueInfo[int, int]: return getReturnValue(None, length)
+    def validate(length: int|None, listLength: int) -> int|None: return listLength if length is None else (None if _Outside(0, length, listLength) else length) 
     
-    def validate(length: int|None, listLength: int) -> int|None: return listLength if length is None else (None if _Outside(0, length, listLength) else length)
-    
-    if (length := validate(length, len(l))) is None: return None
-    
-    if length == 0 or i < 0: return getNullValue(length)
-    
-    if predicate is None: predicate = Compare
-    
-    while i < length:
-        if predicate(l[i], value): return getReturnValue(i, length)
+    def getIndexOf(length: int) -> DualNullableValueInfo[int, int]:
+        def getReturnValue(value: int|None) -> DualNullableValueInfo[int, int]: return CreateDualNullableValueInfo(value, length)
+        def getNullValue() -> DualNullableValueInfo[int, int]: return getReturnValue(None)
 
-        i += 1
+        nonlocal i
+        nonlocal predicate
+        
+        if length == 0 or i < 0: return getNullValue()
+        
+        if predicate is None: predicate = CompareEquality
+        
+        while i < length:
+            if predicate(l[i], value): return getReturnValue(i)
+
+            i += 1
+        
+        return getNullValue()
     
-    return getNullValue(length)
+    return None if (length := validate(length, len(l))) is None else getIndexOf(length)
 
 def IndexOf[T](l: Sequence[T], value: T, predicate: EqualityComparison[T]|None = None) -> int|None:
     result: DualNullableValueInfo[int, int]|None = GetIndexOf(l, value, predicate = predicate)
@@ -265,9 +269,24 @@ def GetIndexOfSequence[T](l: Sequence[T], values: Sequence[T], i: int = 0) -> tu
     def getResult(result: int|None) -> tuple[int|None, int, int]: return (result, length, valuesLength)
 
     if length == 0 or valuesLength == 0 or valuesLength > length: return getResult(None)
+    
+    if valuesLength == 1:
+        result: DualNullableValueInfo[int, int]|None = GetIndexOf(l, values[0])
+        
+        if result is None: raise NotImplementedError() # Should not end up here
+        
+        return (result.GetKey(), result.GetValue(), valuesLength)
+    
+    j: int = 0
 
-    while i <= length - valuesLength:
-        if all(Compare(l[i + j], values[j]) for j in range(valuesLength)): return getResult(i)
+    while i < length:
+        if l[i] == values[j]:
+            j += 1
+
+            if j == valuesLength: return getResult(i)
+        
+        else:
+            j = 0
 
         i += 1
     
@@ -285,7 +304,7 @@ def ContainsMultipleTimes[T](l: Sequence[T], value: T, i: int = 0, length: int|N
     
     if index is None: return (None, None, length)
     
-    result = GetIndexOf(l, value, index + 1, length)
+    result = GetIndexOf(l, value, index + 1, length - 1 - (index - i))
     
     return None if result is None else (result.GetKey() is not None, result.GetKey(), result.GetValue())
 
@@ -313,13 +332,15 @@ def ContainsOne[T](l: Sequence[T], value: T) -> INullable[bool]|None:
     return GetNullValue() if _result is None else GetNullable(_result)
 
 def ContainsSequenceMultipleTimes[T](l: Sequence[T], values: Sequence[T], i: int = 0) -> tuple[bool|None, int|None, int, int]:
-    initialResult, length, valuesLength = GetIndexOfSequence(l, values, i)
+    result: tuple[int|None, int, int] = GetIndexOfSequence(l, values, i)
     
-    if initialResult is None: return (None, None, length, valuesLength)
+    initialResult: int|None = result[0]
+
+    if initialResult is None: return (None, None, result[1], result[2])
     
-    result, length, valuesLength = GetIndexOfSequence(l, values, initialResult + valuesLength)
+    result = GetIndexOfSequence(l, values, initialResult + 1)
     
-    return (result is not None, initialResult, length, valuesLength)
+    return (result[0] is not None, initialResult, result[1], result[2])
 def ContainsMultipleSequences[T](l: Sequence[T], values: Sequence[T]) -> bool|None:
     return ContainsSequenceMultipleTimes(l, values)[0]
 
