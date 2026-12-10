@@ -1,24 +1,37 @@
 """
-Unit tests for indexable collections (WinCopies.Collections.Abstraction.Collection).
+Unit tests for indexable collections (WinCopies.Collections.Abstraction.Collection), for the immutable
+tuples and ToImmutable (WinCopies.Collections.Extensions), and for the searches of
+WinCopies.Collections.Util.
 
 These tests use CPython's own list as the oracle: for every operation they
 compare the framework's result against the same operation applied to a plain
 list. Expected values are therefore never spelled out by hand, which keeps the
-suite honest about slice and index semantics as it grows.
+suite honest about slice and index semantics as it grows. The immutable tuples
+and the searches take the Python tuple for theirs.
 """
 
 import unittest
 
-from collections.abc import Iterable, Sequence, MutableSequence
+from collections.abc import Callable, Iterable, Iterator, Sequence, MutableSequence
+from contextlib import ExitStack
+from itertools import chain, product
+from typing import Any
+from unittest import mock
+
+import WinCopies.Collections.Extensions as Extensions
+import WinCopies.Collections.Util as Util
 
 from WinCopies.Collections import ReadOnlyArray
-from WinCopies.Collections.Abstraction.Collection import CreateList, CreateSizedList
-from WinCopies.Collections.Extensions import ITuple, IList
+from WinCopies.Collections.Abstraction.Collection import Tuple, CreateTuple, CreateEquatableTuple, CreateHashableTuple, CreateArray, CreateList, CreateSizedList, CreateSortedList
+from WinCopies.Collections.Extensions import ITuple, IList, ISortedTuple, ImmutableTuple, ImmutableEquatableTuple
 from WinCopies.Collections.Iteration import Select
 from WinCopies.Collections.Range import SetValues
-from WinCopies.Collections.Util import MakeSequence, CreateSequence, CreateTuple, CreateList as CreatePyList
+from WinCopies.Collections.Util import MakeSequence, CreateSequence, CreateTuple as CreatePyTuple, CreateList as CreatePyList
+from WinCopies.Delegates import Compare
 from WinCopies.String import StringifyIfNone
-from WinCopies.Typing.Delegate import IndexedValueAction
+from WinCopies.Typing import INullable
+from WinCopies.Typing.Delegate import Method, IndexedValueAction
+from WinCopies.Typing.Pairing import DualNullableValueInfo
 
 _SOURCE: Sequence[int] = (0, 1, 2, 3, 4)
 
@@ -26,7 +39,7 @@ def _create(items: ReadOnlyArray[int]|None = None) -> IList[int]:
     return CreateList(_SOURCE if items is None else items)
 
 def _dump[T](items: ITuple[T]) -> ReadOnlyArray[T]:
-    return CreateTuple(Select(range(items.GetCount()), items.GetAt))
+    return CreatePyTuple(Select(range(items.GetCount()), items.GetAt))
 
 def _format(key: slice) -> str:
     return f"[{StringifyIfNone(key.start)}:{StringifyIfNone(key.stop)}{StringifyIfNone(key.step, ':')}]"
@@ -83,7 +96,7 @@ class TestReversedView(unittest.TestCase):
 
     def __assertInserted(self, count: int, action: IndexedValueAction[IList[int]], expected: IndexedValueAction[MutableSequence[int]]) -> None:
         for size in (0, 1, 3, 5):
-            source: ReadOnlyArray[int] = CreateTuple(range(size))
+            source: ReadOnlyArray[int] = CreatePyTuple(range(size))
 
             for index in range(size + 1):
                 with self.subTest(size = size, index = index, count = count):
@@ -95,7 +108,7 @@ class TestReversedView(unittest.TestCase):
 
                     expected(index, reference)
 
-                    self.assertEqual(_dump(collection), CreateTuple(reversed(reference)))
+                    self.assertEqual(_dump(collection), CreatePyTuple(reversed(reference)))
 
     def test_try_insert_at_every_position(self) -> None:
         def insert(index: int, reference: MutableSequence[int]) -> None: reference.insert(index, 99)
@@ -342,5 +355,524 @@ class TestEmptyRange(unittest.TestCase):
         collection.InsertValues(0)
 
         self.assertEqual(_dump(collection), _SOURCE)
+
+_TUPLE_CONTENTS: Sequence[ReadOnlyArray[int]] = ((), (1,), (1, 2), (1, 2, 1, 3), (1, 1, 2, 3), (0, 1, 2, 3, 4))
+"""The items of the immutable tuples: none, one and several, with an item that comes back, so that its
+first and last occurrences differ."""
+_SORTED_CONTENTS: Sequence[ReadOnlyArray[int]] = ((), (1,), (1, 1), (1, 1, 2, 3), (1, 2, 2, 2, 3), (0, 1, 2, 3, 4))
+"""The items of the sorted immutable tuples, ties included."""
+_VALUES: range = range(-1, 6)
+"""The values sought in the immutable tuples: each of their items, and one beyond each end."""
+
+type _Immutable = tuple[str, Any, ReadOnlyArray[int], bool|None]
+
+def _sorted(items: ReadOnlyArray[int]) -> ISortedTuple[int]:
+    return CreateSortedList(items).ToImmutable(base = False)
+
+def _immutableTuples() -> Iterator[_Immutable]:
+    """Every immutable tuple at hand, with the items that it reads and, for a sorted one, whether they
+    descend: each type built on its items, and as the reversed form of a tuple built on them backwards.
+    The reversed form of a sorted tuple descends."""
+
+    for name, create in (("ImmutableTuple", ImmutableTuple[int]), ("ImmutableEquatableTuple", ImmutableEquatableTuple[int])):
+        for items in _TUPLE_CONTENTS:
+            yield (f"{name}{items}", create(items), items, None)
+            yield (f"{name}{items[::-1]}.AsReversed()", create(items[::-1]).AsReversed(), items, None)
+
+    for items in _SORTED_CONTENTS:
+        yield (f"SortedImmutableTuple{items}", _sorted(items), items, False)
+        yield (f"SortedImmutableTuple{items}.AsReversed()", _sorted(items).AsReversed(), items[::-1], True)
+
+def _slices(tuples: Iterable[_Immutable]) -> Iterator[_Immutable]:
+    """The slices of the given tuples by every key of _KEYS, each with the items of Python's slice. A
+    negative step runs the other way: it turns an ascending sorted tuple into a descending one, and the
+    reverse."""
+
+    for name, items, expected, descending in tuples:
+        for key in _KEYS:
+            yield (f"{name}{_format(key)}", items.SliceAt(key), expected[key], None if descending is None else descending != (key.step is not None and key.step < 0))
+
+def _everyImmutableTuple() -> Iterator[_Immutable]:
+    return chain(_immutableTuples(), _slices(_immutableTuples()))
+
+def _kind(items: object) -> type[object]:
+    return type(items)
+
+def _equal(x: int, y: int) -> bool:
+    return x == y
+
+def _tenfold(item: int) -> int:
+    return item * 10
+
+def _run(bench: type[unittest.TestCase], name: str, failfast: bool = False) -> unittest.TestResult:
+    """Runs a bench into a result of its own. A run that only has to show the bench falls stops at its
+    first failure."""
+
+    result: unittest.TestResult = unittest.TestResult()
+
+    result.failfast = failfast
+
+    bench(name).run(result)
+
+    return result
+
+def _assertFalls(testCase: unittest.TestCase, bench: type[unittest.TestCase], name: str, *patches: Any) -> None:
+    """Checks that a bench passes on the intact tree, and fails on the tree that the patches rebuild. It
+    must fail by an assertion: an error could come from the rebuilding rather than from the bench."""
+
+    testCase.assertTrue(_run(bench, name).wasSuccessful(), f"{name} is expected to pass on the intact tree")
+
+    with ExitStack() as stack:
+        for patch in patches: stack.enter_context(patch)
+
+        broken: unittest.TestResult = _run(bench, name, True)
+
+    testCase.assertEqual(len(broken.errors), 0, f"{name} raised on the rebuilt defect")
+    testCase.assertGreater(len(broken.failures), 0, f"{name} did not fall on the rebuilt defect")
+
+class TestAnImmutableTupleReadsLikeAPythonTuple(unittest.TestCase):
+    """The immutable tuples, on the oracle of the Python tuple that each should read: the three types, in
+    both orders, and their slices by every key of _KEYS.
+
+    D-150 lived in the reversed form, which shared the items of its source and translated the index only
+    in TryGetValue (Immuabilité 6.1 §6.2). Enumeration and GetAt were right; indexing, slicing, the
+    string, the searches, the equality and the immutable copy read the order of the source, and the
+    reversed form of a slice was its whole parent. Since 4c18c502, each tuple holds its items in its own
+    order (Immuabilité 6.2 §2).
+
+    D-151, the reversed form and the plain copy built before anyone asks for them, has no bench: only a
+    count of the tuples built would show it, and these benches count no internal work."""
+
+    def __assertReads(self, items: Any, expected: ReadOnlyArray[int]) -> None:
+        count: int = len(expected)
+
+        self.assertEqual(items.GetCount(), count)
+        self.assertEqual(CreatePyTuple(items), expected)
+        self.assertEqual(_dump(items), expected)
+
+        for index in range(-count, count): self.assertEqual(items[index], expected[index], f"[{index}]")
+        for key in _KEYS: self.assertEqual(CreatePyTuple(items[key]), expected[key], _format(key))
+        for value in _VALUES: self.assertEqual(items.Contains(value), value in expected, f"Contains({value})")
+
+    def test_indexing_enumeration_and_slicing_match_python(self) -> None:
+        for name, items, expected, _ in _everyImmutableTuple():
+            with self.subTest(carrier = name): self.__assertReads(items, expected)
+
+    def test_a_slice_is_a_tuple_of_the_same_type(self) -> None:
+        for name, items, _, _ in _immutableTuples():
+            for key in _KEYS:
+                with self.subTest(carrier = name, key = _format(key)): self.assertIs(_kind(items.SliceAt(key)), _kind(items))
+
+    def test_the_reversed_form_reads_backwards_and_has_this_tuple_for_its_own(self) -> None:
+        for name, items, expected, _ in _everyImmutableTuple():
+            with self.subTest(carrier = name):
+                reversedForm: Any = items.AsReversed()
+
+                self.assertIs(_kind(reversedForm), _kind(items))
+                self.assertIs(items.AsReversed(), reversedForm)
+                self.assertIs(reversedForm.AsReversed(), items)
+
+                self.__assertReads(reversedForm, expected[::-1])
+
+    def test_the_string_is_that_of_a_tuple_built_on_the_same_items(self) -> None:
+        """The format of the string is not settled (Immuabilité 6.1 §4.5): only the order is checked."""
+
+        for name, items, expected, _ in _everyImmutableTuple():
+            with self.subTest(carrier = name): self.assertEqual(items.ToString(), ImmutableTuple[int](expected).ToString())
+
+    def test_a_search_answers_the_index_that_GetAt_reads(self) -> None:
+        """FindLastIndex counts from the start, as Pierre settled for every family (D-152), so that
+        GetAt(FindLastIndex(x)) reads x. A sorted tuple searches by bisection when no predicate is given,
+        and item by item otherwise: both ways are run."""
+
+        for name, items, expected, _ in _everyImmutableTuple():
+            for value in _VALUES:
+                first, last = (expected.index(value), len(expected) - 1 - expected[::-1].index(value)) if value in expected else (-1, -1)
+
+                for predicate in (None, _equal):
+                    with self.subTest(carrier = name, value = value, predicate = predicate is not None):
+                        self.assertEqual(items.FindFirstIndex(value, predicate), first)
+                        self.assertEqual(items.FindLastIndex(value, predicate), last)
+
+    def test_a_sorted_tuple_bisects_in_its_own_order(self) -> None:
+        """An ascending tuple bounds a value by the items below it on the left, and by the items not above
+        it on the right; a descending one, by the items above it, then by the items not below it. Its
+        slices by a negative step run the other way. TryBisectWithKey runs with a key that keeps the
+        order."""
+
+        for name, items, expected, descending in _everyImmutableTuple():
+            if descending is None: continue
+
+            for value in _VALUES:
+                left: int = sum(1 for item in expected if (item > value if descending else item < value))
+                right: int = sum(1 for item in expected if (item >= value if descending else item <= value))
+
+                for isRight, bound in ((False, left), (True, right)):
+                    with self.subTest(carrier = name, value = value, right = isRight):
+                        for result in (items.TryBisect(value, isRight), items.TryBisectWithKey(value * 10, _tenfold, isRight)):
+                            self.assertEqual((result.GetKey(), result.GetValue()), (bound, value in expected))
+
+    def test_an_equatable_tuple_equals_the_same_items_in_the_same_order(self) -> None:
+        for name, items, expected, _ in _everyImmutableTuple():
+            if _kind(items) is not ImmutableEquatableTuple: continue
+
+            for label, other, equal in (("ImmutableEquatableTuple", ImmutableEquatableTuple[int](expected), True),
+                                 ("EquatableTuple", CreateEquatableTuple(expected), True),
+                                 ("the items backwards", ImmutableEquatableTuple[int](expected[::-1]), expected == expected[::-1]),
+                                 ("one item more", ImmutableEquatableTuple[int](expected + (9,)), False)):
+                with self.subTest(carrier = name, other = label):
+                    self.assertEqual(items.Equals(other), equal)
+                    self.assertEqual(other.Equals(items), equal)
+
+    def test_an_immutable_tuple_is_its_own_immutable_form(self) -> None:
+        """An immutable tuple is its own read-only and immutable views. An equatable or a sorted one is
+        also its own immutable form of its kind, and builds its plain ImmutableTuple, in its own order, at
+        the first ToImmutable, then gives it back every time (Immuabilité 6.2 §2)."""
+
+        for name, items, expected, _ in _everyImmutableTuple():
+            with self.subTest(carrier = name):
+                self.assertIs(items.AsReadOnly(), items)
+                self.assertIs(items.AsImmutable(), items)
+
+                if _kind(items) is ImmutableTuple: self.assertIs(items.ToImmutable(), items)
+                else:
+                    self.assertIs(items.ToImmutable(base = False), items)
+
+                    immutable: Any = items.ToImmutable()
+
+                    self.assertIs(_kind(immutable), ImmutableTuple)
+                    self.assertEqual(CreatePyTuple(immutable), expected)
+                    self.assertIs(items.ToImmutable(), immutable)
+
+def _families() -> Iterator[tuple[str, Any, Method[Any]|None]]:
+    """A collection of each indexable family at hand, with a change that its immutable copy must not see,
+    or None if it cannot change. A tuple over a Python list sees the list change."""
+
+    source: list[int] = [0, 1, 2]
+
+    yield ("a tuple over a list", CreateTuple(source), lambda _: source.append(3))
+    yield ("a tuple over a tuple", CreateTuple((0, 1, 2)), None)
+    yield ("an equatable tuple", CreateEquatableTuple((0, 1, 2)), None)
+    yield ("a hashable tuple", CreateHashableTuple((0, 1, 2)), None)
+    yield ("an array", CreateArray([0, 1, 2]), lambda array: array.SetAt(0, 9))
+    yield ("a list", CreateList([0, 1, 2]), lambda items: items.Add(3))
+    yield ("a sized list", CreateSizedList([0, 1, 2]), lambda items: items.SetAt(0, 9))
+    yield ("a sorted list", CreateSortedList([2, 0, 1]), lambda items: items.Add(3))
+    yield ("the reversed form of an array", CreateArray([0, 1, 2]).AsReversed(), lambda array: array.SetAt(0, 9))
+    yield ("the reversed form of a list", CreateList([0, 1, 2]).AsReversed(), lambda items: items.Add(3))
+    yield ("the reversed form of a sorted list", CreateSortedList([0, 1, 2]).AsReversed(), lambda items: items.Add(3))
+
+class TestToImmutableCopiesWhatTheCollectionReads(unittest.TestCase):
+    """ToImmutable on the indexable families (dc89efa3): an ImmutableTuple of what the collection reads, in
+    the order in which it reads it, that a later change of the collection does not reach, while a new
+    ToImmutable sees it (Immuabilité Roadmap §3 and §4)."""
+
+    def test_on_every_family(self) -> None:
+        for name, collection, change in _families():
+            with self.subTest(collection = name):
+                expected: ReadOnlyArray[int] = CreatePyTuple(collection)
+                immutable: Any = collection.ToImmutable()
+
+                self.assertIs(_kind(immutable), ImmutableTuple)
+                self.assertEqual(CreatePyTuple(immutable), expected)
+
+                if change is None: continue
+
+                change(collection)
+
+                self.assertNotEqual(CreatePyTuple(collection), expected)
+                self.assertEqual(CreatePyTuple(immutable), expected)
+                self.assertEqual(CreatePyTuple(collection.ToImmutable()), CreatePyTuple(collection))
+
+    def test_an_equatable_collection_also_gives_an_immutable_equatable_tuple(self) -> None:
+        for name, collection in (("an equatable tuple", CreateEquatableTuple((0, 1, 2))), ("a hashable tuple", CreateHashableTuple((0, 1, 2)))):
+            with self.subTest(collection = name):
+                immutable: Any = collection.ToImmutable(base = False)
+
+                self.assertIs(_kind(immutable), ImmutableEquatableTuple)
+                self.assertEqual(CreatePyTuple(immutable), (0, 1, 2))
+                self.assertTrue(immutable.Equals(collection))
+
+    def test_a_sorted_list_also_gives_a_sorted_immutable_tuple_in_its_own_order(self) -> None:
+        """The reversed form of a sorted list descends, and so does its sorted copy, which bisects in its
+        own order: the left and right bounds of 0, 1 and 2."""
+
+        for name, collection, expected, bounds in (("a sorted list", CreateSortedList([2, 0, 1]), (0, 1, 2), (0, 1, 1, 2, 2, 3)),
+                                                   ("the reversed form of a sorted list", CreateSortedList([2, 0, 1]).AsReversed(), (2, 1, 0), (2, 3, 1, 2, 0, 1))):
+            with self.subTest(collection = name):
+                immutable: Any = collection.ToImmutable(base = False)
+
+                self.assertIsInstance(immutable, ISortedTuple)
+                self.assertIs(immutable.ToImmutable(base = False), immutable)
+                self.assertEqual(CreatePyTuple(immutable), expected)
+                self.assertEqual(CreatePyTuple(immutable.TryBisect(value, right).GetKey() for value in (0, 1, 2) for right in (False, True)), bounds)
+
+    def test_a_tuple_over_a_python_tuple_shares_it(self) -> None:
+        """A tuple of the framework over a Python tuple is immutable in fact: its immutable copy is built
+        on the same tuple (Immuabilité Roadmap §4)."""
+
+        items: ReadOnlyArray[int] = (0, 1, 2)
+
+        self.assertIs(CreateTuple(items).ToImmutable().AsSequence(), items)
+
+class TestTheImmutableTupleBenchesCanFail(unittest.TestCase):
+    """The benches of the immutable tuples and of ToImmutable, run against rebuilt defects: green on the
+    intact tree, red on the rebuilt one. Each defect is rebuilt alone, where the code looks it up."""
+
+    def __assertFalls(self, bench: type[unittest.TestCase], names: Iterable[str], *patches: Any) -> None:
+        for name in names:
+            with self.subTest(bench = name): _assertFalls(self, bench, name, *patches)
+
+    def test_the_benches_fall_when_the_reversed_form_shares_the_items_of_its_source(self) -> None:
+        """D-150, as at ca6b78c8: the reversed form holds the items of its source, in their order, and only
+        TryGetValue translates the index."""
+
+        def toReversed(self: Any, items: Any) -> Any:
+            reversedForm: Any = type(self)(self._GetItems(), self)
+
+            reversedForm.translates = True
+
+            return reversedForm
+
+        tryGetValue: Callable[[Any, int], Any] = getattr(Extensions.ImmutableTupleBase, "TryGetValue")
+
+        def translate(self: Any, key: int) -> Any: return tryGetValue(self, self.GetCount() - 1 - key if getattr(self, "translates", False) and self.ValidateIndex(key) else key)
+
+        self.__assertFalls(TestAnImmutableTupleReadsLikeAPythonTuple,
+                           ("test_indexing_enumeration_and_slicing_match_python", "test_the_reversed_form_reads_backwards_and_has_this_tuple_for_its_own",
+                            "test_the_string_is_that_of_a_tuple_built_on_the_same_items", "test_a_search_answers_the_index_that_GetAt_reads",
+                            "test_a_sorted_tuple_bisects_in_its_own_order", "test_an_equatable_tuple_equals_the_same_items_in_the_same_order",
+                            "test_an_immutable_tuple_is_its_own_immutable_form"),
+                           *(mock.patch.object(cls, "_ToReversed", toReversed) for cls in (ImmutableTuple, ImmutableEquatableTuple, type(_sorted(())))),
+                           mock.patch.object(Extensions.ImmutableTupleBase, "TryGetValue", translate))
+
+    def test_the_benches_fall_when_the_reversed_form_of_a_slice_is_that_of_its_parent(self) -> None:
+        """D-150, as at ca6b78c8: the slice of an ImmutableTuple took the reversed form of its parent for
+        its own."""
+
+        def sliceAt(self: Any, key: slice) -> Any: return ImmutableTuple[Any](self.AsSequence()[key], self.AsReversed())
+
+        self.__assertFalls(TestAnImmutableTupleReadsLikeAPythonTuple, ("test_the_reversed_form_reads_backwards_and_has_this_tuple_for_its_own",), mock.patch.object(ImmutableTuple, "SliceAt", sliceAt))
+
+    def test_the_benches_fall_when_a_descending_tuple_bisects_as_though_it_ascended(self) -> None:
+        def tryBisect(self: Any, bisect: Callable[[Any, bool], Any], right: bool) -> Any: return bisect(self.AsSequence(), right)
+
+        self.__assertFalls(TestAnImmutableTupleReadsLikeAPythonTuple, ("test_a_search_answers_the_index_that_GetAt_reads", "test_a_sorted_tuple_bisects_in_its_own_order"),
+                           mock.patch.object(type(_sorted(())), "_SortedImmutableTuple__TryBisect", tryBisect))
+
+    def test_the_benches_fall_when_a_slice_by_a_negative_step_keeps_the_direction_of_its_tuple(self) -> None:
+        def sliceAt(self: Any, key: slice) -> Any: return type(self)(self.AsSequence()[key], None, getattr(self, "_SortedImmutableTuple__descending"))
+
+        self.__assertFalls(TestAnImmutableTupleReadsLikeAPythonTuple, ("test_a_search_answers_the_index_that_GetAt_reads", "test_a_sorted_tuple_bisects_in_its_own_order"),
+                           mock.patch.object(type(_sorted(())), "SliceAt", sliceAt))
+
+    def test_the_benches_fall_when_FindLastIndex_answers_the_index_in_the_reversed_order(self) -> None:
+        """D-152 in the immutable tuples: the index found from the end, not brought back to the start."""
+
+        def findLastIndex(items: Any, item: Any, predicate: Any) -> int: return next((index for index, current in enumerate(reversed(items)) if (Compare if predicate is None else predicate)(current, item)), -1)
+
+        self.__assertFalls(TestAnImmutableTupleReadsLikeAPythonTuple, ("test_a_search_answers_the_index_that_GetAt_reads",), mock.patch.object(Extensions, "_FindLastIndex", findLastIndex))
+
+    def test_the_benches_fall_when_ToImmutable_builds_a_new_tuple_at_each_call(self) -> None:
+        def toImmutable(self: Any) -> Any: return ImmutableTuple[Any](self.AsSequence())
+
+        self.__assertFalls(TestAnImmutableTupleReadsLikeAPythonTuple, ("test_an_immutable_tuple_is_its_own_immutable_form",), mock.patch.object(ImmutableEquatableTuple, "_ToImmutable", toImmutable))
+
+    def test_the_benches_fall_when_the_copy_shares_the_list_under_a_tuple(self) -> None:
+        def toImmutable(self: Any) -> Any: return ImmutableTuple[Any](self.AsSequence())
+
+        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_on_every_family",), mock.patch.object(Tuple, "ToImmutable", toImmutable))
+
+    def test_the_benches_fall_when_a_tuple_over_a_python_tuple_copies_it(self) -> None:
+        def toImmutable(self: Any) -> Any: return ImmutableTuple[Any](CreatePyTuple(CreatePyList(self.AsSequence())))
+
+        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_tuple_over_a_python_tuple_shares_it",), mock.patch.object(Tuple, "ToImmutable", toImmutable))
+
+    def test_the_benches_fall_when_the_copy_of_a_reversed_form_reads_its_source(self) -> None:
+        def toImmutable(self: Any) -> Any: return ImmutableTuple[Any](CreatePyTuple(self.AsReversed()))
+
+        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_on_every_family",), mock.patch.object(type(CreateList([0]).AsReversed()), "ToImmutable", toImmutable))
+
+_NAN: float = float("nan")
+
+_SEARCHED: Sequence[ReadOnlyArray[float]] = ((), (1,), (1, 1), (0, 1, 2), (1, 1, 2), (1, 2, 1), (5, 7), (5, 7, 5), (1, 1, 1), (1, 1, 1, 1), (1, 1, 1, 2), (_NAN, 1, _NAN))
+"""The sequences searched, with the cases of Immuabilité 6.1 §5, and a NaN, which equals nothing but is
+itself: list.index finds it, comparing by identity before equality, and so must the searches."""
+_SOUGHT: ReadOnlyArray[float] = (0, 1, 2, 5, 7, 9, _NAN)
+_SUBSEQUENCES: Sequence[ReadOnlyArray[float]] = CreateSequence(chain.from_iterable(product((1, 2, 5, 7, _NAN), repeat = length) for length in (1, 2, 3)))
+"""Every sequence of one to three values drawn from the items searched, NaN included."""
+
+def _indexOf(items: ReadOnlyArray[float], value: float, start: int, stop: int) -> int|None:
+    try: return items.index(value, start, stop)
+    except ValueError: return None
+
+def _indexOfSequence(items: ReadOnlyArray[float], values: ReadOnlyArray[float], start: int) -> int|None:
+    """The first position from start where the items, sliced to the length of the values, equal them, as
+    Python compares two tuples: by identity before equality."""
+
+    return next((index for index in range(start, len(items) - len(values) + 1) if items[index:index + len(values)] == values), None)
+
+def _pair(result: DualNullableValueInfo[int, int]|None) -> tuple[int|None, int]|None:
+    return None if result is None else (result.GetKey(), result.GetValue())
+
+def _value(result: INullable[bool]|None) -> bool|str|None:
+    return None if result is None else (result.GetValue() if result.HasValue() else "null")
+
+def _invert(answer: bool|None) -> bool|None:
+    return None if answer is None else not answer
+
+class TestTheSearchesOfUtilMatchPython(unittest.TestCase):
+    """GetIndexOf, GetIndexOfSequence and the searches built on them (WinCopies.Collections.Util), on the
+    oracle of the Python tuple. They had no bench, and nothing outside Util calls them. Immuabilité 6.1
+    §5 found four defects in them, corrected by ed31bccf and 61e72af7: GetIndexOfSequence ignored its
+    start for a single value, answered the end of the sequence rather than its start for several, and
+    did not compare the current item again with the first value after a mismatch; ContainsMultipleTimes
+    took the end of the search for a count of items. Pierre settled two answers then: the start of the
+    sequence, and occurrences that do not overlap."""
+
+    def test_GetIndexOf_finds_a_value_between_a_start_and_an_end(self) -> None:
+        for items in _SEARCHED:
+            count: int = len(items)
+
+            for value in _SOUGHT:
+                with self.subTest(items = items, value = value):
+                    self.assertEqual(Util.IndexOf(items, value), _indexOf(items, value, 0, count))
+
+                    for start in range(count + 1):
+                        for length in (None, *range(count + 1)):
+                            stop: int = count if length is None else length
+
+                            self.assertEqual(_pair(Util.GetIndexOf(items, value, start, length)), (_indexOf(items, value, start, stop), stop), f"from {start} to {length}")
+
+    def test_GetIndexOfSequence_answers_where_the_sequence_starts(self) -> None:
+        for items in _SEARCHED:
+            for values in _SUBSEQUENCES:
+                with self.subTest(items = items, values = values):
+                    self.assertEqual(Util.IndexOfSequence(items, values), _indexOfSequence(items, values, 0))
+
+                    for start in range(len(items) + 1): self.assertEqual(Util.GetIndexOfSequence(items, values, start), (_indexOfSequence(items, values, start), len(items), len(values)), f"from {start}")
+
+    def test_a_value_is_found_once_or_more_between_a_start_and_an_end(self) -> None:
+        for items in _SEARCHED:
+            count: int = len(items)
+
+            for value in _SOUGHT:
+                with self.subTest(items = items, value = value):
+                    occurrences: int = items.count(value)
+
+                    self.assertEqual(_value(Util.ContainsMultiple(items, value)), occurrences > 1 if occurrences > 0 else "null")
+                    self.assertEqual(_value(Util.ContainsOne(items, value)), occurrences == 1 if occurrences > 0 else "null")
+
+                    for start in range(count + 1):
+                        for length in (None, *range(count + 1)):
+                            stop: int = count if length is None else length
+                            first: int|None = _indexOf(items, value, start, stop)
+                            second: int|None = None if first is None else _indexOf(items, value, first + 1, stop)
+                            answer: bool|None = None if first is None else second is not None
+
+                            self.assertEqual(Util.ContainsMultipleTimes(items, value, start, length), (answer, second, stop), f"from {start} to {length}")
+                            self.assertEqual(Util.ContainsOnlyOne(items, value, start, length), (_invert(answer), second, stop), f"from {start} to {length}")
+
+    def test_a_sequence_is_found_once_or_more_without_overlapping(self) -> None:
+        for items in _SEARCHED:
+            for values in _SUBSEQUENCES:
+                with self.subTest(items = items, values = values):
+                    for start in range(len(items) + 1):
+                        first: int|None = _indexOfSequence(items, values, start)
+                        answer: bool|None = None if first is None else _indexOfSequence(items, values, first + len(values)) is not None
+
+                        self.assertEqual(Util.ContainsSequenceMultipleTimes(items, values, start), (answer, first, len(items), len(values)), f"from {start}")
+                        self.assertEqual(Util.ContainsOnlyOneSequence(items, values, start), (_invert(answer), first, len(items), len(values)), f"from {start}")
+
+                        if start == 0: self.assertEqual(Util.ContainsMultipleSequences(items, values), answer)
+
+def _getIndexOfSequence(*, ignoresTheStart: bool = False, answersTheEnd: bool = False, forgetsTheCurrentItem: bool = False, comparesByEquality: bool = False) -> Callable[..., tuple[int|None, int, int]]:
+    """GetIndexOfSequence with one of the causes of Immuabilité 6.1 §5, as at 439a3ecf: a single value
+    sought from the start of the sequence; the index of the last value answered; the single pass that
+    forgot the current item after a mismatch; the == of that version, which does not find a NaN."""
+
+    def equal(x: Any, y: Any) -> bool: return x == y if comparesByEquality else Compare(x, y)
+
+    def getIndexOfSequence(l: ReadOnlyArray[Any], values: ReadOnlyArray[Any], i: int = 0) -> tuple[int|None, int, int]:
+        length: int = len(l)
+        valuesLength: int = len(values)
+
+        def getResult(index: int|None) -> tuple[int|None, int, int]: return (None if index is None else (index + valuesLength - 1 if answersTheEnd else index), length, valuesLength)
+
+        if length == 0 or valuesLength == 0 or valuesLength > length: return getResult(None)
+
+        if ignoresTheStart and valuesLength == 1: i = 0
+
+        if forgetsTheCurrentItem:
+            j: int = 0
+
+            while i < length:
+                if equal(l[i], values[j]):
+                    j += 1
+
+                    if j == valuesLength: return getResult(i - valuesLength + 1)
+                else: j = 0
+
+                i += 1
+
+            return getResult(None)
+
+        while i <= length - valuesLength:
+            if all(equal(l[i + j], values[j]) for j in range(valuesLength)): return getResult(i)
+
+            i += 1
+
+        return getResult(None)
+
+    return getIndexOfSequence
+
+class TestTheSearchBenchesCanFail(unittest.TestCase):
+    """The benches of the searches of Util, run against each cause of Immuabilité 6.1 §5 rebuilt alone:
+    green on the intact tree, red on the rebuilt one. The benches call Util through the module, where
+    the searches built on GetIndexOf and GetIndexOfSequence look them up as well."""
+
+    def __assertFalls(self, name: str, rebuilt: dict[str, Any]) -> None:
+        _assertFalls(self, TestTheSearchesOfUtilMatchPython, name, mock.patch.multiple(Util, **rebuilt))
+
+    def test_the_sequence_benches_fall_on_each_cause(self) -> None:
+        for cause, rebuilt in (("the start ignored for a single value", _getIndexOfSequence(ignoresTheStart = True)),
+                               ("the end answered", _getIndexOfSequence(answersTheEnd = True)),
+                               ("the current item forgotten after a mismatch", _getIndexOfSequence(forgetsTheCurrentItem = True)),
+                               ("the comparison by equality alone", _getIndexOfSequence(comparesByEquality = True))):
+            for name in ("test_GetIndexOfSequence_answers_where_the_sequence_starts", "test_a_sequence_is_found_once_or_more_without_overlapping"):
+                with self.subTest(cause = cause, bench = name): self.__assertFalls(name, {"GetIndexOfSequence": rebuilt})
+
+    def test_the_repetition_bench_falls_when_the_end_is_taken_for_a_count(self) -> None:
+        """As at 439a3ecf: the second search ended at length - 1 - (index - i), a count of the items left,
+        where GetIndexOf takes an end."""
+
+        def containsMultipleTimes(l: ReadOnlyArray[Any], value: Any, i: int = 0, length: int|None = None) -> Any:
+            result: Any = Util.GetIndexOf(l, value, i, length)
+
+            if result is None: return None
+
+            index: int|None = result.GetKey()
+            end: int = result.GetValue()
+
+            if index is None: return (None, None, end)
+
+            result = Util.GetIndexOf(l, value, index + 1, end - 1 - (index - i))
+
+            return None if result is None else (result.GetKey() is not None, result.GetKey(), result.GetValue())
+
+        self.__assertFalls("test_a_value_is_found_once_or_more_between_a_start_and_an_end", {"ContainsMultipleTimes": containsMultipleTimes})
+
+    def test_the_repetition_bench_falls_when_the_occurrences_overlap(self) -> None:
+        """As at 439a3ecf: the second occurrence was sought from the item after the start of the first, so
+        that [1, 1] was found twice in [1, 1, 1]."""
+
+        def containsSequenceMultipleTimes(l: ReadOnlyArray[Any], values: ReadOnlyArray[Any], i: int = 0) -> Any:
+            initialResult, length, valuesLength = Util.GetIndexOfSequence(l, values, i)
+
+            if initialResult is None: return (None, None, length, valuesLength)
+
+            return (Util.GetIndexOfSequence(l, values, initialResult + 1)[0] is not None, initialResult, length, valuesLength)
+
+        self.__assertFalls("test_a_sequence_is_found_once_or_more_without_overlapping", {"ContainsSequenceMultipleTimes": containsSequenceMultipleTimes})
 
 if __name__ == "__main__": unittest.main()
