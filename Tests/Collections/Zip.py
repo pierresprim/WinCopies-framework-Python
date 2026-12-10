@@ -13,11 +13,13 @@ ran out, IZipInfo, and the report's first version was wrong in two ways of its o
 
 So these benches put AreEquals to empty, unequal and reordered sequences, on each of the forms it
 branches on, and read the zip's report on each outcome.
+
+The counting and testing functions of the zip's module branch on the same forms: their benches follow.
 """
 
 import unittest
 
-from collections.abc import Callable, Generator, Iterable, Iterator, Sequence
+from collections.abc import Callable, Collection, Generator, Iterable, Iterator, Sequence
 from contextlib import nullcontext
 from typing import overload, Any
 from unittest import mock
@@ -514,5 +516,147 @@ class TestTheZipBenchesCanFail(unittest.TestCase):
         def enumeratorOf(items: Any) -> IEnumerator[Any]|None: return items.TryGetEnumerator() if isinstance(items, IEnumerable) else _enumeratorOf(items) # pyright: ignore[reportUnknownVariableType]
 
         self.__assertFalls(TestTheZipStopsOnlyTheEnumeratorThatItCreates, "test_an_enumerable_without_items_gives_an_empty_zip_and_its_report", Enumeration, {"TryZip": _tryZipHolding(lambda y, enumerator: enumerator, enumeratorOf)})
+
+type _Counted = ICountableEnumerable[int]|Collection[int]|Iterable[int]
+
+def _read(items: _Counted) -> ReadOnlyArray[int]: return tuple(items.AsIterable() if isinstance(items, ICountableEnumerable) else items)
+
+def _isOne(item: int) -> bool: return item == 1
+def _isPositive(item: int) -> bool: return item > 0
+def _isTen(item: int) -> bool: return item == 10
+def _tenfold(item: int) -> int: return item * 10
+def _equal(x: int, y: int) -> bool: return x == y
+
+# The forms the counting and testing functions branch on: a countable collection, read through GetAt
+# when it holds a single item and is indexable; a Python collection, read through its first item when
+# it holds a single one and is a sequence; and any other iterable. The sets hold each item once, so
+# that what each form reads is the oracle.
+_COUNTED_FORMS: ReadOnlyArray[tuple[str, Converter[ReadOnlyArray[int], _Counted]]] = (
+    ("a countable and indexable collection", lambda items: List[int](items)),
+    ("a countable collection that is not indexable", lambda items: CreateOrderedSet(dict.fromkeys(items))),
+    ("a sequence", lambda items: tuple(items)),
+    ("a collection that is not a sequence", lambda items: frozenset(items)),
+    ("a generator", _generate))
+
+# None, a single item that matches, a single one that does not, and items of which one, then two,
+# match.
+_COUNTED: ReadOnlyArray[ReadOnlyArray[int]] = ((), (1,), (2,), (1, 2), (1, 2, 1), (0, 1, 2, 3))
+
+class TestTheCountsAndTestsOfAnIterableMatchPython(unittest.TestCase):
+    """The counting and testing functions of the same module (Any, AnyItem, Contains, ContainsItem,
+    TryCount, TryCountItems, TrySelectAndCount, TrySelectAndCountItems, and their forms without Try or
+    with CheckIf), on the oracle of what Python's any and count read, on each form they branch on.
+
+    They had no bench. In their first version (Immuabilité 6.1 §4.3, b), CountItems and
+    SelectAndCountItems called themselves, SelectAndCount answered whether its count was True, and
+    SelectAndCountItems had no selector; cf2cca5a and a8b9d750 corrected them. The CheckIf forms
+    answer False for None, as Pierre settled; until cf2cca5a, CheckIfAny answered None."""
+
+    def test_the_tests_answer_whether_an_item_matches(self) -> None:
+        for name, form in _COUNTED_FORMS:
+            for items in _COUNTED:
+                read: ReadOnlyArray[int] = _read(form(items))
+
+                with self.subTest(form = name, items = items):
+                    self.assertIs(Enumeration.Any(form(items)), len(read) > 0)
+                    self.assertIs(Enumeration.CheckIfAny(form(items)), len(read) > 0)
+
+                    for predicate in (_isOne, _isPositive):
+                        self.assertIs(Enumeration.Any(form(items), predicate), any(predicate(item) for item in read), predicate.__name__)
+                        self.assertIs(Enumeration.CheckIfAny(form(items), predicate), any(predicate(item) for item in read), predicate.__name__)
+
+                    self.assertIs(Enumeration.Contains(form(items), _tenfold, _isTen), 1 in read)
+                    self.assertIs(Enumeration.CheckIfContains(form(items), _tenfold, _isTen), 1 in read)
+
+                    for item in (1, 9):
+                        for comparison in (None, _equal):
+                            self.assertIs(Enumeration.AnyItem(form(items), item, comparison), item in read, f"AnyItem({item})")
+                            self.assertIs(Enumeration.CheckIfAnyItem(form(items), item, comparison), item in read, f"CheckIfAnyItem({item})")
+                            self.assertIs(Enumeration.ContainsItem(form(items), item * 10, _tenfold, comparison), item in read, f"ContainsItem({item * 10})")
+                            self.assertIs(Enumeration.CheckIfContainsItem(form(items), item * 10, _tenfold, comparison), item in read, f"CheckIfContainsItem({item * 10})")
+
+    def test_the_counts_answer_how_many_items_match(self) -> None:
+        for name, form in _COUNTED_FORMS:
+            for items in _COUNTED:
+                read: ReadOnlyArray[int] = _read(form(items))
+
+                with self.subTest(form = name, items = items):
+                    for predicate in (_isOne, _isPositive):
+                        count: int = sum(1 for item in read if predicate(item))
+
+                        self.assertEqual(Enumeration.TryCount(form(items), predicate), count, predicate.__name__)
+                        self.assertEqual(Enumeration.Count(form(items), predicate), count, predicate.__name__)
+
+                    self.assertEqual(Enumeration.TrySelectAndCount(form(items), _tenfold, _isTen), read.count(1))
+                    self.assertEqual(Enumeration.SelectAndCount(form(items), _tenfold, _isTen), read.count(1))
+
+                    for item in (1, 9):
+                        for comparison in (None, _equal):
+                            self.assertEqual(Enumeration.TryCountItems(form(items), item, comparison), read.count(item), f"TryCountItems({item})")
+                            self.assertEqual(Enumeration.CountItems(form(items), item, comparison), read.count(item), f"CountItems({item})")
+                            self.assertEqual(Enumeration.TrySelectAndCountItems(form(items), item * 10, _tenfold, comparison), read.count(item), f"TrySelectAndCountItems({item * 10})")
+                            self.assertEqual(Enumeration.SelectAndCountItems(form(items), item * 10, _tenfold, comparison), read.count(item), f"SelectAndCountItems({item * 10})")
+
+    def test_none_has_no_answer_but_counts_nothing_and_checks_false(self) -> None:
+        self.assertIsNone(Enumeration.Any(None))
+        self.assertIsNone(Enumeration.AnyItem(None, 1))
+        self.assertIsNone(Enumeration.Contains(None, _tenfold, _isTen))
+        self.assertIsNone(Enumeration.ContainsItem(None, 10, _tenfold))
+        self.assertIsNone(Enumeration.TryCount(None, _isOne))
+        self.assertIsNone(Enumeration.TryCountItems(None, 1))
+        self.assertIsNone(Enumeration.TrySelectAndCount(None, _tenfold, _isTen))
+        self.assertIsNone(Enumeration.TrySelectAndCountItems(None, 10, _tenfold))
+
+        self.assertIs(Enumeration.CheckIfAny(None), False)
+        self.assertIs(Enumeration.CheckIfAnyItem(None, 1), False)
+        self.assertIs(Enumeration.CheckIfContains(None, _tenfold, _isTen), False)
+        self.assertIs(Enumeration.CheckIfContainsItem(None, 10, _tenfold), False)
+
+        self.assertEqual(Enumeration.Count(None, _isOne), 0)
+        self.assertEqual(Enumeration.CountItems(None, 1), 0)
+        self.assertEqual(Enumeration.SelectAndCount(None, _tenfold, _isTen), 0)
+        self.assertEqual(Enumeration.SelectAndCountItems(None, 10, _tenfold), 0)
+
+class TestTheCountBenchesCanFail(unittest.TestCase):
+    """The benches of the counting and testing functions, run against the defects of their first version
+    and of the version before cf2cca5a, each rebuilt alone where the functions look each other up: green
+    on the intact tree, red on the rebuilt one, where the run stops at the first failure. A rebuilt
+    defect that does not raise must fail by an assertion, since an error could come from the
+    rebuilding."""
+
+    def __assertFalls(self, name: str, rebuilt: dict[str, Any], raises: bool = False) -> None:
+        self.assertTrue(_run(TestTheCountsAndTestsOfAnIterableMatchPython, name).wasSuccessful(), f"{name} is expected to pass on the intact tree")
+
+        broken: unittest.TestResult = unittest.TestResult()
+
+        broken.failfast = True
+
+        with mock.patch.multiple(Enumeration, **rebuilt): TestTheCountsAndTestsOfAnIterableMatchPython(name).run(broken)
+
+        if raises: self.assertGreater(len(broken.errors), 0, f"{name} did not raise on the rebuilt defect")
+        else:
+            self.assertEqual(len(broken.errors), 0, f"{name} raised on the rebuilt defect")
+            self.assertGreater(len(broken.failures), 0, f"{name} did not fall on the rebuilt defect")
+
+    def test_the_count_bench_falls_when_SelectAndCount_answers_whether_its_count_is_true(self) -> None:
+        def selectAndCount(items: Any, selector: Any, predicate: Any) -> Any: return Enumeration.TrySelectAndCount(items, selector, predicate) is True
+
+        self.__assertFalls("test_the_counts_answer_how_many_items_match", {"SelectAndCount": selectAndCount})
+
+    def test_the_count_bench_falls_when_a_count_of_items_calls_itself(self) -> None:
+        """The defect raised: the function never returned."""
+
+        def countItems(items: Any, item: Any, predicate: Any = None) -> Any: return Enumeration.CountItems(items, item, predicate)
+        def selectAndCountItems(items: Any, item: Any, selector: Any, predicate: Any = None) -> Any: return Enumeration.SelectAndCountItems(items, item, selector, predicate)
+
+        for function, rebuilt in (("CountItems", countItems), ("SelectAndCountItems", selectAndCountItems)):
+            with self.subTest(function = function): self.__assertFalls("test_the_counts_answer_how_many_items_match", {function: rebuilt}, True)
+
+    def test_the_none_bench_falls_when_CheckIfAny_answers_none(self) -> None:
+        """As at daaeecfd, before cf2cca5a."""
+
+        def checkIfAny(items: Iterable[int]|None, predicate: Callable[[int], bool]|None = None) -> bool|None: return None if items is None else Enumeration.Any(items, predicate)
+
+        self.__assertFalls("test_none_has_no_answer_but_counts_nothing_and_checks_false", {"CheckIfAny": checkIfAny})
 
 if __name__ == '__main__': unittest.main()
