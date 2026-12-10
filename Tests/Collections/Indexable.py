@@ -869,7 +869,7 @@ class TestTheseBenchesCanFail(unittest.TestCase):
 
         def findLastIndex(items: Any, item: Any, predicate: Any) -> int: return next((index for index, current in enumerate(reversed(items)) if (Compare if predicate is None else predicate)(current, item)), -1)
 
-        self.__assertFalls(TestAnImmutableTupleReadsLikeAPythonTuple, ("test_a_search_answers_the_index_that_GetAt_reads",), mock.patch.object(Extensions, "_FindLastIndex", findLastIndex))
+        self.__assertFalls(TestAnImmutableTupleReadsLikeAPythonTuple, ("test_a_search_answers_the_index_that_GetAt_reads",), mock.patch.object(Extensions, "FindLastIndex", findLastIndex))
 
     def test_the_benches_fall_when_ToImmutable_builds_a_new_tuple_at_each_call(self) -> None:
         def toImmutable(self: Any) -> Any: return ImmutableTuple[Any](self.AsSequence())

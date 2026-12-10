@@ -35,7 +35,7 @@ from WinCopies.Collections.Iteration import Select
 from WinCopies.Collections.Iteration.Enumeration import Contains
 from WinCopies.Collections.Range import GetItems, SetItems, RemoveItems
 from WinCopies.Collections.Loop import IterateFromAllItems
-from WinCopies.Collections.Util import (ThrowCapacityError, FindIndex, ReverseFoundIndex, Move, GetSequenceIndex, GetSequenceInsertionIndex,
+from WinCopies.Collections.Util import (ThrowCapacityError, FindIndex, FindLastIndex, Move, GetSequenceIndex, GetSequenceInsertionIndex,
                                         CreateTuple as CreateImmutableSequence, CreateList as CreateMutableSequence,
                                         TryBisect, TryBisectWithKey, Insort,
                                         ExtendAt)
@@ -594,7 +594,7 @@ class SortedList[T: SupportsEqualityAndRichComparison](ListAbstractBase[T, ISort
     @final
     def FindFirstIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return _FindIndex(self.TryBisect(item), False) if predicate is None else FindIndex(self.AsSequence(), item, predicate)
     @final
-    def FindLastIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return _FindIndex(self.TryBisect(item, True), True) if predicate is None else ReverseFoundIndex(FindIndex(self.AsReversed().AsSequence(), item, predicate), self.GetCount())
+    def FindLastIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return _FindIndex(self.TryBisect(item, True), True) if predicate is None else FindLastIndex(self.AsSequence(), item, predicate)
 
     @final
     def TryBisect(self, item: T, right: bool = False) -> DualValueBool[int]: return _Bisect(TryBisect(self.AsSequence(), item, right))

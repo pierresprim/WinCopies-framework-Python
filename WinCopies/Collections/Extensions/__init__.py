@@ -23,9 +23,7 @@ from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumer
 from WinCopies.Collections.Enumeration.Resumable import IResumableCountableEnumerable, IResumableEnumerator
 from WinCopies.Collections.Loop import DoForEachAndFirst, AreEquals
 from WinCopies.Collections.Registry.Collection.Indexable import IResumableEnumeratorMonitor, ICollectionMonitors as _ICollectionMonitors
-from WinCopies.Collections.Util import CreateSequence, CreateTuple, GetSequenceIndex, FindIndex, TryBisect, TryBisectWithKey
-
-from WinCopies.Delegates import Compare
+from WinCopies.Collections.Util import CreateSequence, CreateTuple, GetSequenceIndex, FindIndex, FindLastIndex, TryBisect, TryBisectWithKey
 
 from WinCopies.IO.Stream import IMemoryTextStream, MemoryTextStream
 
@@ -693,14 +691,6 @@ class _ImmutableTupleUpdater[T](ValueFunctionUpdater[T]):
 
     def _GetValue(self) -> T: return self.__factory()
 
-def _FindLastIndex[T](items: ReadOnlyArray[T], item: T, predicate: EqualityComparison[T]|None) -> int:
-    compare: EqualityComparison[T] = Compare if predicate is None else predicate
-
-    for index in range(len(items) - 1, -1, -1):
-        if compare(items[index], item): return index
-
-    return -1
-
 class ImmutableTupleBase[TItem, TCollection](_SequenceAbstract[TItem], IReadOnlyCursorProvider[TItem]):
     def __init__(self, items: ReadOnlyArray[TItem], reversed: TCollection|None = None) -> None:
         def updateReversed(func: IFunction[TCollection]) -> None: self.__reversed = func
@@ -750,7 +740,7 @@ class ImmutableTupleBase[TItem, TCollection](_SequenceAbstract[TItem], IReadOnly
     @final
     def _FindFirstIndex(self, item: TItem, predicate: EqualityComparison[TItem]|None) -> int: return FindIndex(self._GetItems(), item, predicate)
     @final
-    def _FindLastIndex(self, item: TItem, predicate: EqualityComparison[TItem]|None) -> int: return _FindLastIndex(self._GetItems(), item, predicate)
+    def _FindLastIndex(self, item: TItem, predicate: EqualityComparison[TItem]|None) -> int: return FindLastIndex(self._GetItems(), item, predicate)
 
     @abstractmethod
     def _ToReversed(self, items: ReadOnlyArray[TItem]) -> TCollection:

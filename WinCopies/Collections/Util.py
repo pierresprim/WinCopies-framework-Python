@@ -359,6 +359,25 @@ def FindIndex[T](sequence: Sequence[T], item: T, predicate: EqualityComparison[T
     result: int|None = IndexOf(sequence, item, predicate)
 
     return -1 if result is None else result
+def FindLastIndex[T](sequence: Sequence[T], item: T, predicate: EqualityComparison[T]|None = None) -> int:
+    """
+    Finds the last occurrence of an item in a sequence, walking it from its end.
+
+    Args:
+        sequence: The sequence to search.
+        item: The item to find.
+        predicate: The comparison of each item of the sequence with item, or None to compare them by identity, then by equality.
+
+    Returns:
+        - The index of the last occurrence, counted from the start of the sequence.
+        - -1: no item matches.
+    """
+    compare: EqualityComparison[T] = Compare if predicate is None else predicate
+
+    for index in range(len(sequence) - 1, -1, -1):
+        if compare(sequence[index], item): return index
+
+    return -1
 
 def __CreateReadOnlyArray[T](items: Sequence[T]|Iterable[T]) -> ReadOnlyArray[T]:
     return tuple[T, ...](items)
