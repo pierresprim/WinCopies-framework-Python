@@ -6,7 +6,7 @@ from typing import overload, final, Any, NoReturn
 
 from WinCopies import IInterface, Abstract
 from WinCopies.Collections import EmptyException
-from WinCopies.Collections.Util import GetKeyNotFoundError, GetIndexError, ThrowIndexError, ThrowValueNotFoundError, ReverseIndex, ReverseIndexFromLast, GetOffset, GetIndex, ValidateIndex, ReverseRangeStartIndex, TryGetRangeLength
+from WinCopies.Collections.Util import GetKeyNotFoundError, GetIndexError, ThrowIndexError, ThrowValueNotFoundError, ReverseIndex, GetOffset, GetIndex, ValidateIndex, ReverseRangeStartIndex, TryGetRangeLength
 from WinCopies.Typing import INullable
 from WinCopies.Typing.Comparison import IEquatableValue, IHashableValue, EquatableProtocol, HashableProtocol
 from WinCopies.Typing.Delegate import Converter, Comparison, EqualityComparison, ItemComparison, IndexedValueComparison
@@ -312,9 +312,6 @@ class IIndexableCollectionBase(ICountable):
     def __init__(self) -> None: super().__init__()
     
     @final
-    def ReverseIndexFromLast(self, index: int) -> int:
-        return ReverseIndexFromLast(index, self.GetLastIndex())
-    @final
     def ReverseIndex(self, index: int) -> int:
         return ReverseIndex(index, self.GetCount())
     
@@ -435,10 +432,11 @@ class ITuple[T](IReadOnlyCountableIndexableList[T]):
         ...
 
     @abstractmethod
-    def AsImmutable(self) -> ITuple[T]:
-        ...
-    @abstractmethod
     def AsReadOnly(self) -> ITuple[T]:
+        ...
+    
+    @abstractmethod
+    def AsImmutable(self) -> ITuple[T]:
         ...
     
     @abstractmethod
@@ -451,6 +449,9 @@ class IEquatableTuple[T: EquatableProtocol](ITuple[T], IEquatableValue):
     def AsReversed(self) -> IEquatableTuple[T]:
         ...
     
+    @abstractmethod
+    def AsReadOnly(self) -> IEquatableTuple[T]:
+        ...
     @abstractmethod
     def AsImmutable(self) -> IEquatableTuple[T]:
         ...
@@ -468,6 +469,9 @@ class IHashableTuple[T: HashableProtocol](IEquatableTuple[T], IHashableValue):
     def AsReversed(self) -> IHashableTuple[T]:
         ...
     
+    @abstractmethod
+    def AsReadOnly(self) -> IHashableTuple[T]:
+        ...
     @abstractmethod
     def AsImmutable(self) -> IHashableTuple[T]:
         ...
@@ -648,23 +652,23 @@ class ISortedTuple[T: SupportsEqualityAndRichComparison](ITuple[T]):
     def TryBisect(self, item: T, right: bool = False) -> DualValueBool[int]:
         ...
     @abstractmethod
-    def TryBisectWithKey[_T: SupportsEqualityAndRichComparison](self, item: _T, converter: Converter[T, _T], right: bool = False) -> DualValueBool[int]:
+    def TryBisectWithKey[U: SupportsEqualityAndRichComparison](self, item: U, converter: Converter[T, U], right: bool = False) -> DualValueBool[int]:
         ...
     
     @final
     def Bisect(self, item: T, right: bool = False) -> int:
         return self.TryBisect(item, right).GetKey()
     @final
-    def BisectWithKey[_T: SupportsEqualityAndRichComparison](self, item: _T, converter: Converter[T, _T], right: bool = False) -> int:
+    def BisectWithKey[U: SupportsEqualityAndRichComparison](self, item: U, converter: Converter[T, U], right: bool = False) -> int:
         return self.TryBisectWithKey(item, converter, right).GetKey()
     
     @overload
     def ContainsValue(self, value: T, converter: None = None) -> bool: ...
     @overload
-    def ContainsValue[_T: SupportsEqualityAndRichComparison](self, value: _T, converter: Converter[T, _T]) -> bool: ...
+    def ContainsValue[U: SupportsEqualityAndRichComparison](self, value: U, converter: Converter[T, U]) -> bool: ...
     
     @final
-    def ContainsValue[_T: SupportsEqualityAndRichComparison](self, value: T|_T, converter: Converter[T, _T]|None = None) -> bool:
+    def ContainsValue[U: SupportsEqualityAndRichComparison](self, value: T|U, converter: Converter[T, U]|None = None) -> bool:
         def contains(value: Any) -> bool: return (self.TryBisect(value) if converter is None else self.TryBisectWithKey(value, converter)).GetValue()
 
         return contains(value)
@@ -676,11 +680,22 @@ class ISortedTuple[T: SupportsEqualityAndRichComparison](ITuple[T]):
     @abstractmethod
     def AsReversed(self) -> ISortedTuple[T]:
         ...
+
+    @abstractmethod
+    def AsReadOnly(self) -> ISortedTuple[T]:
+        ...
+    @abstractmethod
+    def AsImmutable(self) -> ISortedTuple[T]:
+        ...
 class ISortedList[T: SupportsEqualityAndRichComparison](IListBase[T], ISortedTuple[T]):
     def __init__(self) -> None: super().__init__()
     
     @abstractmethod
     def AddLeft(self, item: T) -> None:
+        ...
+    
+    @abstractmethod
+    def SliceAt(self, key: slice) -> ISortedList[T]:
         ...
 
     @abstractmethod
@@ -690,9 +705,9 @@ class ISortedList[T: SupportsEqualityAndRichComparison](IListBase[T], ISortedTup
     @abstractmethod
     def AsReadOnly(self) -> ISortedTuple[T]:
         ...
-    
+
     @abstractmethod
-    def SliceAt(self, key: slice) -> ISortedList[T]:
+    def AsImmutable(self) -> ISortedTuple[T]:
         ...
 
 class Tuple[T](Abstract, ITuple[T]):

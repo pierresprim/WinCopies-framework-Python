@@ -7,13 +7,13 @@ from WinCopies.Collections.Circular import (ICircularTuple, ICircularEquatableTu
                                             IRotatableTuple, IRotatableEquatableTuple, IRotatableArray, IRotatableList,
                                             RotatableArrayAbstract as _RotatableArrayAbstract, RotatableListBase)
 from WinCopies.Collections.Core import Mutability
+from WinCopies.Collections.Core.Buffering import IReadOnlyLinkedCursorProvider, ILinkedCursorProvider
+from WinCopies.Collections.Core.Buffering.Collection import IReadOnlyCursorProvider, ICursorProvider
 from WinCopies.Collections.Enumeration.Core import ICountableEnumerable
-from WinCopies.Collections.Extensions import (IReadOnlyLinkedCursorProvider, ILinkedCursorProvider,
-                                              ITuple, IEquatableTuple, IHashableTuple, IArray, IList,
+from WinCopies.Collections.Extensions import (ITuple, IEquatableTuple, IHashableTuple, IArray, IList,
                                               Sequence, SequenceAbstract, MutableSequenceAbstract,
                                               GetViewString, AreTuplesEqual, GetTupleHash)
-from WinCopies.Collections.Extensions.Collection import (IReadOnlyCursorProvider, ICursorProvider,
-                                                         TupleBase, ArrayBase, MutableList, ReversedListAbstract, ReversedArrayBase,
+from WinCopies.Collections.Extensions.Collection import (TupleBase, ArrayBase, MutableList, ReversedListAbstract, ReversedArrayBase,
                                                          Tuple, EquatableTuple, HashableTuple,
                                                          MutableTuple, MutableEquatableTuple)
 from WinCopies.Collections.Range import GetItems, SetItems, RemoveItems

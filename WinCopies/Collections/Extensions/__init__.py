@@ -2,30 +2,38 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from collections.abc import Sized, Container as ContainerBase, Iterable, Iterator, Collection as CollectionBase, Sequence as SequenceBase, MutableSequence as MutableSequenceBase
-from typing import Any, overload, final, Literal, SupportsIndex
+from typing import overload, final, Any, Literal, SupportsIndex
 from weakref import ReferenceType, ref
 
 from WinCopies import IInterface, IStringable, Abstract
+
+from WinCopies.Collections import ReadOnlyArray
 from WinCopies.Collections.Core import (Mutability, ICountable, IContainer,
                                         ICountableCollection, IReadOnlyCountableList,
-                                        ITuple as ITupleAbstract, IEquatableTuple as IEquatableTupleBase, IHashableTuple as IHashableTupleBase,
+                                        IEquatableTuple as IEquatableTupleBase, IHashableTuple as IHashableTupleBase,
                                         IArray as IArrayAbstract,
-                                        IListBase as IListAbstractBase, IList as IListAbstract,
+                                        IListBase as IListAbstractBase,
                                         ISortedTuple as ISortedTupleBase, ISortedList as ISortedListBase,
                                         ICountableList as ICountableListBase)
-from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEquatableEnumerable, IHashableEnumerable, IReversableCountableEnumerable, GetIterator, AsIterator
-from WinCopies.Collections.Enumeration.Resumable import IResumableCountableEnumerable
-from WinCopies.Collections.Linked.Singly import (IReadOnlyCountableEnumerableQueue, IReadOnlyCountableEnumerableStack,
-                                                 ICountableEnumerableQueue, ICountableEnumerableStack)
+from WinCopies.Collections.Core.Buffering import (ITuple as _ITuple,  IList as _IList,
+                                                  IReadOnlyLinkedCursorProvider, ILinkedCursorProvider)
+from WinCopies.Collections.Core.Buffering.Collection import IReadOnlyCursorProvider
+from WinCopies.Collections.Core.Enumeration import TupleEnumerator, ResumableTupleEnumerator
+from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumerator, IEquatableEnumerable, IHashableEnumerable, IReversableCountableEnumerable, GetIterator, AsIterator
+from WinCopies.Collections.Enumeration.Resumable import IResumableCountableEnumerable, IResumableEnumerator
 from WinCopies.Collections.Loop import DoForEachAndFirst, AreEquals
-from WinCopies.Collections.Registry.Collection.Indexable import ICollectionMonitors as _ICollectionMonitors
-from WinCopies.Collections.Util import CreateSequence, CreateTuple, GetSequenceIndex
+from WinCopies.Collections.Registry.Collection.Indexable import IResumableEnumeratorMonitor, ICollectionMonitors as _ICollectionMonitors
+from WinCopies.Collections.Util import CreateSequence, CreateTuple, GetSequenceIndex, ReverseIndex, FindIndex, TryBisect, TryBisectWithKey
+
 from WinCopies.IO.Stream import IMemoryTextStream, MemoryTextStream
+
+from WinCopies.Typing import INullable, GetNullable, GetNullValue
 from WinCopies.Typing.Comparison import EquatableProtocol, HashableProtocol
-from WinCopies.Typing.Delegate import Method, Function, Converter
+from WinCopies.Typing.Delegate import EqualityComparison, Method, Function, Converter, IFunction
 from WinCopies.Typing.Discard import DiscardReason, DiscardedError
 from WinCopies.Typing.Generic import GenericConstraint, IGenericConstraintImplementation
 from WinCopies.Typing.Object import IItem
+from WinCopies.Typing.Pairing import DualValueBool
 from WinCopies.Typing.Protocols import SupportsEqualityAndRichComparison
 
 class IReadOnlyCollection[T](IReadOnlyCountableList[T], ICountableEnumerable[T]):
@@ -105,6 +113,13 @@ class Container[T](ContainerBase[T], IContainer[T]):
 
 class ReadOnlySequence[T](SequenceBase[T], ReadOnlyCollectionBase[T]):
     def __init__(self) -> None: super().__init__()
+
+    @final
+    def count(self, value: Any) -> int:
+        return super().count(value)
+    @final
+    def index(self, value: Any, start: int = 0, stop: int|None = None) -> int:
+        return super().index(value, start, self.GetCount() if stop is None else stop)
     
     @final
     def __contains__(self, x: object) -> bool: return self.Contains(x)
@@ -137,10 +152,6 @@ class MutableSequence[T](MutableSequenceBase[T], Sequence[T], _IMutableSequence[
     
     @final
     def AsMutableSequence(self) -> MutableSequenceBase[T]: return self
-
-    @final
-    def index(self, value: Any, start: int = 0, stop: int|None = None) -> int:
-        return super().index(value, start, self.GetCount() if stop is None else stop)
 
     @final
     def pop(self, index: int = -1) -> T:
@@ -179,6 +190,10 @@ class IRevocableViewMonitor(IInterface):
     @abstractmethod
     def CreateRevocableView[T](self, items: IEquatableTuple[T]|ITuple[T], onDisposed: Method[DiscardReason]|None = None) -> IEquatableTuple[T]|ITuple[T]:
         ...
+    
+    @abstractmethod
+    def CreateSortedRevocableView[T: SupportsEqualityAndRichComparison](self, items: ISortedTuple[T], onDisposed: Method[DiscardReason]|None = None) -> ISortedTuple[T]:
+        ...
 
 class ICollectionMonitors(_ICollectionMonitors):
     def __init__(self) -> None: super().__init__()
@@ -207,23 +222,11 @@ class IHashableCollectionViewMonitor[T](ICollectionViewMonitor[T]):
     def GetImmutableView(self) -> IHashableTuple[T]:
         ...
 
-class IReadOnlyLinkedCursorProvider[T](IInterface):
+class ISortedCollectionViewMonitor[T: SupportsEqualityAndRichComparison](ICollectionViewMonitor[T]):
     def __init__(self) -> None: super().__init__()
 
     @abstractmethod
-    def AsQueuedCursor(self) -> IReadOnlyCountableEnumerableQueue[T]:
-        ...
-    @abstractmethod
-    def AsStackedCursor(self) -> IReadOnlyCountableEnumerableStack[T]:
-        ...
-class ILinkedCursorProvider[T](IReadOnlyLinkedCursorProvider[T]):
-    def __init__(self) -> None: super().__init__()
-
-    @abstractmethod
-    def AsQueuedCursor(self) -> ICountableEnumerableQueue[T]:
-        ...
-    @abstractmethod
-    def AsStackedCursor(self) -> ICountableEnumerableStack[T]:
+    def GetImmutableView(self) -> ISortedTuple[T]:
         ...
 
 def GetCollectionString[T](items: Iterable[T], opening: str, closing: str, converter: Converter[T, str] = repr) -> str:
@@ -269,15 +272,19 @@ def AreTuplesEqual[T](items: ITuple[T], item: object) -> bool:
         case _: return False
 def GetTupleHash[T](items: Iterable[T]) -> int: return hash(CreateTuple(items)) # TODO: Results from this function should be cached for further use until the source change, like views.
 
-class ITupleBase[T](ITupleAbstract[T]):
+class ITupleBase[T](_ITuple[T]):
     def __init__(self) -> None: super().__init__()
-    
+
     @abstractmethod
-    def GetCollectionMonitors(self) -> ICollectionMonitors:
+    def TryGetCollectionMonitors(self) -> ICollectionMonitors|None:
         ...
 
     @abstractmethod
     def AsImmutable(self) -> ITuple[T]:
+        ...
+    
+    @abstractmethod
+    def ToImmutable(self) -> ImmutableTuple[T]:
         ...
 class ITuple[T](ITupleBase[T], ISequence[T], IReversableCountableEnumerable[T], IResumableCountableEnumerable[T], IReadOnlyLinkedCursorProvider[T], IStringable):
     def __init__(self) -> None: super().__init__()
@@ -302,10 +309,20 @@ class IEquatableTuple[T: EquatableProtocol](IEquatableTupleBase[T], IEquatableEn
         ...
     
     @abstractmethod
+    def AsReadOnly(self) -> IEquatableTuple[T]:
+        ...
+    
+    @abstractmethod
     def AsImmutable(self) -> IEquatableTuple[T]:
         ...
+
+    @overload
+    def ToImmutable(self, *, base: Literal[True] = True) -> ImmutableTuple[T]: ...
+    @overload
+    def ToImmutable(self, *, base: Literal[False]) -> ImmutableEquatableTuple[T]: ...
+
     @abstractmethod
-    def AsReadOnly(self) -> IEquatableTuple[T]:
+    def ToImmutable(self, *, base: bool = True) -> ImmutableTuple[T]|ImmutableEquatableTuple[T]:
         ...
     
     @abstractmethod
@@ -318,10 +335,22 @@ class IHashableTuple[T: HashableProtocol](IHashableTupleBase[T], IEquatableTuple
     def AsReversed(self) -> IHashableTuple[T]:
         ...
     
-    @final
-    def AsImmutable(self) -> IHashableTuple[T]: return self
     @abstractmethod
     def AsReadOnly(self) -> IHashableTuple[T]:
+        ...
+    
+    @final
+    def AsImmutable(self) -> IHashableTuple[T]: return self
+
+    @overload
+    def ToImmutable(self, *, base: Literal[True] = True) -> ImmutableTuple[T]: ...
+    @overload
+    def ToImmutable(self, *, base: Literal[False]) -> ImmutableEquatableTuple[T]: ...
+    @overload
+    def ToImmutable(self, *, base: None) -> IHashableTuple[T]: ...
+
+    @abstractmethod
+    def ToImmutable(self, *, base: bool|None = True) -> ImmutableTuple[T]|ImmutableEquatableTuple[T]|IHashableTuple[T]:
         ...
     
     @abstractmethod
@@ -349,7 +378,7 @@ class IListBase[T](ITuple[T], IListAbstractBase[T]):
     @abstractmethod
     def AsReversed(self) -> IListBase[T]:
         ...
-class IList[T](IListAbstract[T], IArray[T], IListBase[T], IMutableSequence[T], ILinkedCursorProvider[T]):
+class IList[T](_IList[T], IArray[T], IListBase[T], IMutableSequence[T], ILinkedCursorProvider[T]):
     def __init__(self) -> None: super().__init__()
     
     # Asked before anything is written, because a span replacement cannot be taken back: the
@@ -395,17 +424,34 @@ class ISortedTuple[T: SupportsEqualityAndRichComparison](ITuple[T], ISortedTuple
     def __init__(self) -> None: super().__init__()
     
     @abstractmethod
+    def SliceAt(self, key: slice) -> ISortedTuple[T]:
+        ...
+    
+    @abstractmethod
     def AsReversed(self) -> ISortedTuple[T]:
         ...
     
     @abstractmethod
-    def SliceAt(self, key: slice) -> ISortedTuple[T]:
+    def AsReadOnly(self) -> ISortedTuple[T]:
+        ...
+
+    @abstractmethod
+    def AsImmutable(self) -> ISortedTuple[T]:
+        ...
+
+    @overload
+    def ToImmutable(self, *, base: Literal[True] = True) -> ImmutableTuple[T]: ...
+    @overload
+    def ToImmutable(self, *, base: Literal[False]) -> SortedImmutableTuple[T]: ...
+
+    @abstractmethod
+    def ToImmutable(self, *, base: bool = True) -> ImmutableTuple[T]|SortedImmutableTuple[T]:
         ...
 class ISortedList[T: SupportsEqualityAndRichComparison](IListBase[T], ISortedListBase[T], ISortedTuple[T]):
     def __init__(self) -> None: super().__init__()
     
     @abstractmethod
-    def AsReadOnly(self) -> ISortedTuple[T]:
+    def SliceAt(self, key: slice) -> ISortedList[T]:
         ...
     
     @abstractmethod
@@ -413,7 +459,20 @@ class ISortedList[T: SupportsEqualityAndRichComparison](IListBase[T], ISortedLis
         ...
     
     @abstractmethod
-    def SliceAt(self, key: slice) -> ISortedList[T]:
+    def AsReadOnly(self) -> ISortedTuple[T]:
+        ...
+
+    @abstractmethod
+    def AsImmutable(self) -> ISortedTuple[T]:
+        ...
+
+    @overload
+    def ToImmutable(self, *, base: Literal[True] = True) -> ImmutableTuple[T]: ...
+    @overload
+    def ToImmutable(self, *, base: Literal[False]) -> SortedImmutableTuple[T]: ...
+
+    @abstractmethod
+    def ToImmutable(self, *, base: bool = True) -> ImmutableTuple[T]|SortedImmutableTuple[T]:
         ...
 
 class ISizedList[T](IList[T]):
@@ -426,6 +485,67 @@ class ISizedList[T](IList[T]):
     @abstractmethod
     def ValidateLength(self, count: int) -> bool:
         ...
+
+class IDefaultEquatableTuple[T: EquatableProtocol](IEquatableTuple[T]):
+    def __init__(self) -> None: super().__init__()
+
+    @abstractmethod
+    def _ToImmutable(self) -> ImmutableTuple[T]:
+        ...
+    @abstractmethod
+    def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]:
+        ...
+
+    @overload
+    def ToImmutable(self, *, base: Literal[True] = True) -> ImmutableTuple[T]: ...
+    @overload
+    def ToImmutable(self, *, base: Literal[False]) -> ImmutableEquatableTuple[T]: ...
+
+    @final
+    def ToImmutable(self, *, base: bool = True) -> ImmutableTuple[T]|ImmutableEquatableTuple[T]: return self._ToImmutable() if base else self._ToImmutableEquatable()
+class IDefaultHashableTuple[T: HashableProtocol](IHashableTuple[T]):
+    def __init__(self) -> None: super().__init__()
+
+    @abstractmethod
+    def _ToImmutable(self) -> ImmutableTuple[T]:
+        ...
+    @abstractmethod
+    def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]:
+        ...
+
+    @overload
+    def ToImmutable(self, *, base: Literal[True] = True) -> ImmutableTuple[T]: ...
+    @overload
+    def ToImmutable(self, *, base: Literal[False]) -> ImmutableEquatableTuple[T]: ...
+    @overload
+    def ToImmutable(self, *, base: None) -> IHashableTuple[T]: ...
+
+    @final
+    def ToImmutable(self, *, base: bool|None = True) -> ImmutableTuple[T]|ImmutableEquatableTuple[T]|IHashableTuple[T]:
+        match base:
+            case True: return self._ToImmutable()
+            case False: return self._ToImmutableEquatable()
+            case None: return self
+
+class IDefaultSortedTuple[T: SupportsEqualityAndRichComparison](ISortedTuple[T]):
+    def __init__(self) -> None: super().__init__()
+
+    @abstractmethod
+    def _ToImmutable(self) -> ImmutableTuple[T]:
+        ...
+    @abstractmethod
+    def _ToSortedImmutable(self) -> SortedImmutableTuple[T]:
+        ...
+
+    @overload
+    def ToImmutable(self, *, base: Literal[True] = True) -> ImmutableTuple[T]: ...
+    @overload
+    def ToImmutable(self, *, base: Literal[False]) -> SortedImmutableTuple[T]: ...
+
+    @final
+    def ToImmutable(self, *, base: bool = True) -> ImmutableTuple[T]|SortedImmutableTuple[T]: return self._ToImmutable() if base else self._ToSortedImmutable()
+class IDefaultSortedList[T: SupportsEqualityAndRichComparison](IDefaultSortedTuple[T], ISortedList[T]):
+    def __init__(self) -> None: super().__init__()
 
 class GenericCollectionViewMonitor[TContainer, TInterface](GenericConstraint[TContainer, TInterface]):
     def __init__(self) -> None: super().__init__()
@@ -473,8 +593,10 @@ class CollectionViewMonitorAbstract[TItem, TCollection](Abstract, ICollectionVie
     def _GetImmutableView(self) -> TCollection: return self.__view()
 
     @final
-    def _GetMonitor(self) -> IRevocableViewMonitor:
-        return self._GetInnerContainer().GetCollectionMonitors().GetRevocableViewMonitor()
+    def _TryGetMonitor(self) -> IRevocableViewMonitor|None:
+        collectionMonitors: ICollectionMonitors|None = self._GetInnerContainer().TryGetCollectionMonitors()
+
+        return None if collectionMonitors is None else collectionMonitors.GetRevocableViewMonitor()
 
 class CollectionViewMonitorBase[T](CollectionViewMonitorAbstract[T, ITuple[T]], IGenericCollectionViewMonitorImplementation[ITuple[T]]):
     def __init__(self, items: ITuple[T]) -> None: super().__init__(items)
@@ -485,7 +607,10 @@ class CollectionViewMonitor[T](CollectionViewMonitorBase[T]):
     def __init__(self, items: ITuple[T]) -> None: super().__init__(items)
 
     @final
-    def _CreateView(self, items: ITuple[T], onDisposed: Method[DiscardReason]) -> ITuple[T]: return self._GetMonitor().CreateRevocableView(items, onDisposed)
+    def _CreateView(self, items: ITuple[T], onDisposed: Method[DiscardReason]) -> ITuple[T]:
+        monitor: IRevocableViewMonitor|None = self._TryGetMonitor()
+
+        return self._GetContainer().ToImmutable() if monitor is None else monitor.CreateRevocableView(items, onDisposed)
 
 class EquatableCollectionViewMonitorBase[T](CollectionViewMonitorAbstract[T, IEquatableTuple[T]], IEquatableCollectionViewMonitor[T], IGenericCollectionViewMonitorImplementation[IEquatableTuple[T]]):
     def __init__(self, items: IEquatableTuple[T]) -> None: super().__init__(items)
@@ -496,7 +621,10 @@ class EquatableCollectionViewMonitor[T](EquatableCollectionViewMonitorBase[T]):
     def __init__(self, items: IEquatableTuple[T]) -> None: super().__init__(items)
 
     @final
-    def _CreateView(self, items: IEquatableTuple[T], onDisposed: Method[DiscardReason]) -> IEquatableTuple[T]: return self._GetMonitor().CreateRevocableView(items, onDisposed)
+    def _CreateView(self, items: IEquatableTuple[T], onDisposed: Method[DiscardReason]) -> IEquatableTuple[T]:
+        monitor: IRevocableViewMonitor|None = self._TryGetMonitor()
+
+        return self._GetContainer().ToImmutable(base=False) if monitor is None else monitor.CreateRevocableView(items, onDisposed)
 
 class HashableCollectionViewMonitorBase[T](CollectionViewMonitorAbstract[T, IHashableTuple[T]], IHashableCollectionViewMonitor[T], IGenericCollectionViewMonitorImplementation[IHashableTuple[T]]):
     def __init__(self, items: IHashableTuple[T]) -> None: super().__init__(items)
@@ -505,8 +633,26 @@ class HashableCollectionViewMonitorBase[T](CollectionViewMonitorAbstract[T, IHas
     def GetImmutableView(self) -> IHashableTuple[T]: return self._GetImmutableView()
 # A HashableCollectionViewMonitor would not make sense as IHashableTuple always returns itself as its immutable view.
 
-class SequenceAbstract[T](Sequence[T], ITuple[T]):
+class SortedCollectionViewMonitorBase[T: SupportsEqualityAndRichComparison](CollectionViewMonitorAbstract[T, ISortedTuple[T]], ISortedCollectionViewMonitor[T], IGenericCollectionViewMonitorImplementation[ISortedTuple[T]]):
+    def __init__(self, items: ISortedTuple[T]) -> None: super().__init__(items)
+
+    @final
+    def GetImmutableView(self) -> ISortedTuple[T]: return self._GetImmutableView()
+class SortedCollectionViewMonitor[T: SupportsEqualityAndRichComparison](SortedCollectionViewMonitorBase[T]):
+    def __init__(self, items: ISortedTuple[T]) -> None: super().__init__(items)
+
+    @final
+    def _CreateView(self, items: ISortedTuple[T], onDisposed: Method[DiscardReason]) -> ISortedTuple[T]:
+        monitor: IRevocableViewMonitor|None = self._TryGetMonitor()
+
+        return self._GetContainer().ToImmutable(base=False) if monitor is None else monitor.CreateSortedRevocableView(items, onDisposed)
+
+class _SequenceAbstract[T](ReadOnlySequence[T], ITuple[T]):
     def __init__(self) -> None: super().__init__()
+
+    @abstractmethod
+    def _GetItem(self, index: SupportsIndex|slice) -> T|SequenceBase[T]:
+        ...
     
     @overload
     def __getitem__(self, index: SupportsIndex) -> T: ...
@@ -516,7 +662,13 @@ class SequenceAbstract[T](Sequence[T], ITuple[T]):
     def __getitem__(self, index: SupportsIndex|slice) -> T|SequenceBase[T]: ...
     
     @final
-    def __getitem__(self, index: SupportsIndex|slice) -> T|SequenceBase[T]: return self.GetAt(GetSequenceIndex(index, self.GetCount())) if isinstance(index, SupportsIndex) else self.SliceAt(index).AsSequence()
+    def __getitem__(self, index: SupportsIndex|slice) -> T|SequenceBase[T]: return self._GetItem(index)
+
+class SequenceAbstract[T](Sequence[T], _SequenceAbstract[T]):
+    def __init__(self) -> None: super().__init__()
+
+    @final
+    def _GetItem(self, index: SupportsIndex|slice) -> T|SequenceBase[T]: return self.GetAt(GetSequenceIndex(index, self.GetCount())) if isinstance(index, SupportsIndex) else self.SliceAt(index).AsSequence()
 class MutableSequenceAbstract[T](MutableSequence[T], IList[T]):
     def __init__(self) -> None: super().__init__()
     
@@ -529,6 +681,192 @@ class MutableSequenceAbstract[T](MutableSequence[T], IList[T]):
     
     @final
     def __getitem__(self, index: SupportsIndex|slice) -> T|MutableSequenceBase[T]: return self.GetAt(GetSequenceIndex(index, self.GetCount())) if isinstance(index, SupportsIndex) else self.SliceAt(index).AsMutableSequence()
+
+class _ImmutableTupleBase[TItem, TCollection](Abstract):
+    def __init__(self, items: ReadOnlyArray[TItem], reversed: TCollection) -> None:
+        super().__init__()
+
+        self.__items: ReadOnlyArray[TItem] = items
+        self.__reversed: TCollection = reversed
+
+    @abstractmethod
+    def IsReversed(self) -> bool:
+        ...
+
+    @final
+    def GetItems(self) -> ReadOnlyArray[TItem]:
+        return self.__items
+
+    @abstractmethod
+    def GetIndex(self, index: int, length: int) -> int:
+        ...
+
+    @final
+    def AsReversed(self) -> TCollection:
+        return self.__reversed
+
+    @abstractmethod
+    def AsSequence(self) -> SequenceBase[TItem]:
+        ...
+
+@final
+class _ImmutableTuple[TItem, TCollection](_ImmutableTupleBase[TItem, TCollection]):
+    def __init__(self, items: ReadOnlyArray[TItem], reversed: TCollection) -> None: super().__init__(items, reversed)
+
+    def IsReversed(self) -> bool: return False
+
+    def GetIndex(self, index: int, length: int) -> int: return index
+
+    def AsSequence(self) -> SequenceBase[TItem]: return self.GetItems()
+@final
+class _ImmutableReversedTuple[TItem, TCollection](_ImmutableTupleBase[TItem, TCollection]):
+    def __init__(self, items: ReadOnlyArray[TItem], _items: ImmutableTupleBase[TItem, TCollection], reversed: TCollection) -> None:
+        super().__init__(items, reversed)
+
+        self.__items: ImmutableTupleBase[TItem, TCollection] = _items
+
+    def IsReversed(self) -> bool: return True
+
+    def GetIndex(self, index: int, length: int) -> int: return ReverseIndex(index, length)
+
+    def AsSequence(self) -> SequenceBase[TItem]: return self.__items
+
+class ImmutableTupleBase[TItem, TCollection](_SequenceAbstract[TItem], IReadOnlyCursorProvider[TItem]):
+    def __init__(self, items: ReadOnlyArray[TItem], reversed: TCollection|None = None) -> None:
+        def update(func: IFunction[IReadOnlyLinkedCursorProvider[TItem]]) -> None: self.__cursorProvider = func
+
+        super().__init__()
+
+        self.__items: _ImmutableTupleBase[TItem, TCollection] = _ImmutableTuple[TItem, TCollection](items, self._ToReversed(items)) if reversed is None else _ImmutableReversedTuple[TItem, TCollection](items, self, reversed)
+        self.__cursorProvider: IFunction[IReadOnlyLinkedCursorProvider[TItem]] = self._CreateCursorProvider(update) # type: ignore[no-redef]
+
+    @final
+    def _IsReversed(self) -> bool:
+        return self.__items.IsReversed()
+
+    @final
+    def _GetItems(self) -> ReadOnlyArray[TItem]:
+        return self.__items.GetItems()
+
+    @final
+    def _GetCursorProvider(self) -> IFunction[IReadOnlyLinkedCursorProvider[TItem]]: return self.__cursorProvider
+
+    @final
+    def _GetItem(self, index: SupportsIndex|slice) -> TItem|SequenceBase[TItem]: return self._GetItems()[index]
+
+    @final
+    def TryGetCollectionMonitors(self) -> ICollectionMonitors|None: return None
+
+    @final
+    def GetMutability(self) -> Mutability: return Mutability.ReadOnly
+    @final
+    def TryGetSourceMutability(self) -> Mutability|None: return None
+
+    @final
+    def GetCount(self) -> int: return len(self._GetItems())
+
+    @final
+    def Contains(self, value: TItem|object) -> bool: return value in self._GetItems()
+
+    @final
+    def TryGetValue(self, key: int) -> INullable[TItem]: return GetNullable(self._GetItems()[self.__items.GetIndex(key, self.GetCount())]) if self.ValidateIndex(key) else GetNullValue()
+
+    @final
+    def TryGetEnumerator(self) -> IEnumerator[TItem]: return TupleEnumerator[TItem](self)
+    @final
+    def TryGetResumableEnumerator(self) -> IResumableEnumerator[TItem]: return ResumableTupleEnumerator[TItem](self)
+
+    @final
+    def ToString(self) -> str: return str(self._GetItems())
+
+    @abstractmethod
+    def _ToReversed(self, items: ReadOnlyArray[TItem]) -> TCollection:
+        ...
+    @final
+    def _AsReversed(self) -> TCollection: return self.__items.AsReversed()
+
+    @final
+    def AsSequence(self) -> SequenceBase[TItem]: return self.__items.AsSequence()
+
+@final
+class ImmutableTuple[T](ImmutableTupleBase[T, "ImmutableTuple[T]"]):
+    def __init__(self, items: ReadOnlyArray[T], reversed: ImmutableTuple[T]|None = None) -> None: super().__init__(items, reversed)
+
+    def _ToReversed(self, items: ReadOnlyArray[T]) -> ImmutableTuple[T]: return ImmutableTuple[T](items, self)
+
+    def FindFirstIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return FindIndex(self._GetItems(), item, predicate)
+    def FindLastIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return FindIndex(self.AsReversed().AsSequence(), item, predicate)
+
+    def SliceAt(self, key: slice) -> ImmutableTuple[T]: return ImmutableTuple[T](self._GetItems()[key], self if self._IsReversed() else None)
+
+    def AsReversed(self) -> ImmutableTuple[T]: return self._AsReversed()
+
+    def AsReadOnly(self) -> ITuple[T]: return self
+
+    def AsImmutable(self) -> ITuple[T]: return self
+    def ToImmutable(self) -> ImmutableTuple[T]: return self
+@final
+class ImmutableEquatableTuple[T](ImmutableTupleBase[T, "ImmutableEquatableTuple[T]"], IDefaultEquatableTuple[T]):
+    def __init__(self, items: ReadOnlyArray[T], reversed: ImmutableEquatableTuple[T]|None = None) -> None:
+        super().__init__(items, reversed)
+
+        self.__items: ImmutableTuple[T] = ImmutableTuple[T](items)
+
+    def _ToReversed(self, items: ReadOnlyArray[T]) -> ImmutableEquatableTuple[T]: return ImmutableEquatableTuple[T](items, self)
+    
+    def Equals(self, item: object) -> bool: return (self is item or self._GetItems() == item._GetItems()) if isinstance(item, ImmutableEquatableTuple) else (self._GetItems() is item or AreTuplesEqual(self, item))
+
+    def FindFirstIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return FindIndex(self._GetItems(), item, predicate)
+    def FindLastIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return FindIndex(self.AsReversed().AsSequence(), item, predicate)
+
+    def SliceAt(self, key: slice) -> ImmutableEquatableTuple[T]: return ImmutableEquatableTuple[T](self._GetItems()[key], self if self._IsReversed() else None)
+
+    def AsReversed(self) -> ImmutableEquatableTuple[T]: return self._AsReversed()
+
+    def AsReadOnly(self) -> IEquatableTuple[T]: return self
+
+    def AsImmutable(self) -> IEquatableTuple[T]: return self
+    
+    def _ToImmutable(self) -> ImmutableTuple[T]: return self.__items
+    def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self
+
+def _Bisect(index: DualValueBool[int]|None) -> DualValueBool[int]:
+    assert index is not None
+
+    return index
+
+def _FindIndex(index: DualValueBool[int]|None, right: bool) -> int:
+    return ((index.GetKey() - 1) if right else index.GetKey()) if (index := _Bisect(index)).GetValue() else -1
+
+@final
+class _SortedImmutableTuple[T: SupportsEqualityAndRichComparison](ImmutableTupleBase[T, "_SortedImmutableTuple[T]"], IDefaultSortedTuple[T]):
+    def __init__(self, items: ReadOnlyArray[T], reversed: _SortedImmutableTuple[T]|None = None) -> None:
+        super().__init__(items, reversed)
+
+        self.__items: ImmutableTuple[T] = ImmutableTuple[T](items)
+
+    def _ToReversed(self, items: ReadOnlyArray[T]) -> _SortedImmutableTuple[T]: return _SortedImmutableTuple[T](items, self)
+    
+    def FindFirstIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return _FindIndex(self.TryBisect(item), False) if predicate is None else FindIndex(self.AsSequence(), item, predicate)
+    def FindLastIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return _FindIndex(self.TryBisect(item, True), True) if predicate is None else FindIndex(self.AsReversed().AsSequence(), item, predicate)
+
+    def TryBisect(self, item: T, right: bool = False) -> DualValueBool[int]:
+        return _Bisect(TryBisect(self.AsSequence(), item, right))
+    def TryBisectWithKey[_T: SupportsEqualityAndRichComparison](self, item: _T, converter: Converter[T, _T], right: bool = False) -> DualValueBool[int]:
+        return _Bisect(TryBisectWithKey(self.AsSequence(), item, converter, right))
+
+    def SliceAt(self, key: slice) -> _SortedImmutableTuple[T]: return _SortedImmutableTuple[T](self._GetItems()[key], self if self._IsReversed() else None)
+
+    def AsReversed(self) -> _SortedImmutableTuple[T]: return self._AsReversed()
+
+    def AsReadOnly(self) -> ISortedTuple[T]: return self
+
+    def AsImmutable(self) -> ISortedTuple[T]: return self
+    
+    def _ToImmutable(self) -> ImmutableTuple[T]: return self.__items
+    def _ToSortedImmutable(self) -> _SortedImmutableTuple[T]: return self
+
+type SortedImmutableTuple[T: SupportsEqualityAndRichComparison] = _SortedImmutableTuple[T]
 
 def GetCount(items: ICountable|Sized) -> int:
     match items:
@@ -584,3 +922,8 @@ def CountAsIterable[T](items: ICountableEnumerable[T]|CollectionBase[T]|Iterable
 
 def CountAsIterable[T](items: ICountableEnumerable[T]|CollectionBase[T]|Iterable[T]|None) -> tuple[CollectionBase[T]|Iterable[T], int]|None:
     return TryCountFromContainer(items, True, lambda items: __GetItems(CreateSequence(items)))
+
+def TryGetEnumerator[T](items: ITuple[T], enumeratorMonitor: IResumableEnumeratorMonitor|None, strict: bool = False) -> IEnumerator[T]:
+    return TupleEnumerator[T](items) if enumeratorMonitor is None else enumeratorMonitor.CreateEnumerator(items, strict)
+def TryGetResumableEnumerator[T](items: ITuple[T], enumeratorMonitor: IResumableEnumeratorMonitor|None, strict: bool = False) -> IResumableEnumerator[T]:
+    return ResumableTupleEnumerator[T](items) if enumeratorMonitor is None else enumeratorMonitor.CreateResumableEnumerator(items, strict)

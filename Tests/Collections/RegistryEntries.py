@@ -42,7 +42,7 @@ from unittest import mock
 from WinCopies import Abstract
 from WinCopies.Collections.Abstraction.Collection import ArrayCollection, ArrayList, CreateList
 from WinCopies.Collections.Circular import CircularList
-from WinCopies.Collections.Extensions.Enumeration import ResumableTupleEnumerator
+from WinCopies.Collections.Core.Enumeration import ResumableTupleEnumerator
 from WinCopies.Collections.Generation import IRemovable
 from WinCopies.Collections.Linked.Doubly.Welded import MakeList
 from WinCopies.Collections.Registry import IActivationObject, IActivatableMonitor

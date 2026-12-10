@@ -545,7 +545,7 @@ class TestRootRegistration(unittest.TestCase):
         items: IObservableCollection[int] = ObservableCollection[int](source)
         view: ITuple[int] = items.AsImmutable()
 
-        self.assertIs(items.GetCollectionMonitors(), source.GetCollectionMonitors())
+        self.assertIs(items.TryGetCollectionMonitors(), source.TryGetCollectionMonitors())
 
         source.Add(9)
 
@@ -2039,19 +2039,19 @@ class TestSelectionStratum(unittest.TestCase):
         source: _IList[int] = _source()
         items: _IList[str] = SelectionList[int, str](source, Converters[int, str](str, int))
 
-        self.assertIs(items.GetCollectionMonitors(), source.GetCollectionMonitors())
+        self.assertIs(items.TryGetCollectionMonitors(), source.TryGetCollectionMonitors())
 
     def test_selection_equatable_tuple_routes_to_its_source_registry(self) -> None:
         source: IEquatableTuple[int] = _equatableSource()
         items: IEquatableTuple[str] = SelectionEquatableTuple[int, str](source, str)
 
-        self.assertIs(items.GetCollectionMonitors(), source.GetCollectionMonitors())
+        self.assertIs(items.TryGetCollectionMonitors(), source.TryGetCollectionMonitors())
 
     def test_selection_hashable_tuple_routes_to_its_source_registry(self) -> None:
         source: IHashableTuple[int] = _hashableSource()
         items: IHashableTuple[str] = SelectionHashableTuple[int, str](source, str)
 
-        self.assertIs(items.GetCollectionMonitors(), source.GetCollectionMonitors())
+        self.assertIs(items.TryGetCollectionMonitors(), source.TryGetCollectionMonitors())
 
     def test_an_incompatible_source_is_materialised_and_becomes_the_source(self) -> None:
         """The other road, stated positively — it used to sit here as a skip.
@@ -2096,7 +2096,7 @@ class TestSelectionStratum(unittest.TestCase):
         source: IEquatableTuple[int] = items.AsTuple()
         converted: IEquatableTuple[str] = SelectionEquatableTuple[int, str](source, str)
 
-        self.assertIs(converted.GetCollectionMonitors(), source.GetCollectionMonitors())
+        self.assertIs(converted.TryGetCollectionMonitors(), source.TryGetCollectionMonitors())
 
         view: ITuple[str] = cast(_ITuple[str], converted).AsImmutable()
 
@@ -2224,7 +2224,7 @@ class TestConversionStratum(unittest.TestCase):
 
         source: _IList[int] = _source()
 
-        self.assertIs(_ConvertingTuple(cast(Any, source)).GetCollectionMonitors(), source.GetCollectionMonitors())
+        self.assertIs(_ConvertingTuple(cast(Any, source)).TryGetCollectionMonitors(), source.TryGetCollectionMonitors())
 
     def test_the_converting_list_routes_to_the_registry_of_its_source(self) -> None:
         """Where D-8 actually lived, and where it was fixed.
@@ -2238,7 +2238,7 @@ class TestConversionStratum(unittest.TestCase):
 
         source: _IList[int] = _source()
 
-        self.assertIs(_ConvertingList(cast(Any, source)).GetCollectionMonitors(), source.GetCollectionMonitors())
+        self.assertIs(_ConvertingList(cast(Any, source)).TryGetCollectionMonitors(), source.TryGetCollectionMonitors())
 
     def test_mutating_the_inner_source_revokes_a_view_on_the_converting_list(self) -> None:
         """The behavioural face of the bench above. It is the one that matters: routing

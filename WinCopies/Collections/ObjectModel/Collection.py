@@ -6,10 +6,16 @@ from typing import overload, final, SupportsIndex
 
 from WinCopies import IInterface, Abstract, IsTrue
 from WinCopies.Collections.Core import Mutability, IAbstractionWriteOnlyIndexable
+from WinCopies.Collections.Core.Buffering import IReadOnlyLinkedCursorProvider, ILinkedCursorProvider
+from WinCopies.Collections.Core.Buffering.Collection import IReadOnlyCursorProvider, ICursorProvider
 from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumerator
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
-from WinCopies.Collections.Extensions import ICollectionMonitors, IReadOnlyLinkedCursorProvider, ILinkedCursorProvider, ITuple, IArray, IList, MutableSequence, SequenceAbstract, GetViewString
-from WinCopies.Collections.Extensions.Collection import KeyableBase, CollectionAbstract, IReadOnlyCursorProvider, ICursorProvider
+from WinCopies.Collections.Extensions import (ICollectionMonitors,
+                                              ITuple, IArray, IList,
+                                              ImmutableTuple,
+                                              MutableSequence, SequenceAbstract,
+                                              GetViewString)
+from WinCopies.Collections.Extensions.Collection import KeyableBase, CollectionAbstract
 from WinCopies.Collections.Generation import IRemovable
 from WinCopies.Collections.Range import SetItems, RemoveItems
 from WinCopies.Collections.Util import GetSequenceIndex, GetSequenceInsertionIndex
@@ -105,7 +111,7 @@ class CollectionBase[TItem, TList](CollectionAbstractor[TItem], GenericConstrain
     def TryGetSourceMutability(self) -> Mutability: return self._GetInnerContainer().GetSourceMutability()
 
     @final
-    def GetCollectionMonitors(self) -> ICollectionMonitors: return self._GetInnerContainer().GetCollectionMonitors()
+    def TryGetCollectionMonitors(self) -> ICollectionMonitors|None: return self._GetInnerContainer().TryGetCollectionMonitors()
     
     @final
     def GetCount(self) -> int: return self._GetInnerContainer().GetCount()
@@ -162,6 +168,8 @@ class CollectionBase[TItem, TList](CollectionAbstractor[TItem], GenericConstrain
 
     @final
     def AsImmutable(self) -> ITuple[TItem]: return self._GetInnerContainer().AsImmutable()
+    @final
+    def ToImmutable(self) -> ImmutableTuple[TItem]: return self._GetInnerContainer().ToImmutable()
     
     @final
     def ToString(self) -> str: return GetViewString(self, self._GetInnerContainer())
@@ -416,10 +424,12 @@ class _ReadOnlyObservableCollectionBase[TItem, TList](SequenceAbstract[TItem], I
     def TryGetResumableEnumerator(self) -> IResumableEnumerator[TItem]|None: return self._GetInnerContainer().TryGetResumableEnumerator()
     
     @final
-    def GetCollectionMonitors(self) -> ICollectionMonitors: return self._GetInnerContainer().GetCollectionMonitors()
+    def TryGetCollectionMonitors(self) -> ICollectionMonitors|None: return self._GetInnerContainer().TryGetCollectionMonitors()
 
     @final
     def AsImmutable(self) -> ITuple[TItem]: return self._GetInnerContainer().AsImmutable()
+    @final
+    def ToImmutable(self) -> ImmutableTuple[TItem]: return self._GetInnerContainer().ToImmutable()
     
     @final
     def ToString(self) -> str: return GetViewString(self, self._GetInnerContainer())

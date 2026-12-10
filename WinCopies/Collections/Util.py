@@ -265,7 +265,7 @@ def GetIndexOfSequence[T](l: Sequence[T], values: Sequence[T], i: int = 0) -> tu
     def getResult(result: int|None) -> tuple[int|None, int, int]: return (result, length, valuesLength)
 
     if length == 0 or valuesLength == 0 or valuesLength > length: return getResult(None)
-
+    
     while i <= length - valuesLength:
         if all(Compare(l[i + j], values[j]) for j in range(valuesLength)): return getResult(i)
 
