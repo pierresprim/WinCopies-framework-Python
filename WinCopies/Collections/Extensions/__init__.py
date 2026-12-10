@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from collections.abc import Sized, Container as ContainerBase, Iterable, Iterator, Collection as CollectionBase, Sequence as SequenceBase, MutableSequence as MutableSequenceBase
-from typing import overload, final, Any, Literal, SupportsIndex
+from typing import overload, final, Any, Callable, Literal, SupportsIndex
 from weakref import ReferenceType, ref
 
 from WinCopies import IInterface, IStringable, Abstract
@@ -23,17 +23,19 @@ from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumer
 from WinCopies.Collections.Enumeration.Resumable import IResumableCountableEnumerable, IResumableEnumerator
 from WinCopies.Collections.Loop import DoForEachAndFirst, AreEquals
 from WinCopies.Collections.Registry.Collection.Indexable import IResumableEnumeratorMonitor, ICollectionMonitors as _ICollectionMonitors
-from WinCopies.Collections.Util import CreateSequence, CreateTuple, GetSequenceIndex, ReverseIndex, FindIndex, TryBisect, TryBisectWithKey
+from WinCopies.Collections.Util import CreateSequence, CreateTuple, GetSequenceIndex, FindIndex, TryBisect, TryBisectWithKey
+
+from WinCopies.Delegates import Compare
 
 from WinCopies.IO.Stream import IMemoryTextStream, MemoryTextStream
 
 from WinCopies.Typing import INullable, GetNullable, GetNullValue
 from WinCopies.Typing.Comparison import EquatableProtocol, HashableProtocol
-from WinCopies.Typing.Delegate import EqualityComparison, Method, Function, Converter, IFunction
+from WinCopies.Typing.Delegate import EqualityComparison, Method, Function, Converter, IFunction, ValueFunction, ValueFunctionUpdater
 from WinCopies.Typing.Discard import DiscardReason, DiscardedError
 from WinCopies.Typing.Generic import GenericConstraint, IGenericConstraintImplementation
 from WinCopies.Typing.Object import IItem
-from WinCopies.Typing.Pairing import DualValueBool
+from WinCopies.Typing.Pairing import DualValueBool, CreateDualValueBool
 from WinCopies.Typing.Protocols import SupportsEqualityAndRichComparison
 
 class IReadOnlyCollection[T](IReadOnlyCountableList[T], ICountableEnumerable[T]):
@@ -682,71 +684,37 @@ class MutableSequenceAbstract[T](MutableSequence[T], IList[T]):
     @final
     def __getitem__(self, index: SupportsIndex|slice) -> T|MutableSequenceBase[T]: return self.GetAt(GetSequenceIndex(index, self.GetCount())) if isinstance(index, SupportsIndex) else self.SliceAt(index).AsMutableSequence()
 
-class _ImmutableTupleBase[TItem, TCollection](Abstract):
-    def __init__(self, items: ReadOnlyArray[TItem], reversed: TCollection) -> None:
-        super().__init__()
-
-        self.__items: ReadOnlyArray[TItem] = items
-        self.__reversed: TCollection = reversed
-
-    @abstractmethod
-    def IsReversed(self) -> bool:
-        ...
-
-    @final
-    def GetItems(self) -> ReadOnlyArray[TItem]:
-        return self.__items
-
-    @abstractmethod
-    def GetIndex(self, index: int, length: int) -> int:
-        ...
-
-    @final
-    def AsReversed(self) -> TCollection:
-        return self.__reversed
-
-    @abstractmethod
-    def AsSequence(self) -> SequenceBase[TItem]:
-        ...
-
 @final
-class _ImmutableTuple[TItem, TCollection](_ImmutableTupleBase[TItem, TCollection]):
-    def __init__(self, items: ReadOnlyArray[TItem], reversed: TCollection) -> None: super().__init__(items, reversed)
+class _ImmutableTupleUpdater[T](ValueFunctionUpdater[T]):
+    def __init__(self, factory: Function[T], updater: Method[IFunction[T]]) -> None:
+        super().__init__(updater)
 
-    def IsReversed(self) -> bool: return False
+        self.__factory: Function[T] = factory
 
-    def GetIndex(self, index: int, length: int) -> int: return index
+    def _GetValue(self) -> T: return self.__factory()
 
-    def AsSequence(self) -> SequenceBase[TItem]: return self.GetItems()
-@final
-class _ImmutableReversedTuple[TItem, TCollection](_ImmutableTupleBase[TItem, TCollection]):
-    def __init__(self, items: ReadOnlyArray[TItem], _items: ImmutableTupleBase[TItem, TCollection], reversed: TCollection) -> None:
-        super().__init__(items, reversed)
+def _FindLastIndex[T](items: ReadOnlyArray[T], item: T, predicate: EqualityComparison[T]|None) -> int:
+    compare: EqualityComparison[T] = Compare if predicate is None else predicate
 
-        self.__items: ImmutableTupleBase[TItem, TCollection] = _items
+    for index in range(len(items) - 1, -1, -1):
+        if compare(items[index], item): return index
 
-    def IsReversed(self) -> bool: return True
-
-    def GetIndex(self, index: int, length: int) -> int: return ReverseIndex(index, length)
-
-    def AsSequence(self) -> SequenceBase[TItem]: return self.__items
+    return -1
 
 class ImmutableTupleBase[TItem, TCollection](_SequenceAbstract[TItem], IReadOnlyCursorProvider[TItem]):
     def __init__(self, items: ReadOnlyArray[TItem], reversed: TCollection|None = None) -> None:
-        def update(func: IFunction[IReadOnlyLinkedCursorProvider[TItem]]) -> None: self.__cursorProvider = func
+        def updateReversed(func: IFunction[TCollection]) -> None: self.__reversed = func
+        def updateCursorProvider(func: IFunction[IReadOnlyLinkedCursorProvider[TItem]]) -> None: self.__cursorProvider = func
 
         super().__init__()
 
-        self.__items: _ImmutableTupleBase[TItem, TCollection] = _ImmutableTuple[TItem, TCollection](items, self._ToReversed(items)) if reversed is None else _ImmutableReversedTuple[TItem, TCollection](items, self, reversed)
-        self.__cursorProvider: IFunction[IReadOnlyLinkedCursorProvider[TItem]] = self._CreateCursorProvider(update) # type: ignore[no-redef]
-
-    @final
-    def _IsReversed(self) -> bool:
-        return self.__items.IsReversed()
+        self.__items: ReadOnlyArray[TItem] = items
+        self.__reversed: IFunction[TCollection] = _ImmutableTupleUpdater[TCollection](lambda: self._ToReversed(items[::-1]), updateReversed) if reversed is None else ValueFunction[TCollection](reversed) # type: ignore[no-redef]
+        self.__cursorProvider: IFunction[IReadOnlyLinkedCursorProvider[TItem]] = self._CreateCursorProvider(updateCursorProvider) # type: ignore[no-redef]
 
     @final
     def _GetItems(self) -> ReadOnlyArray[TItem]:
-        return self.__items.GetItems()
+        return self.__items
 
     @final
     def _GetCursorProvider(self) -> IFunction[IReadOnlyLinkedCursorProvider[TItem]]: return self.__cursorProvider
@@ -769,7 +737,7 @@ class ImmutableTupleBase[TItem, TCollection](_SequenceAbstract[TItem], IReadOnly
     def Contains(self, value: TItem|object) -> bool: return value in self._GetItems()
 
     @final
-    def TryGetValue(self, key: int) -> INullable[TItem]: return GetNullable(self._GetItems()[self.__items.GetIndex(key, self.GetCount())]) if self.ValidateIndex(key) else GetNullValue()
+    def TryGetValue(self, key: int) -> INullable[TItem]: return GetNullable(self._GetItems()[key]) if self.ValidateIndex(key) else GetNullValue()
 
     @final
     def TryGetEnumerator(self) -> IEnumerator[TItem]: return TupleEnumerator[TItem](self)
@@ -779,14 +747,27 @@ class ImmutableTupleBase[TItem, TCollection](_SequenceAbstract[TItem], IReadOnly
     @final
     def ToString(self) -> str: return str(self._GetItems())
 
+    @final
+    def _FindFirstIndex(self, item: TItem, predicate: EqualityComparison[TItem]|None) -> int: return FindIndex(self._GetItems(), item, predicate)
+    @final
+    def _FindLastIndex(self, item: TItem, predicate: EqualityComparison[TItem]|None) -> int: return _FindLastIndex(self._GetItems(), item, predicate)
+
     @abstractmethod
     def _ToReversed(self, items: ReadOnlyArray[TItem]) -> TCollection:
+        """
+        Creates the reversed form of this tuple, which holds its items in its own order and whose reversed form is this tuple.
+
+        Args:
+            items: The items of this tuple, in reverse order.
+
+        Returns:
+            The reversed form of this tuple."""
         ...
     @final
-    def _AsReversed(self) -> TCollection: return self.__items.AsReversed()
+    def _AsReversed(self) -> TCollection: return self.__reversed.GetValue()
 
     @final
-    def AsSequence(self) -> SequenceBase[TItem]: return self.__items.AsSequence()
+    def AsSequence(self) -> SequenceBase[TItem]: return self._GetItems()
 
 @final
 class ImmutableTuple[T](ImmutableTupleBase[T, "ImmutableTuple[T]"]):
@@ -794,10 +775,10 @@ class ImmutableTuple[T](ImmutableTupleBase[T, "ImmutableTuple[T]"]):
 
     def _ToReversed(self, items: ReadOnlyArray[T]) -> ImmutableTuple[T]: return ImmutableTuple[T](items, self)
 
-    def FindFirstIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return FindIndex(self._GetItems(), item, predicate)
-    def FindLastIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return FindIndex(self.AsReversed().AsSequence(), item, predicate)
+    def FindFirstIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return self._FindFirstIndex(item, predicate)
+    def FindLastIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return self._FindLastIndex(item, predicate)
 
-    def SliceAt(self, key: slice) -> ImmutableTuple[T]: return ImmutableTuple[T](self._GetItems()[key], self if self._IsReversed() else None)
+    def SliceAt(self, key: slice) -> ImmutableTuple[T]: return ImmutableTuple[T](self._GetItems()[key])
 
     def AsReversed(self) -> ImmutableTuple[T]: return self._AsReversed()
 
@@ -808,18 +789,20 @@ class ImmutableTuple[T](ImmutableTupleBase[T, "ImmutableTuple[T]"]):
 @final
 class ImmutableEquatableTuple[T](ImmutableTupleBase[T, "ImmutableEquatableTuple[T]"], IDefaultEquatableTuple[T]):
     def __init__(self, items: ReadOnlyArray[T], reversed: ImmutableEquatableTuple[T]|None = None) -> None:
+        def update(func: IFunction[ImmutableTuple[T]]) -> None: self.__immutable = func
+
         super().__init__(items, reversed)
 
-        self.__items: ImmutableTuple[T] = ImmutableTuple[T](items)
+        self.__immutable: IFunction[ImmutableTuple[T]] = _ImmutableTupleUpdater[ImmutableTuple[T]](lambda: ImmutableTuple[T](items), update) # type: ignore[no-redef]
 
     def _ToReversed(self, items: ReadOnlyArray[T]) -> ImmutableEquatableTuple[T]: return ImmutableEquatableTuple[T](items, self)
     
     def Equals(self, item: object) -> bool: return (self is item or self._GetItems() == item._GetItems()) if isinstance(item, ImmutableEquatableTuple) else (self._GetItems() is item or AreTuplesEqual(self, item))
 
-    def FindFirstIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return FindIndex(self._GetItems(), item, predicate)
-    def FindLastIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return FindIndex(self.AsReversed().AsSequence(), item, predicate)
+    def FindFirstIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return self._FindFirstIndex(item, predicate)
+    def FindLastIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return self._FindLastIndex(item, predicate)
 
-    def SliceAt(self, key: slice) -> ImmutableEquatableTuple[T]: return ImmutableEquatableTuple[T](self._GetItems()[key], self if self._IsReversed() else None)
+    def SliceAt(self, key: slice) -> ImmutableEquatableTuple[T]: return ImmutableEquatableTuple[T](self._GetItems()[key])
 
     def AsReversed(self) -> ImmutableEquatableTuple[T]: return self._AsReversed()
 
@@ -827,7 +810,7 @@ class ImmutableEquatableTuple[T](ImmutableTupleBase[T, "ImmutableEquatableTuple[
 
     def AsImmutable(self) -> IEquatableTuple[T]: return self
     
-    def _ToImmutable(self) -> ImmutableTuple[T]: return self.__items
+    def _ToImmutable(self) -> ImmutableTuple[T]: return self.__immutable.GetValue()
     def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self
 
 def _Bisect(index: DualValueBool[int]|None) -> DualValueBool[int]:
@@ -840,22 +823,33 @@ def _FindIndex(index: DualValueBool[int]|None, right: bool) -> int:
 
 @final
 class _SortedImmutableTuple[T: SupportsEqualityAndRichComparison](ImmutableTupleBase[T, "_SortedImmutableTuple[T]"], IDefaultSortedTuple[T]):
-    def __init__(self, items: ReadOnlyArray[T], reversed: _SortedImmutableTuple[T]|None = None) -> None:
+    def __init__(self, items: ReadOnlyArray[T], reversed: _SortedImmutableTuple[T]|None = None, descending: bool = False) -> None:
+        def update(func: IFunction[ImmutableTuple[T]]) -> None: self.__immutable = func
+
         super().__init__(items, reversed)
 
-        self.__items: ImmutableTuple[T] = ImmutableTuple[T](items)
+        self.__descending: bool = descending
+        self.__immutable: IFunction[ImmutableTuple[T]] = _ImmutableTupleUpdater[ImmutableTuple[T]](lambda: ImmutableTuple[T](items), update) # type: ignore[no-redef]
 
-    def _ToReversed(self, items: ReadOnlyArray[T]) -> _SortedImmutableTuple[T]: return _SortedImmutableTuple[T](items, self)
+    def _ToReversed(self, items: ReadOnlyArray[T]) -> _SortedImmutableTuple[T]: return _SortedImmutableTuple[T](items, self, not self.__descending)
+
+    # A descending tuple bisects its ascending reversed form, and answers in its own positions: its left
+    # bound is the count minus the right bound of the ascending form, and the reverse.
+    @final
+    def __TryBisect(self, bisect: Callable[[SequenceBase[T], bool], DualValueBool[int]|None], right: bool) -> DualValueBool[int]:
+        if not self.__descending: return _Bisect(bisect(self.AsSequence(), right))
+
+        result: DualValueBool[int] = _Bisect(bisect(self.AsReversed().AsSequence(), not right))
+
+        return CreateDualValueBool(self.GetCount() - result.GetKey(), result.GetValue())
     
-    def FindFirstIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return _FindIndex(self.TryBisect(item), False) if predicate is None else FindIndex(self.AsSequence(), item, predicate)
-    def FindLastIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return _FindIndex(self.TryBisect(item, True), True) if predicate is None else FindIndex(self.AsReversed().AsSequence(), item, predicate)
+    def FindFirstIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return _FindIndex(self.TryBisect(item), False) if predicate is None else self._FindFirstIndex(item, predicate)
+    def FindLastIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return _FindIndex(self.TryBisect(item, True), True) if predicate is None else self._FindLastIndex(item, predicate)
 
-    def TryBisect(self, item: T, right: bool = False) -> DualValueBool[int]:
-        return _Bisect(TryBisect(self.AsSequence(), item, right))
-    def TryBisectWithKey[_T: SupportsEqualityAndRichComparison](self, item: _T, converter: Converter[T, _T], right: bool = False) -> DualValueBool[int]:
-        return _Bisect(TryBisectWithKey(self.AsSequence(), item, converter, right))
+    def TryBisect(self, item: T, right: bool = False) -> DualValueBool[int]: return self.__TryBisect(lambda items, right: TryBisect(items, item, right), right)
+    def TryBisectWithKey[U: SupportsEqualityAndRichComparison](self, item: U, converter: Converter[T, U], right: bool = False) -> DualValueBool[int]: return self.__TryBisect(lambda items, right: TryBisectWithKey(items, item, converter, right), right)
 
-    def SliceAt(self, key: slice) -> _SortedImmutableTuple[T]: return _SortedImmutableTuple[T](self._GetItems()[key], self if self._IsReversed() else None)
+    def SliceAt(self, key: slice) -> _SortedImmutableTuple[T]: return _SortedImmutableTuple[T](self._GetItems()[key], None, self.__descending != (key.step is not None and key.step < 0))
 
     def AsReversed(self) -> _SortedImmutableTuple[T]: return self._AsReversed()
 
@@ -863,7 +857,7 @@ class _SortedImmutableTuple[T: SupportsEqualityAndRichComparison](ImmutableTuple
 
     def AsImmutable(self) -> ISortedTuple[T]: return self
     
-    def _ToImmutable(self) -> ImmutableTuple[T]: return self.__items
+    def _ToImmutable(self) -> ImmutableTuple[T]: return self.__immutable.GetValue()
     def _ToSortedImmutable(self) -> _SortedImmutableTuple[T]: return self
 
 type SortedImmutableTuple[T: SupportsEqualityAndRichComparison] = _SortedImmutableTuple[T]
