@@ -22,9 +22,6 @@ def AlwaysTrue(*obj: Any) -> bool:
 def AlwaysFalse(*obj: Any) -> bool:
     return False
 
-def CompareEquality[T](x: T, y: T) -> bool:
-    return x == y
-
 def RetrieveValue[T](func: Function[T]) -> T:
     return func()
 
@@ -357,8 +354,26 @@ def GetNotFunc(func: Function[bool]) -> Function[bool]:
 
 
 
+def CompareIdentity[T](x: T, y: T) -> bool:
+    return x is y
+def CompareEquality[T](x: T, y: T) -> bool:
+    return x == y
+
+def Compare[T](x: T, y: T) -> bool:
+    return x is y or x == y
+
+def GetIdentityComparison[T](value: T) -> Predicate[T]:
+    return lambda _value: _value is value
 def GetEqualityComparison[T](value: T) -> Predicate[T]:
-    return lambda _value: value == _value
+    return lambda _value: _value == value
+
+def GetComparison[T](value: T) -> Predicate[T]:
+    return lambda _value: Compare(_value, value)
+def GetValueComparison[T](value: T, predicate: EqualityComparison[T]) -> Predicate[T]:
+    return lambda _value: predicate(_value, value)
+
+def GetComparisonPredicate[T](value: T, predicate: EqualityComparison[T]|None) -> Predicate[T]:
+    return GetComparison(value) if predicate is None else GetValueComparison(value, predicate)
 
 def GetIndexedValueIndexComparison[T](index: int) -> IndexedValueComparison[T]:
     return lambda i, _: i == index
