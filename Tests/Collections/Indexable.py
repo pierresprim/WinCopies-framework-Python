@@ -374,7 +374,7 @@ _VALUES: range = range(-1, 6)
 type _Immutable = tuple[str, Any, ReadOnlyArray[int], bool|None]
 
 def _sorted(items: ReadOnlyArray[int]) -> ISortedTuple[int]:
-    return CreateSortedList(items).ToImmutable(base = False)
+    return CreateSortedList(items).ToImmutableSorted()
 
 def _immutableTuples() -> Iterator[_Immutable]:
     """Every immutable tuple at hand, with the items that it reads and, for a sorted one, whether they
@@ -534,17 +534,18 @@ class TestAnImmutableTupleReadsLikeAPythonTuple(unittest.TestCase):
 
     def test_an_immutable_tuple_is_its_own_immutable_form(self) -> None:
         """An immutable tuple is its own read-only and immutable views. An equatable or a sorted one is
-        also its own immutable form of its kind, and builds its plain ImmutableTuple, in its own order, at
-        the first ToImmutable, then gives it back every time (Immuabilité 6.2 §2)."""
+        also its own immutable form of its kind, through ToImmutableEquatable or ToImmutableSorted, and
+        builds its plain ImmutableTuple, in its own order, at the first ToImmutable, then gives it back
+        every time (Immuabilité 6.2 §2)."""
 
-        for name, items, expected, _ in _everyImmutableTuple():
+        for name, items, expected, descending in _everyImmutableTuple():
             with self.subTest(carrier = name):
                 self.assertIs(items.AsReadOnly(), items)
                 self.assertIs(items.AsImmutable(), items)
 
                 if _kind(items) is ImmutableTuple: self.assertIs(items.ToImmutable(), items)
                 else:
-                    self.assertIs(items.ToImmutable(base = False), items)
+                    self.assertIs(items.ToImmutableEquatable() if descending is None else items.ToImmutableSorted(), items)
 
                     immutable: Any = items.ToImmutable()
 
@@ -595,7 +596,7 @@ class TestToImmutableCopiesWhatTheCollectionReads(unittest.TestCase):
     def test_an_equatable_collection_also_gives_an_immutable_equatable_tuple(self) -> None:
         for name, collection in (("an equatable tuple", CreateEquatableTuple((0, 1, 2))), ("a hashable tuple", CreateHashableTuple((0, 1, 2)))):
             with self.subTest(collection = name):
-                immutable: Any = collection.ToImmutable(base = False)
+                immutable: Any = collection.ToImmutableEquatable()
 
                 self.assertIs(_kind(immutable), ImmutableEquatableTuple)
                 self.assertEqual(CreatePyTuple(immutable), (0, 1, 2))
@@ -608,10 +609,10 @@ class TestToImmutableCopiesWhatTheCollectionReads(unittest.TestCase):
         for name, collection, expected, bounds in (("a sorted list", CreateSortedList([2, 0, 1]), (0, 1, 2), (0, 1, 1, 2, 2, 3)),
                                                    ("the reversed form of a sorted list", CreateSortedList([2, 0, 1]).AsReversed(), (2, 1, 0), (2, 3, 1, 2, 0, 1))):
             with self.subTest(collection = name):
-                immutable: Any = collection.ToImmutable(base = False)
+                immutable: Any = collection.ToImmutableSorted()
 
                 self.assertIsInstance(immutable, ISortedTuple)
-                self.assertIs(immutable.ToImmutable(base = False), immutable)
+                self.assertIs(immutable.ToImmutableSorted(), immutable)
                 self.assertEqual(CreatePyTuple(immutable), expected)
                 self.assertEqual(CreatePyTuple(immutable.TryBisect(value, right).GetKey() for value in (0, 1, 2) for right in (False, True)), bounds)
 

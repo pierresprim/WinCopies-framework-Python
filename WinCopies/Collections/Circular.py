@@ -212,7 +212,7 @@ class _CircularEquatableTuple[T](_CircularTupleBase[T, IRotatableEquatableTuple[
         self.__reversed: IEquatableTuple[T] = createReversed()
     
     def _ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable()
-    def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._GetContainer().ToImmutable(base=False)
+    def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._GetContainer().ToImmutableEquatable()
 
     def Equals(self, item: Self|object) -> bool: return self._GetContainer().Equals(item)
 

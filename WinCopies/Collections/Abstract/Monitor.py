@@ -42,7 +42,7 @@ class EquatableCollectionViewMonitor[TIn, TOut](EquatableCollectionViewMonitorBa
     def _CreateView(self, items: IEquatableTuple[TOut], onDisposed: Method[DiscardReason]) -> IEquatableTuple[TOut]:
         monitor: IRevocableViewMonitor|None = self._TryGetMonitor()
         
-        return self._GetContainer().ToImmutable(base=False) if monitor is None else monitor.CreateRevocableView(items, onDisposed)
+        return self._GetContainer().ToImmutableEquatable() if monitor is None else monitor.CreateRevocableView(items, onDisposed)
 
 class HashableCollectionViewMonitorBase[TIn, TOut](CollectionViewMonitorAbstract[TIn, TOut, IHashableTuple[TOut]], IHashableCollectionViewMonitor[TOut], IGenericCollectionViewMonitorImplementation[IHashableTuple[TOut]]):
     def __init__(self, source: ITuple[TIn], items: IHashableTuple[TOut]) -> None: super().__init__(source, items)

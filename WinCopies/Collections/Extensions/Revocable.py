@@ -457,7 +457,7 @@ class _EquatableRevocableView[T](EquatableRevocableViewBase[T], _IRevocableView[
     def _AsReversedView(self, items: IEquatableTuple[T]) -> IEquatableTuple[T]: return items.AsReversed()
 
     def _ToImmutable(self) -> ImmutableTuple[T]: return self._GetSource().ToImmutable()
-    def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._GetSource().ToImmutable(base=False)
+    def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._GetSource().ToImmutableEquatable()
 
     def _CreateViewProvider(self, items: IEquatableTuple[T]) -> IViewProvider[IEquatableTuple[T]]: return _ReversedEquatableViewProvider[T](items)
 
@@ -480,7 +480,7 @@ class _SortedRevocableView[T: SupportsEqualityAndRichComparison](SortedRevocable
     def _AsReversedView(self, items: ISortedTuple[T]) -> ISortedTuple[T]: return items.AsReversed()
 
     def _ToImmutable(self) -> ImmutableTuple[T]: return self._GetSource().ToImmutable()
-    def _ToImmutableSorted(self) -> ImmutableSortedTuple[T]: return self._GetSource().ToImmutable(base=False)
+    def _ToImmutableSorted(self) -> ImmutableSortedTuple[T]: return self._GetSource().ToImmutableSorted()
 
     def _CreateViewProvider(self, items: ISortedTuple[T]) -> IViewProvider[ISortedTuple[T]]: return _ReversedSortedViewProvider[T](items)
 

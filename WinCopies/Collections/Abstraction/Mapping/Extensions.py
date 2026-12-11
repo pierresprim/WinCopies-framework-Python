@@ -240,7 +240,7 @@ class _ReadOnlyOrderedSetReversedTuple[T: HashableProtocol](_ReadOnlyOrderedSetT
     def __init__(self, items: IEquatableTuple[T]) -> None: super().__init__(items)
 
     def _ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable().AsReversed()
-    def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._GetContainer().ToImmutable(base=False).AsReversed()
+    def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._GetContainer().ToImmutableEquatable().AsReversed()
     
     def FindFirstIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return ReverseFoundIndex(self._GetContainer().FindLastIndex(item, predicate), self.GetCount())
     def FindLastIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return ReverseFoundIndex(self._GetContainer().FindFirstIndex(item, predicate), self.GetCount())

@@ -344,13 +344,8 @@ class IEquatableTuple[T: EquatableProtocol](IEquatableTupleBase[T], IEquatableEn
     def AsImmutable(self) -> IEquatableTuple[T]:
         ...
 
-    @overload
-    def ToImmutable(self, *, base: Literal[True] = True) -> ImmutableTuple[T]: ...
-    @overload
-    def ToImmutable(self, *, base: Literal[False]) -> ImmutableEquatableTuple[T]: ...
-
     @abstractmethod
-    def ToImmutable(self, *, base: bool = True) -> ImmutableTuple[T]|ImmutableEquatableTuple[T]:
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]:
         ...
     
     @abstractmethod
@@ -369,17 +364,6 @@ class IHashableTuple[T: HashableProtocol](IHashableTupleBase[T], IEquatableTuple
     
     @final
     def AsImmutable(self) -> IHashableTuple[T]: return self
-
-    @overload
-    def ToImmutable(self, *, base: Literal[True] = True) -> ImmutableTuple[T]: ...
-    @overload
-    def ToImmutable(self, *, base: Literal[False]) -> ImmutableEquatableTuple[T]: ...
-    @overload
-    def ToImmutable(self, *, base: None) -> IHashableTuple[T]: ...
-
-    @abstractmethod
-    def ToImmutable(self, *, base: bool|None = True) -> ImmutableTuple[T]|ImmutableEquatableTuple[T]|IHashableTuple[T]:
-        ...
     
     @abstractmethod
     def SliceAt(self, key: slice) -> IHashableTuple[T]:
@@ -467,13 +451,8 @@ class ISortedTuple[T: SupportsEqualityAndRichComparison](ITuple[T], ISortedTuple
     def AsImmutable(self) -> ISortedTuple[T]:
         ...
 
-    @overload
-    def ToImmutable(self, *, base: Literal[True] = True) -> ImmutableTuple[T]: ...
-    @overload
-    def ToImmutable(self, *, base: Literal[False]) -> ImmutableSortedTuple[T]: ...
-
     @abstractmethod
-    def ToImmutable(self, *, base: bool = True) -> ImmutableTuple[T]|ImmutableSortedTuple[T]:
+    def ToImmutableSorted(self) -> ImmutableSortedTuple[T]:
         ...
 class ISortedList[T: SupportsEqualityAndRichComparison](IListBase[T], ISortedListBase[T], ISortedTuple[T]):
     def __init__(self) -> None: super().__init__()
@@ -492,15 +471,6 @@ class ISortedList[T: SupportsEqualityAndRichComparison](IListBase[T], ISortedLis
 
     @abstractmethod
     def AsImmutable(self) -> ISortedTuple[T]:
-        ...
-
-    @overload
-    def ToImmutable(self, *, base: Literal[True] = True) -> ImmutableTuple[T]: ...
-    @overload
-    def ToImmutable(self, *, base: Literal[False]) -> ImmutableSortedTuple[T]: ...
-
-    @abstractmethod
-    def ToImmutable(self, *, base: bool = True) -> ImmutableTuple[T]|ImmutableSortedTuple[T]:
         ...
 
 class ISizedList[T](IList[T]):
@@ -524,13 +494,10 @@ class IDefaultEquatableTuple[T: EquatableProtocol](IEquatableTuple[T]):
     def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]:
         ...
 
-    @overload
-    def ToImmutable(self, *, base: Literal[True] = True) -> ImmutableTuple[T]: ...
-    @overload
-    def ToImmutable(self, *, base: Literal[False]) -> ImmutableEquatableTuple[T]: ...
-
     @final
-    def ToImmutable(self, *, base: bool = True) -> ImmutableTuple[T]|ImmutableEquatableTuple[T]: return self._ToImmutable() if base else self._ToImmutableEquatable()
+    def ToImmutable(self) -> ImmutableTuple[T]: return self._ToImmutable()
+    @final
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._ToImmutableEquatable()
 class IDefaultHashableTuple[T: HashableProtocol](IHashableTuple[T]):
     def __init__(self) -> None: super().__init__()
 
@@ -541,19 +508,10 @@ class IDefaultHashableTuple[T: HashableProtocol](IHashableTuple[T]):
     def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]:
         ...
 
-    @overload
-    def ToImmutable(self, *, base: Literal[True] = True) -> ImmutableTuple[T]: ...
-    @overload
-    def ToImmutable(self, *, base: Literal[False]) -> ImmutableEquatableTuple[T]: ...
-    @overload
-    def ToImmutable(self, *, base: None) -> IHashableTuple[T]: ...
-
     @final
-    def ToImmutable(self, *, base: bool|None = True) -> ImmutableTuple[T]|ImmutableEquatableTuple[T]|IHashableTuple[T]:
-        match base:
-            case True: return self._ToImmutable()
-            case False: return self._ToImmutableEquatable()
-            case None: return self
+    def ToImmutable(self) -> ImmutableTuple[T]: return self._ToImmutable()
+    @final
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._ToImmutableEquatable()
 
 class IDefaultSortedTuple[T: SupportsEqualityAndRichComparison](ISortedTuple[T]):
     def __init__(self) -> None: super().__init__()
@@ -565,13 +523,10 @@ class IDefaultSortedTuple[T: SupportsEqualityAndRichComparison](ISortedTuple[T])
     def _ToImmutableSorted(self) -> ImmutableSortedTuple[T]:
         ...
 
-    @overload
-    def ToImmutable(self, *, base: Literal[True] = True) -> ImmutableTuple[T]: ...
-    @overload
-    def ToImmutable(self, *, base: Literal[False]) -> ImmutableSortedTuple[T]: ...
-
     @final
-    def ToImmutable(self, *, base: bool = True) -> ImmutableTuple[T]|ImmutableSortedTuple[T]: return self._ToImmutable() if base else self._ToImmutableSorted()
+    def ToImmutable(self) -> ImmutableTuple[T]: return self._ToImmutable()
+    @final
+    def ToImmutableSorted(self) -> ImmutableSortedTuple[T]: return self._ToImmutableSorted()
 class IDefaultSortedList[T: SupportsEqualityAndRichComparison](IDefaultSortedTuple[T], ISortedList[T]):
     def __init__(self) -> None: super().__init__()
 
@@ -652,7 +607,7 @@ class EquatableCollectionViewMonitor[T](EquatableCollectionViewMonitorBase[T]):
     def _CreateView(self, items: IEquatableTuple[T], onDisposed: Method[DiscardReason]) -> IEquatableTuple[T]:
         monitor: IRevocableViewMonitor|None = self._TryGetMonitor()
 
-        return self._GetContainer().ToImmutable(base=False) if monitor is None else monitor.CreateRevocableView(items, onDisposed)
+        return self._GetContainer().ToImmutableEquatable() if monitor is None else monitor.CreateRevocableView(items, onDisposed)
 
 class HashableCollectionViewMonitorBase[T](CollectionViewMonitorAbstract[T, IHashableTuple[T]], IHashableCollectionViewMonitor[T], IGenericCollectionViewMonitorImplementation[IHashableTuple[T]]):
     def __init__(self, items: IHashableTuple[T]) -> None: super().__init__(items)
@@ -673,7 +628,7 @@ class SortedCollectionViewMonitor[T: SupportsEqualityAndRichComparison](SortedCo
     def _CreateView(self, items: ISortedTuple[T], onDisposed: Method[DiscardReason]) -> ISortedTuple[T]:
         monitor: IRevocableViewMonitor|None = self._TryGetMonitor()
 
-        return self._GetContainer().ToImmutable(base=False) if monitor is None else monitor.CreateSortedRevocableView(items, onDisposed)
+        return self._GetContainer().ToImmutableSorted() if monitor is None else monitor.CreateSortedRevocableView(items, onDisposed)
 
 class _SequenceAbstract[T](ReadOnlySequence[T], ITuple[T]):
     def __init__(self) -> None: super().__init__()

@@ -183,7 +183,7 @@ class _ReversedSortedTuple[T: SupportsEqualityAndRichComparison](_ReversedTupleA
         self.__monitor: ISortedCollectionViewMonitor[T] = SortedCollectionViewMonitor[T](items)
 
     def _ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable().AsReversed()
-    def _ToImmutableSorted(self) -> ImmutableSortedTuple[T]: return self._GetContainer().ToImmutable(base=False).AsReversed()
+    def _ToImmutableSorted(self) -> ImmutableSortedTuple[T]: return self._GetContainer().ToImmutableSorted().AsReversed()
     
     def GetMutability(self) -> Mutability: return Mutability.ReadOnly
     
@@ -228,7 +228,7 @@ class _IReadOnlyEquatableTuple[TItem, TList](_IReadOnlyTuple[TItem, TList], IDef
     @final
     def _ToImmutable(self) -> ImmutableTuple[TItem]: return self._GetSpecializedContainer().ToImmutable()
     @final
-    def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[TItem]: return self._GetSpecializedContainer().ToImmutable(base=False)
+    def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[TItem]: return self._GetSpecializedContainer().ToImmutableEquatable()
 
     @final
     def AsImmutable(self) -> IEquatableTuple[TItem]: return self._GetSpecializedContainer().AsImmutable()
@@ -287,7 +287,7 @@ class _ReadOnlySortedTuple[T: SupportsEqualityAndRichComparison](SortedCollectio
     def _GetCursorProvider(self) -> IFunction[IReadOnlyLinkedCursorProvider[T]]: return self.__cursorProvider
     
     def _ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable()
-    def _ToImmutableSorted(self) -> ImmutableSortedTuple[T]: return self._GetContainer().ToImmutable(base=False)
+    def _ToImmutableSorted(self) -> ImmutableSortedTuple[T]: return self._GetContainer().ToImmutableSorted()
     
     def TryBisect(self, item: T, right: bool = False) -> DualValueBool[int]: return self._GetContainer().TryBisect(item, right)
     def TryBisectWithKey[U: SupportsEqualityAndRichComparison](self, item: U, converter: Converter[T, U], right: bool = False) -> DualValueBool[int]: return self._GetContainer().TryBisectWithKey(item, converter, right)
@@ -401,7 +401,7 @@ class _ReversedEquatableTuple[T: EquatableProtocol](_ReversedTupleAbstract[T, IE
         self.__func: Function[IEquatableTuple[T]] = (lambda: self) if items.IsImmutable() else _RevocableEquatableTupleProvider[T](self)
 
     def _ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable().AsReversed()
-    def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._GetContainer().ToImmutable(base=False).AsReversed()
+    def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._GetContainer().ToImmutableEquatable().AsReversed()
 
     def GetMutability(self) -> Mutability: return Mutability.ReadOnly
     
@@ -419,7 +419,7 @@ class _ReversedHashableTuple[T: HashableProtocol](_ReversedTupleAbstract[T, IHas
     def __init__(self, items: IHashableTuple[T]) -> None: super().__init__(items)
 
     def _ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable().AsReversed()
-    def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._GetContainer().ToImmutable(base=False).AsReversed()
+    def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._GetContainer().ToImmutableEquatable().AsReversed()
     
     def _SliceAt(self, key: slice) -> IHashableTuple[T]: return self._GetContainer().SliceAt(key)
     def SliceAt(self, key: slice) -> IHashableTuple[T]: return self._ToSlicedAt(key)
@@ -1141,7 +1141,7 @@ class ReversedSortedListAbstract[TItem: SupportsEqualityAndRichComparison, TList
     @final
     def _ToImmutable(self) -> ImmutableTuple[TItem]: return self._GetContainerAsList().ToImmutable().AsReversed()
     @final
-    def _ToImmutableSorted(self) -> ImmutableSortedTuple[TItem]: return self._GetContainerAsList().ToImmutable(base=False).AsReversed()
+    def _ToImmutableSorted(self) -> ImmutableSortedTuple[TItem]: return self._GetContainerAsList().ToImmutableSorted().AsReversed()
     
     @final
     def AddLeft(self, item: TItem) -> None: self._GetContainerAsList().Add(item)
