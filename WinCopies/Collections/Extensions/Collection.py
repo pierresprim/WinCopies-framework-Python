@@ -99,44 +99,6 @@ class _ReversedBase[TItem, TCollectionIn, TCollectionOut](_ReversedAbstract[TIte
 class _Reversed[TItem, TCollection](_ReversedBase[TItem, TCollection, TCollection]):
     def __init__(self, items: TCollection) -> None: super().__init__(items)
 
-@final
-class _RevocableTupleProviderUpdater[T](ValueFunctionUpdater[ITuple[T]]):
-    def __init__(self, items: ITuple[T], updater: Method[IFunction[ITuple[T]]]) -> None:
-        super().__init__(updater)
-
-        self.__monitor: ICollectionViewMonitor[T] = CollectionViewMonitor[T](items)
-
-    def _GetValue(self) -> ITuple[T]: return self.__monitor.GetImmutableView()
-@final
-class _RevocableTupleProvider[T](Abstract, IFunction[ITuple[T]]):
-    def __init__(self, items: ITuple[T]) -> None:
-        def update(func: IFunction[ITuple[T]]) -> None: self.__items = func
-        
-        super().__init__()
-
-        self.__items: IFunction[ITuple[T]] = _RevocableTupleProviderUpdater[T](items, update) # type: ignore[no-redef]
-
-    def GetValue(self) -> ITuple[T]: return self.__items.GetValue()
-
-@final
-class _RevocableEquatableTupleProviderUpdater[T](ValueFunctionUpdater[IEquatableTuple[T]]):
-    def __init__(self, items: IEquatableTuple[T], updater: Method[IFunction[IEquatableTuple[T]]]) -> None:
-        super().__init__(updater)
-
-        self.__monitor: IEquatableCollectionViewMonitor[T] = EquatableCollectionViewMonitor[T](items)
-
-    def _GetValue(self) -> IEquatableTuple[T]: return self.__monitor.GetImmutableView()
-@final
-class _RevocableEquatableTupleProvider[T](Abstract, IFunction[IEquatableTuple[T]]):
-    def __init__(self, items: IEquatableTuple[T]) -> None:
-        def update(func: IFunction[IEquatableTuple[T]]) -> None: self.__items = func
-        
-        super().__init__()
-
-        self.__items: IFunction[IEquatableTuple[T]] = _RevocableEquatableTupleProviderUpdater[T](items, update) # type: ignore[no-redef]
-
-    def GetValue(self) -> IEquatableTuple[T]: return self.__items.GetValue()
-
 class _ReversedTupleAbstract[TItem, TCollection](_Reversed[TItem, TCollection], IReadOnlyCursorProvider[TItem]):
     def __init__(self, items: TCollection) -> None:
         def update(func: IFunction[IReadOnlyLinkedCursorProvider[TItem]]) -> None: self.__cursorProvider = func
@@ -152,7 +114,7 @@ class _ReversedTuple[T](_ReversedTupleAbstract[T, ITuple[T]], SequenceAbstract[T
     def __init__(self, items: ITuple[T]) -> None:
         super().__init__(items)
 
-        self.__func: Function[ITuple[T]] = (lambda: self) if items.IsImmutable() else _RevocableTupleProvider[T](self)
+        self.__func: Function[ITuple[T]] = (lambda: self) if items.IsImmutable() else CollectionViewMonitor[T](self).GetImmutableView
     
     def GetMutability(self) -> Mutability: return Mutability.ReadOnly
     
@@ -414,7 +376,7 @@ class _ReversedEquatableTuple[T: EquatableProtocol](_ReversedTupleAbstract[T, IE
     def __init__(self, items: IEquatableTuple[T]) -> None:
         super().__init__(items)
 
-        self.__func: Function[IEquatableTuple[T]] = (lambda: self) if items.IsImmutable() else _RevocableEquatableTupleProvider[T](self)
+        self.__func: Function[IEquatableTuple[T]] = (lambda: self) if items.IsImmutable() else EquatableCollectionViewMonitor[T](self).GetImmutableView
 
     def ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable().AsReversed()
     def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._GetContainer().ToImmutableEquatable().AsReversed()
