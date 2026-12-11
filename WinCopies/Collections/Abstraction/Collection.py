@@ -18,7 +18,7 @@ from WinCopies.Collections.Extensions import (IDefaultMutableSequence,
                                               IArray,
                                               IList, ISortedList, ISizedList,
                                               Sequence, MutableSequence,
-                                              ImmutableTuple, ImmutableEquatableTuple, SortedImmutableTuple, _SortedImmutableTuple, # pyright: ignore[reportPrivateUsage]
+                                              ImmutableTuple, ImmutableEquatableTuple, ImmutableSortedTuple, _ImmutableSortedTuple, # pyright: ignore[reportPrivateUsage]
                                               Count,
                                               GetTupleString, AreTuplesEqual,
                                               _Bisect, _FindIndex) # pyright: ignore[reportPrivateUsage]
@@ -599,7 +599,7 @@ class SortedList[T: SupportsEqualityAndRichComparison](ListAbstractBase[T, ISort
     @final
     def TryBisect(self, item: T, right: bool = False) -> DualValueBool[int]: return _Bisect(TryBisect(self.AsSequence(), item, right))
     @final
-    def TryBisectWithKey[_T: SupportsEqualityAndRichComparison](self, item: _T, converter: Converter[T, _T], right: bool = False) -> DualValueBool[int]: return _Bisect(TryBisectWithKey(self.AsSequence(), item, converter, right))
+    def TryBisectWithKey[U: SupportsEqualityAndRichComparison](self, item: U, converter: Converter[T, U], right: bool = False) -> DualValueBool[int]: return _Bisect(TryBisectWithKey(self.AsSequence(), item, converter, right))
 
     @final
     def __Add(self, item: T, right: bool) -> None:
@@ -623,7 +623,7 @@ class SortedList[T: SupportsEqualityAndRichComparison](ListAbstractBase[T, ISort
     @final
     def _ToImmutable(self) -> ImmutableTuple[T]: return ImmutableTuple[T](CreateImmutableSequence(self._GetContainer()))
     @final
-    def _ToSortedImmutable(self) -> SortedImmutableTuple[T]: return _SortedImmutableTuple[T](CreateImmutableSequence(self._GetContainer()))
+    def _ToImmutableSorted(self) -> ImmutableSortedTuple[T]: return _ImmutableSortedTuple[T](CreateImmutableSequence(self._GetContainer()))
     
     @overload
     def __getitem__(self, index: SupportsIndex) -> T: ...

@@ -229,7 +229,32 @@ class ISortedCollectionViewMonitor[T: SupportsEqualityAndRichComparison](ICollec
     def GetImmutableView(self) -> ISortedTuple[T]:
         ...
 
-def GetCollectionString[T](items: Iterable[T], opening: str, closing: str, converter: Converter[T, str] = repr) -> str:
+def _GetCollectionString[T](items: Iterable[T], opening: str, closing: str, converter: Converter[T, str] = repr, preserveTuple: bool = False) -> str:
+    def enumerate() -> None:
+        action: Method[T]|None = None
+
+        def __write(item: T) -> None:
+            def ___write(item: T) -> None:
+                nonlocal action
+                
+                stream.Write(' ')
+
+                _write(item)
+
+                action = write
+
+            nonlocal action
+
+            _write(item)
+            
+            stream.Write(',')
+
+            action = ___write
+
+        action = __write
+        
+        for item in items: action(item)
+
     def _write(item: T) -> None: stream.Write(converter(item))
     def write(item: T) -> None:
         stream.Write(", ")
@@ -244,15 +269,18 @@ def GetCollectionString[T](items: Iterable[T], opening: str, closing: str, conve
 
         stream.Write(opening)
 
-        DoForEachAndFirst(items, _write, write)
+        enumerate() if preserveTuple else DoForEachAndFirst(items, _write, write)
 
         stream.Write(closing)
 
         result = stream.ToString()
 
     return result
+
+def GetCollectionString[T](items: Iterable[T], opening: str, closing: str, converter: Converter[T, str] = repr) -> str:
+    return _GetCollectionString(items, opening, closing, converter)
 def GetTupleString[T](items: Iterable[T], mutability: Mutability) -> str:
-    return GetCollectionString(items, '(', ')') if mutability == Mutability.ReadOnly else GetCollectionString(items, '[', ']')
+    return _GetCollectionString(items, '(', ')', preserveTuple=True) if mutability == Mutability.ReadOnly else _GetCollectionString(items, '[', ']')
 # A view reads through its source, so a view standing on a revoked one cannot read what it would
 # render. It answers with the representation of its source instead, which degrades without raising,
 # as the representation of a view did when it was its source's.
@@ -442,10 +470,10 @@ class ISortedTuple[T: SupportsEqualityAndRichComparison](ITuple[T], ISortedTuple
     @overload
     def ToImmutable(self, *, base: Literal[True] = True) -> ImmutableTuple[T]: ...
     @overload
-    def ToImmutable(self, *, base: Literal[False]) -> SortedImmutableTuple[T]: ...
+    def ToImmutable(self, *, base: Literal[False]) -> ImmutableSortedTuple[T]: ...
 
     @abstractmethod
-    def ToImmutable(self, *, base: bool = True) -> ImmutableTuple[T]|SortedImmutableTuple[T]:
+    def ToImmutable(self, *, base: bool = True) -> ImmutableTuple[T]|ImmutableSortedTuple[T]:
         ...
 class ISortedList[T: SupportsEqualityAndRichComparison](IListBase[T], ISortedListBase[T], ISortedTuple[T]):
     def __init__(self) -> None: super().__init__()
@@ -469,10 +497,10 @@ class ISortedList[T: SupportsEqualityAndRichComparison](IListBase[T], ISortedLis
     @overload
     def ToImmutable(self, *, base: Literal[True] = True) -> ImmutableTuple[T]: ...
     @overload
-    def ToImmutable(self, *, base: Literal[False]) -> SortedImmutableTuple[T]: ...
+    def ToImmutable(self, *, base: Literal[False]) -> ImmutableSortedTuple[T]: ...
 
     @abstractmethod
-    def ToImmutable(self, *, base: bool = True) -> ImmutableTuple[T]|SortedImmutableTuple[T]:
+    def ToImmutable(self, *, base: bool = True) -> ImmutableTuple[T]|ImmutableSortedTuple[T]:
         ...
 
 class ISizedList[T](IList[T]):
@@ -534,16 +562,16 @@ class IDefaultSortedTuple[T: SupportsEqualityAndRichComparison](ISortedTuple[T])
     def _ToImmutable(self) -> ImmutableTuple[T]:
         ...
     @abstractmethod
-    def _ToSortedImmutable(self) -> SortedImmutableTuple[T]:
+    def _ToImmutableSorted(self) -> ImmutableSortedTuple[T]:
         ...
 
     @overload
     def ToImmutable(self, *, base: Literal[True] = True) -> ImmutableTuple[T]: ...
     @overload
-    def ToImmutable(self, *, base: Literal[False]) -> SortedImmutableTuple[T]: ...
+    def ToImmutable(self, *, base: Literal[False]) -> ImmutableSortedTuple[T]: ...
 
     @final
-    def ToImmutable(self, *, base: bool = True) -> ImmutableTuple[T]|SortedImmutableTuple[T]: return self._ToImmutable() if base else self._ToSortedImmutable()
+    def ToImmutable(self, *, base: bool = True) -> ImmutableTuple[T]|ImmutableSortedTuple[T]: return self._ToImmutable() if base else self._ToImmutableSorted()
 class IDefaultSortedList[T: SupportsEqualityAndRichComparison](IDefaultSortedTuple[T], ISortedList[T]):
     def __init__(self) -> None: super().__init__()
 
@@ -812,8 +840,8 @@ def _FindIndex(index: DualValueBool[int]|None, right: bool) -> int:
     return ((index.GetKey() - 1) if right else index.GetKey()) if (index := _Bisect(index)).GetValue() else -1
 
 @final
-class _SortedImmutableTuple[T: SupportsEqualityAndRichComparison](ImmutableTupleBase[T, "_SortedImmutableTuple[T]"], IDefaultSortedTuple[T]):
-    def __init__(self, items: ReadOnlyArray[T], reversed: _SortedImmutableTuple[T]|None = None, descending: bool = False) -> None:
+class _ImmutableSortedTuple[T: SupportsEqualityAndRichComparison](ImmutableTupleBase[T, "_ImmutableSortedTuple[T]"], IDefaultSortedTuple[T]):
+    def __init__(self, items: ReadOnlyArray[T], reversed: _ImmutableSortedTuple[T]|None = None, descending: bool = False) -> None:
         def update(func: IFunction[ImmutableTuple[T]]) -> None: self.__immutable = func
 
         super().__init__(items, reversed)
@@ -821,7 +849,7 @@ class _SortedImmutableTuple[T: SupportsEqualityAndRichComparison](ImmutableTuple
         self.__descending: bool = descending
         self.__immutable: IFunction[ImmutableTuple[T]] = _ImmutableTupleUpdater[ImmutableTuple[T]](lambda: ImmutableTuple[T](items), update) # type: ignore[no-redef]
 
-    def _ToReversed(self, items: ReadOnlyArray[T]) -> _SortedImmutableTuple[T]: return _SortedImmutableTuple[T](items, self, not self.__descending)
+    def _ToReversed(self, items: ReadOnlyArray[T]) -> _ImmutableSortedTuple[T]: return _ImmutableSortedTuple[T](items, self, not self.__descending)
 
     # A descending tuple bisects its ascending reversed form, and answers in its own positions: its left
     # bound is the count minus the right bound of the ascending form, and the reverse.
@@ -839,18 +867,18 @@ class _SortedImmutableTuple[T: SupportsEqualityAndRichComparison](ImmutableTuple
     def TryBisect(self, item: T, right: bool = False) -> DualValueBool[int]: return self.__TryBisect(lambda items, right: TryBisect(items, item, right), right)
     def TryBisectWithKey[U: SupportsEqualityAndRichComparison](self, item: U, converter: Converter[T, U], right: bool = False) -> DualValueBool[int]: return self.__TryBisect(lambda items, right: TryBisectWithKey(items, item, converter, right), right)
 
-    def SliceAt(self, key: slice) -> _SortedImmutableTuple[T]: return _SortedImmutableTuple[T](self._GetItems()[key], None, self.__descending != (key.step is not None and key.step < 0))
+    def SliceAt(self, key: slice) -> _ImmutableSortedTuple[T]: return _ImmutableSortedTuple[T](self._GetItems()[key], None, self.__descending != (key.step is not None and key.step < 0))
 
-    def AsReversed(self) -> _SortedImmutableTuple[T]: return self._AsReversed()
+    def AsReversed(self) -> _ImmutableSortedTuple[T]: return self._AsReversed()
 
     def AsReadOnly(self) -> ISortedTuple[T]: return self
 
     def AsImmutable(self) -> ISortedTuple[T]: return self
     
     def _ToImmutable(self) -> ImmutableTuple[T]: return self.__immutable.GetValue()
-    def _ToSortedImmutable(self) -> _SortedImmutableTuple[T]: return self
+    def _ToImmutableSorted(self) -> _ImmutableSortedTuple[T]: return self
 
-type SortedImmutableTuple[T: SupportsEqualityAndRichComparison] = _SortedImmutableTuple[T]
+type ImmutableSortedTuple[T: SupportsEqualityAndRichComparison] = _ImmutableSortedTuple[T]
 
 def GetCount(items: ICountable|Sized) -> int:
     match items:
@@ -907,7 +935,30 @@ def CountAsIterable[T](items: ICountableEnumerable[T]|CollectionBase[T]|Iterable
 def CountAsIterable[T](items: ICountableEnumerable[T]|CollectionBase[T]|Iterable[T]|None) -> tuple[CollectionBase[T]|Iterable[T], int]|None:
     return TryCountFromContainer(items, True, lambda items: __GetItems(CreateSequence(items)))
 
-def TryGetEnumerator[T](items: ITuple[T], enumeratorMonitor: IResumableEnumeratorMonitor|None, strict: bool = False) -> IEnumerator[T]:
-    return TupleEnumerator[T](items) if enumeratorMonitor is None else enumeratorMonitor.CreateEnumerator(items, strict)
-def TryGetResumableEnumerator[T](items: ITuple[T], enumeratorMonitor: IResumableEnumeratorMonitor|None, strict: bool = False) -> IResumableEnumerator[T]:
-    return ResumableTupleEnumerator[T](items) if enumeratorMonitor is None else enumeratorMonitor.CreateResumableEnumerator(items, strict)
+@overload
+def TryGetEnumerator[T](items: ITuple[T], enumeratorMonitor: IResumableEnumeratorMonitor, strict: bool = False) -> IEnumerator[T]: ...
+@overload
+def TryGetEnumerator[T](items: ITuple[T], enumeratorMonitor: None, strict: bool = False) -> None: ...
+@overload
+def TryGetEnumerator[T](items: ITuple[T], enumeratorMonitor: IResumableEnumeratorMonitor|None, strict: bool = False) -> IEnumerator[T]|None: ...
+
+def TryGetEnumerator[T](items: ITuple[T], enumeratorMonitor: IResumableEnumeratorMonitor|None, strict: bool = False) -> IEnumerator[T]|None:
+    return None if enumeratorMonitor is None else enumeratorMonitor.CreateEnumerator(items, strict)
+def GetEnumerator[T](items: ITuple[T], enumeratorMonitor: IResumableEnumeratorMonitor|None, strict: bool = False) -> IEnumerator[T]:
+    enumerator: IEnumerator[T]|None = TryGetEnumerator(items, enumeratorMonitor, strict)
+
+    return TupleEnumerator[T](items) if enumerator is None else enumerator
+
+@overload
+def TryGetResumableEnumerator[T](items: ITuple[T], enumeratorMonitor: IResumableEnumeratorMonitor, strict: bool = False) -> IResumableEnumerator[T]: ...
+@overload
+def TryGetResumableEnumerator[T](items: ITuple[T], enumeratorMonitor: None, strict: bool = False) -> None: ...
+@overload
+def TryGetResumableEnumerator[T](items: ITuple[T], enumeratorMonitor: IResumableEnumeratorMonitor|None, strict: bool = False) -> IResumableEnumerator[T]|None: ...
+
+def TryGetResumableEnumerator[T](items: ITuple[T], enumeratorMonitor: IResumableEnumeratorMonitor|None, strict: bool = False) -> IResumableEnumerator[T]|None:
+    return None if enumeratorMonitor is None else enumeratorMonitor.CreateResumableEnumerator(items, strict)
+def GetResumableEnumerator[T](items: ITuple[T], enumeratorMonitor: IResumableEnumeratorMonitor|None, strict: bool = False) -> IResumableEnumerator[T]:
+    enumerator: IResumableEnumerator[T]|None = TryGetResumableEnumerator(items, enumeratorMonitor, strict)
+
+    return ResumableTupleEnumerator[T](items) if enumerator is None else enumerator

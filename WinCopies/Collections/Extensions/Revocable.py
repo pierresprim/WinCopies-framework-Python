@@ -17,9 +17,9 @@ from WinCopies.Collections.Extensions import (IRevocableViewMonitor, ICollection
                                               IDefaultEquatableTuple, IDefaultSortedTuple,
                                               CollectionViewMonitor, EquatableCollectionViewMonitor, SortedCollectionViewMonitor,
                                               SequenceAbstract,
-                                              ImmutableTuple, ImmutableEquatableTuple, SortedImmutableTuple,
+                                              ImmutableTuple, ImmutableEquatableTuple, ImmutableSortedTuple,
                                               GetTupleString,
-                                              TryGetEnumerator, TryGetResumableEnumerator)
+                                              GetEnumerator, GetResumableEnumerator)
 from WinCopies.Collections.Linked.Singly import IReadOnlyCountableEnumerableList, IReadOnlyCountableEnumerableQueue, IReadOnlyCountableEnumerableStack
 from WinCopies.Collections.Registry import IActivationObject, IActivatableMonitor, IActivatableRegistry
 from WinCopies.Collections.Registry.Collection.Indexable import IResumableEnumeratorMonitor
@@ -326,9 +326,9 @@ class RevocableViewAbstract[TItem, TCollection](SequenceAbstract[TItem], _IRevoc
     def TryGetCollectionMonitors(self) -> ICollectionMonitors|None: return self._GetItems().TryGetCollectionMonitors()
 
     @final
-    def TryGetEnumerator(self) -> IEnumerator[TItem]: return TryGetEnumerator(self._GetItems(), self.__GetEnumeratorMonitor(), True)
+    def TryGetEnumerator(self) -> IEnumerator[TItem]: return GetEnumerator(self._GetItems(), self.__GetEnumeratorMonitor(), True)
     @final
-    def TryGetResumableEnumerator(self) -> IResumableEnumerator[TItem]: return TryGetResumableEnumerator(self._GetItems(), self.__GetEnumeratorMonitor(), True)
+    def TryGetResumableEnumerator(self) -> IResumableEnumerator[TItem]: return GetResumableEnumerator(self._GetItems(), self.__GetEnumeratorMonitor(), True)
 
     @final
     def _AsReversed(self) -> TCollection:
@@ -480,7 +480,7 @@ class _SortedRevocableView[T: SupportsEqualityAndRichComparison](SortedRevocable
     def _AsReversedView(self, items: ISortedTuple[T]) -> ISortedTuple[T]: return items.AsReversed()
 
     def _ToImmutable(self) -> ImmutableTuple[T]: return self._GetSource().ToImmutable()
-    def _ToSortedImmutable(self) -> SortedImmutableTuple[T]: return self._GetSource().ToImmutable(base=False)
+    def _ToImmutableSorted(self) -> ImmutableSortedTuple[T]: return self._GetSource().ToImmutable(base=False)
 
     def _CreateViewProvider(self, items: ISortedTuple[T]) -> IViewProvider[ISortedTuple[T]]: return _ReversedSortedViewProvider[T](items)
 

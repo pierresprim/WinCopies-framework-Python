@@ -33,7 +33,7 @@ import weakref
 
 from abc import abstractmethod
 from collections.abc import Iterable, Sequence, Generator
-from typing import final, Any, Callable, cast
+from typing import cast, final, Any, Callable
 from unittest import mock
 
 
@@ -67,7 +67,7 @@ from WinCopies.Collections.Loop import DoForEachItem
 from WinCopies.Collections.ObjectModel.Collection import IObservableCollection, ObservableCollection
 from WinCopies.IO.Stream import IMemoryTextStream, MemoryTextStream
 from WinCopies.Typing import InvalidOperationError
-from WinCopies.Typing.Delegate import Function, Converter, Selector, IFunction
+from WinCopies.Typing.Delegate import Method, Function, Converter, Selector, IFunction
 from WinCopies.Typing.Discard import DiscardReason, InvalidatedError, DiscardedError
 
 type Factory[T] = Function[T]
@@ -1266,7 +1266,7 @@ class TestTheRenderingBenchesCanFail(unittest.TestCase):
         converting set and dictionary."""
 
         def rebuilt(items: Iterable[Any], opening: str, closing: str, converter: Converter[Any, str] = repr) -> str:
-            action: Callable[[Any], None]|None = None
+            action: Method[Any]|None = None
 
             def write(item: Any) -> None:
                 nonlocal action

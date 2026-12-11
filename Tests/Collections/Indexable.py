@@ -387,8 +387,8 @@ def _immutableTuples() -> Iterator[_Immutable]:
             yield (f"{name}{items[::-1]}.AsReversed()", create(items[::-1]).AsReversed(), items, None)
 
     for items in _SORTED_CONTENTS:
-        yield (f"SortedImmutableTuple{items}", _sorted(items), items, False)
-        yield (f"SortedImmutableTuple{items}.AsReversed()", _sorted(items).AsReversed(), items[::-1], True)
+        yield (f"ImmutableSortedTuple{items}", _sorted(items), items, False)
+        yield (f"ImmutableSortedTuple{items}.AsReversed()", _sorted(items).AsReversed(), items[::-1], True)
 
 def _slices(tuples: Iterable[_Immutable]) -> Iterator[_Immutable]:
     """The slices of the given tuples by every key of _KEYS, each with the items of Python's slice. A
@@ -856,10 +856,10 @@ class TestTheseBenchesCanFail(unittest.TestCase):
         def tryBisect(self: Any, bisect: Callable[[Any, bool], Any], right: bool) -> Any: return bisect(self.AsSequence(), right)
 
         self.__assertFalls(TestAnImmutableTupleReadsLikeAPythonTuple, ("test_a_search_answers_the_index_that_GetAt_reads", "test_a_sorted_tuple_bisects_in_its_own_order"),
-                           mock.patch.object(type(_sorted(())), "_SortedImmutableTuple__TryBisect", tryBisect))
+                           mock.patch.object(type(_sorted(())), "_ImmutableSortedTuple__TryBisect", tryBisect))
 
     def test_the_benches_fall_when_a_slice_by_a_negative_step_keeps_the_direction_of_its_tuple(self) -> None:
-        def sliceAt(self: Any, key: slice) -> Any: return type(self)(self.AsSequence()[key], None, getattr(self, "_SortedImmutableTuple__descending"))
+        def sliceAt(self: Any, key: slice) -> Any: return type(self)(self.AsSequence()[key], None, getattr(self, "_ImmutableSortedTuple__descending"))
 
         self.__assertFalls(TestAnImmutableTupleReadsLikeAPythonTuple, ("test_a_search_answers_the_index_that_GetAt_reads", "test_a_sorted_tuple_bisects_in_its_own_order"),
                            mock.patch.object(type(_sorted(())), "SliceAt", sliceAt))

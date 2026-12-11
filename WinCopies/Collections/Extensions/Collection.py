@@ -24,10 +24,10 @@ from WinCopies.Collections.Extensions import (ICollectionViewMonitor, IEquatable
                                               IListBase, IList, ISortedList,
                                               IDefaultEquatableTuple, IDefaultHashableTuple, IDefaultSortedTuple, IDefaultSortedList,
                                               CollectionViewMonitor, EquatableCollectionViewMonitor, SortedCollectionViewMonitor,
-                                              ImmutableTuple, ImmutableEquatableTuple, SortedImmutableTuple,
+                                              ImmutableTuple, ImmutableEquatableTuple, ImmutableSortedTuple,
                                               SequenceAbstract, MutableSequenceAbstract, Sequence, MutableSequence,
                                               GetViewString, AreTuplesEqual, GetTupleHash,
-                                              TryGetEnumerator, TryGetResumableEnumerator)
+                                              GetEnumerator, GetResumableEnumerator)
 from WinCopies.Collections.Extensions.Revocable import IRevocableViewRegistry, RevocableViewRegistry
 from WinCopies.Collections.Generation import IRemovable
 from WinCopies.Collections.Registry import IActivatableMonitor
@@ -93,9 +93,9 @@ class _ReversedBase[TItem, TCollectionIn, TCollectionOut](_ReversedAbstract[TIte
     def TryGetSourceMutability(self) -> Mutability: return self._GetInnerContainer().GetSourceMutability()
     
     @final
-    def TryGetEnumerator(self) -> IEnumerator[TItem]: return TryGetEnumerator(self, self._TryGetEnumeratorMonitor())
+    def TryGetEnumerator(self) -> IEnumerator[TItem]: return GetEnumerator(self, self._TryGetEnumeratorMonitor())
     @final
-    def TryGetResumableEnumerator(self) -> IResumableEnumerator[TItem]: return TryGetResumableEnumerator(self, self._TryGetEnumeratorMonitor())
+    def TryGetResumableEnumerator(self) -> IResumableEnumerator[TItem]: return GetResumableEnumerator(self, self._TryGetEnumeratorMonitor())
 
 class _Reversed[TItem, TCollection](_ReversedBase[TItem, TCollection, TCollection]):
     def __init__(self, items: TCollection) -> None: super().__init__(items)
@@ -183,12 +183,12 @@ class _ReversedSortedTuple[T: SupportsEqualityAndRichComparison](_ReversedTupleA
         self.__monitor: ISortedCollectionViewMonitor[T] = SortedCollectionViewMonitor[T](items)
 
     def _ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable().AsReversed()
-    def _ToSortedImmutable(self) -> SortedImmutableTuple[T]: return self._GetContainer().ToImmutable(base=False).AsReversed()
+    def _ToImmutableSorted(self) -> ImmutableSortedTuple[T]: return self._GetContainer().ToImmutable(base=False).AsReversed()
     
     def GetMutability(self) -> Mutability: return Mutability.ReadOnly
     
     def TryBisect(self, item: T, right: bool = False) -> DualValueBool[int]: return self._GetContainer().TryBisect(item, right)
-    def TryBisectWithKey[_T: SupportsEqualityAndRichComparison](self, item: _T, converter: Converter[T, _T], right: bool = False) -> DualValueBool[int]: return self._GetContainer().TryBisectWithKey(item, converter, right)
+    def TryBisectWithKey[U: SupportsEqualityAndRichComparison](self, item: U, converter: Converter[T, U], right: bool = False) -> DualValueBool[int]: return self._GetContainer().TryBisectWithKey(item, converter, right)
     
     def _SliceAt(self, key: slice) -> ISortedTuple[T]: return self._GetContainer().SliceAt(key)
     def SliceAt(self, key: slice) -> ISortedTuple[T]: return self._ToSlicedAt(key)
@@ -287,10 +287,10 @@ class _ReadOnlySortedTuple[T: SupportsEqualityAndRichComparison](SortedCollectio
     def _GetCursorProvider(self) -> IFunction[IReadOnlyLinkedCursorProvider[T]]: return self.__cursorProvider
     
     def _ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable()
-    def _ToSortedImmutable(self) -> SortedImmutableTuple[T]: return self._GetContainer().ToImmutable(base=False)
+    def _ToImmutableSorted(self) -> ImmutableSortedTuple[T]: return self._GetContainer().ToImmutable(base=False)
     
     def TryBisect(self, item: T, right: bool = False) -> DualValueBool[int]: return self._GetContainer().TryBisect(item, right)
-    def TryBisectWithKey[_T: SupportsEqualityAndRichComparison](self, item: _T, converter: Converter[T, _T], right: bool = False) -> DualValueBool[int]: return self._GetContainer().TryBisectWithKey(item, converter, right)
+    def TryBisectWithKey[U: SupportsEqualityAndRichComparison](self, item: U, converter: Converter[T, U], right: bool = False) -> DualValueBool[int]: return self._GetContainer().TryBisectWithKey(item, converter, right)
     
     def AsReversed(self) -> ISortedTuple[T]: return self.__reversed.GetValue()
     
@@ -1141,7 +1141,7 @@ class ReversedSortedListAbstract[TItem: SupportsEqualityAndRichComparison, TList
     @final
     def _ToImmutable(self) -> ImmutableTuple[TItem]: return self._GetContainerAsList().ToImmutable().AsReversed()
     @final
-    def _ToSortedImmutable(self) -> SortedImmutableTuple[TItem]: return self._GetContainerAsList().ToImmutable(base=False).AsReversed()
+    def _ToImmutableSorted(self) -> ImmutableSortedTuple[TItem]: return self._GetContainerAsList().ToImmutable(base=False).AsReversed()
     
     @final
     def AddLeft(self, item: TItem) -> None: self._GetContainerAsList().Add(item)
@@ -1200,7 +1200,7 @@ class _ReversedSortedList[T: SupportsEqualityAndRichComparison](ReversedSortedLi
     def GetMutability(self) -> Mutability: return Mutability.Mutable
     
     def TryBisect(self, item: T, right: bool = False) -> DualValueBool[int]: return self._GetContainer().TryBisect(item, right)
-    def TryBisectWithKey[_T: SupportsEqualityAndRichComparison](self, item: _T, converter: Converter[T, _T], right: bool = False) -> DualValueBool[int]: return self._GetContainer().TryBisectWithKey(item, converter, right)
+    def TryBisectWithKey[U: SupportsEqualityAndRichComparison](self, item: U, converter: Converter[T, U], right: bool = False) -> DualValueBool[int]: return self._GetContainer().TryBisectWithKey(item, converter, right)
     
     def _GetInnerContainerAsList(self, container: ISortedList[T]) -> ISortedList[T]:
         return container
@@ -1280,6 +1280,7 @@ class List[T](ArrayBase[T, IList[T]], Collection[T], ICursorProvider[T]):
     def _GetCursorProvider(self) -> IFunction[ILinkedCursorProvider[T]]: return self.__cursorProvider
 
 class DefaultSortedCollection[T: SupportsEqualityAndRichComparison](GenericManagedCollectionBase[T, ISortedCollectionRegistryProvider[T], ISortedCollectionViewMonitor[T]], ISortedTuple[T]):
+    def __init__(self) -> None: super().__init__()
 
     @final
     def _AsRegistries(self, registryProvider: ISortedCollectionRegistryProvider[T]) -> ICollectionRegistries: return registryProvider.GetRegistries()
