@@ -481,11 +481,12 @@ class TestAnImmutableTupleReadsLikeAPythonTuple(unittest.TestCase):
 
                 self.__assertReads(reversedForm, expected[::-1])
 
-    def test_the_string_is_that_of_a_tuple_built_on_the_same_items(self) -> None:
-        """The format of the string is not settled (Immuabilité 6.1 §4.5): only the order is checked."""
+    def test_the_string_is_that_of_the_python_tuple(self) -> None:
+        """The string of an immutable tuple is that of the Python tuple of its items, (1,) for a single one,
+        as Pierre settled with 144d0a51 for every read-only sequence (Immuabilité 6.1 §4.5)."""
 
         for name, items, expected, _ in _everyImmutableTuple():
-            with self.subTest(carrier = name): self.assertEqual(items.ToString(), ImmutableTuple[int](expected).ToString())
+            with self.subTest(carrier = name): self.assertEqual(items.ToString(), str(expected))
 
     def test_a_search_answers_the_index_that_GetAt_reads(self) -> None:
         """FindLastIndex counts from the start, as Pierre settled for every family (D-152), so that
@@ -838,7 +839,7 @@ class TestTheseBenchesCanFail(unittest.TestCase):
 
         self.__assertFalls(TestAnImmutableTupleReadsLikeAPythonTuple,
                            ("test_indexing_enumeration_and_slicing_match_python", "test_the_reversed_form_reads_backwards_and_has_this_tuple_for_its_own",
-                            "test_the_string_is_that_of_a_tuple_built_on_the_same_items", "test_a_search_answers_the_index_that_GetAt_reads",
+                            "test_the_string_is_that_of_the_python_tuple", "test_a_search_answers_the_index_that_GetAt_reads",
                             "test_a_sorted_tuple_bisects_in_its_own_order", "test_an_equatable_tuple_equals_the_same_items_in_the_same_order",
                             "test_an_immutable_tuple_is_its_own_immutable_form"),
                            *(mock.patch.object(cls, "_ToReversed", toReversed) for cls in (ImmutableTuple, ImmutableEquatableTuple, type(_sorted(())))),

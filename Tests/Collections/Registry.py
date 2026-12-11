@@ -59,7 +59,8 @@ from WinCopies.Collections.Enumeration import IterationResult
 from WinCopies.Collections.Enumeration.Core import IEnumerator
 from WinCopies.Collections.Extensions import (IDefaultMutableSequence, ITupleBase,
                                               ITuple as _ITuple, ISortedTuple, IEquatableTuple, IHashableTuple,
-                                              IList as _IList, ISizedList)
+                                              IList as _IList, ISizedList,
+                                              ImmutableTuple)
 from WinCopies.Collections.Extensions.Mapping import IOrderedSet
 from WinCopies.Collections.Extensions.Revocable import RevocableViewRegistry
 from WinCopies.Collections.Linked.Singly import IReadOnlyCountableEnumerableList
@@ -1133,6 +1134,24 @@ def _renderedSequences() -> ReadOnlyArray[tuple[str, str, Function[Any], str]]:
         ("circular",    "CircularTuple",                     lambda: CircularTuple[int](Tuple[int]([2, 0, 1]), 1),                 "(0, 1, 2)"),
         ("circular",    "CircularList of 'a' and None",      lambda: CircularList[object](List[object](["a", None]), 0),           "['a', None]"))
 
+# The sequences of the rendering bench that a bench can build on any items, read-only and mutable.
+def _renderedSmallSequences() -> ReadOnlyArray[tuple[str, Converter[ReadOnlyArray[Any], Any]]]:
+    return (
+        ("Tuple over a list",               lambda items: Tuple[Any](list(items))),
+        ("EquatableTuple",                  lambda items: EquatableTuple[Any](items)),
+        ("ImmutableTuple",                  lambda items: ImmutableTuple[Any](items)),
+        ("ImmutableTuple.AsReversed()",     lambda items: ImmutableTuple[Any](items).AsReversed()),
+        ("List",                            lambda items: List[Any](list(items))),
+        ("List.AsReversed()",               lambda items: List[Any](list(items)).AsReversed()),
+        ("List.AsReadOnly()",               lambda items: List[Any](list(items)).AsReadOnly()),
+        ("List.AsImmutable()",              lambda items: List[Any](list(items)).AsImmutable()),
+        ("List.AsImmutable().AsReversed()", lambda items: List[Any](list(items)).AsImmutable().AsReversed()),
+        ("SelectionTuple",                  lambda items: SelectionTuple[Any, str](Tuple[Any](items), str)),
+        ("OrderedSet.AsTuple()",            lambda items: CreateOrderedSet(items).AsTuple()),
+        ("OrderedSet.AsList()",             lambda items: CreateOrderedSet(items).AsList()),
+        ("CircularTuple",                   lambda items: CircularTuple[Any](Tuple[Any](items), 0)),
+        ("CircularList",                    lambda items: CircularList[Any](List[Any](list(items)), 0)))
+
 # Sets and dictionaries render as Python does: set() for the empty set, since {} is the empty
 # dictionary (4.8 §2). The sources keep str() of their Python container; the converting forms render
 # what they read. The converting dictionary holds two pairs, so that a lost separator shows in it.
@@ -1178,6 +1197,21 @@ class TestACollectionRendersWhatItReads(unittest.TestCase):
                 self.assertEqual(text, expected, f"{form} renders {text} instead of {expected}")
                 self.assertEqual(text[0], "(" if subject.GetMutability() == Mutability.ReadOnly else "[",
                                  f"{form} renders between the delimiters of another mutability than {subject.GetMutability()}")
+
+    def test_a_sequence_of_one_item_or_of_none_renders_as_python_does(self) -> None:
+        """A read-only sequence of a single item renders with a comma, (1,), as a Python tuple does: since
+        144d0a51, GetTupleString keeps the form of the tuple (Immuabilité 6.1 §4.5), and the immutable
+        tuples render as str(tuple) does. It rendered (1) before. A mutable one renders [1], as a Python
+        list does, which is the oracle of the mutable forms, as the tuple is that of the read-only ones."""
+
+        for items in ((), (1,), ("a",)):
+            for form, create in _renderedSmallSequences():
+                with self.subTest(items = items, form = form):
+                    subject: Any = create(items)
+                    read: list[Any] = [subject.GetAt(index) for index in range(subject.GetCount())]
+                    expected: str = str(tuple(read)) if subject.GetMutability() == Mutability.ReadOnly else str(read)
+
+                    self.assertEqual(subject.ToString(), expected)
 
     def test_a_set_or_a_dictionary_renders_its_items_between_braces(self) -> None:
         for family, form, create, expected in _renderedMappings():
@@ -1262,10 +1296,12 @@ class TestTheRenderingBenchesCanFail(unittest.TestCase):
         held at the call, the one that writes the first item and then rebinds action to the one that
         writes a separator first. DoForEachItem kept the object it was given and never saw the
         rebinding, so no separator was written. The function is replaced where each caller looks it
-        up: in Extensions for GetTupleString, hence every sequence, and in Abstract.Mapping for the
-        converting set and dictionary."""
+        up: in Extensions, under the name _GetCollectionString that GetTupleString calls since 144d0a51,
+        hence every sequence, and in Abstract.Mapping, under the name GetCollectionString, for the
+        converting set and dictionary. The rebuilt function takes preserveTuple, which did not exist then,
+        and ignores it."""
 
-        def rebuilt(items: Iterable[Any], opening: str, closing: str, converter: Converter[Any, str] = repr) -> str:
+        def rebuilt(items: Iterable[Any], opening: str, closing: str, converter: Converter[Any, str] = repr, preserveTuple: bool = False) -> str:
             action: Method[Any]|None = None
 
             def write(item: Any) -> None:
@@ -1298,8 +1334,17 @@ class TestTheRenderingBenchesCanFail(unittest.TestCase):
 
             return result
 
-        for module, name in ((CollectionExtensions, self.__SEQUENCES), (AbstractMapping, self.__MAPPINGS)):
-            with self.subTest(module = module.__name__): self.__assertFalls(TestACollectionRendersWhatItReads, name, module, {"GetCollectionString": rebuilt})
+        for module, name, function in ((CollectionExtensions, self.__SEQUENCES, "_GetCollectionString"), (AbstractMapping, self.__MAPPINGS, "GetCollectionString")):
+            with self.subTest(module = module.__name__): self.__assertFalls(TestACollectionRendersWhatItReads, name, module, {function: rebuilt})
+
+    def test_the_bench_of_a_single_item_falls_when_the_tuple_loses_its_comma(self) -> None:
+        """As before 144d0a51: GetTupleString rendered a read-only sequence of a single item as (1)."""
+
+        render: Callable[..., str] = getattr(CollectionExtensions, "_GetCollectionString")
+
+        def rebuilt(items: Iterable[Any], opening: str, closing: str, converter: Converter[Any, str] = repr, preserveTuple: bool = False) -> str: return render(items, opening, closing, converter)
+
+        self.__assertFalls(TestACollectionRendersWhatItReads, "test_a_sequence_of_one_item_or_of_none_renders_as_python_does", CollectionExtensions, {"_GetCollectionString": rebuilt})
 
     def test_the_sequence_bench_falls_when_a_reversed_view_renders_what_it_reverses(self) -> None:
         """D-96, as before 6468e9f: the generic reversed views, whose ToString _ReversedAbstract
