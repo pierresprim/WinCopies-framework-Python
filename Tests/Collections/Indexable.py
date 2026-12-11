@@ -32,6 +32,7 @@ from WinCopies.Collections.Circular import CircularList, CircularTuple, Rotatabl
 from WinCopies.Collections.Extensions import (ITuple, IList, ISortedTuple,
                                               _ImmutableTuple, _ImmutableEquatableTuple, _ImmutableSortedTuple, #pyright: ignore[reportPrivateUsage]
                                               CreateImmutableTuple, CreateImmutableEquatableTuple)
+from WinCopies.Collections.Extensions.Collection import _ReversedTuple, _ReversedEquatableTuple, _ReversedSortedTuple #pyright: ignore[reportPrivateUsage]
 from WinCopies.Collections.Iteration import Select
 from WinCopies.Collections.ObjectModel.Collection import ObservableCollection
 from WinCopies.Collections.Range import SetValues
@@ -95,6 +96,21 @@ class TestReversedView(unittest.TestCase):
 
     def test_enumeration_yields_the_reversed_source(self) -> None:
         self.assertEqual(_dump(_create().AsReversed()), CreateSequence(reversed(_SOURCE)))
+
+    def test_a_reversed_tuple_over_an_immutable_source_is_its_own_immutable_view(self) -> None:
+        """A reversed tuple over an immutable source has nothing to revoke: it is immutable, and is its own
+        immutable view, in each of its three kinds (Immuabilité Roadmap §4). No public path builds the
+        sorted one over an immutable source, so it is built directly. Until 23c49c86, it asked a view
+        monitor, which found no collection monitors on the source and gave its immutable copy: the
+        reversed form of the source, which reads the same items but is another object."""
+
+        for name, items, kind in (("Tuple", CreateTuple((0, 1, 2)).AsReversed(), _ReversedTuple),
+                                  ("EquatableTuple", CreateEquatableTuple((0, 1, 2)).AsReversed(), _ReversedEquatableTuple),
+                                  ("ImmutableSortedTuple", _ReversedSortedTuple[int](_sorted((0, 1, 2))), _ReversedSortedTuple)):
+            with self.subTest(carrier = name):
+                self.assertIs(_kind(items), kind)
+                self.assertTrue(items.IsImmutable())
+                self.assertIs(items.AsImmutable(), items)
 
     def test_midpoint_is_a_fixed_point(self) -> None:
         """The middle index maps to itself, so it is the cheapest tell that the mapping is sound."""
@@ -877,7 +893,7 @@ def _getIndexOfSequence(*, ignoresTheStart: bool = False, answersTheEnd: bool = 
     return getIndexOfSequence
 
 class TestTheseBenchesCanFail(unittest.TestCase):
-    """The benches of the immutable tuples, of ToImmutable, of the searches of the carriers and of those of
+    """The benches of the reversed views, of the immutable tuples, of ToImmutable, of the searches of the carriers and of those of
     Util, run against rebuilt defects: green on the intact tree, red on the rebuilt one. Each defect is rebuilt alone,
     where the code looks it up. The search benches call Util through the module, where the searches
     built on GetIndexOf and GetIndexOfSequence look them up as well."""
@@ -938,6 +954,20 @@ class TestTheseBenchesCanFail(unittest.TestCase):
 
         self.__assertFalls(TestASearchAnswersTheIndexThatGetAtReads, ("test_a_sorted_view_bisects_in_the_order_that_it_reads",),
                            mock.patch.object(reversedSortedTuple, "TryBisect", tryBisect), mock.patch.object(reversedSortedTuple, "TryBisectWithKey", tryBisectWithKey))
+
+    def test_the_benches_fall_when_a_reversed_tuple_over_an_immutable_source_asks_a_view_monitor(self) -> None:
+        """As the reversed sorted tuple did until 23c49c86: a view monitor, whatever the source. Over an
+        immutable source, the monitor gives the immutable copy of the tuple."""
+
+        def viewOf(monitor: Any) -> Callable[[Any], Any]:
+            def asImmutable(self: Any) -> Any: return monitor(self).GetImmutableView()
+
+            return asImmutable
+
+        self.__assertFalls(TestReversedView, ("test_a_reversed_tuple_over_an_immutable_source_is_its_own_immutable_view",),
+                           *(mock.patch.object(kind, "AsImmutable", viewOf(monitor)) for kind, monitor in ((_ReversedTuple, Extensions.CollectionViewMonitor),
+                                                                                                            (_ReversedEquatableTuple, Extensions.EquatableCollectionViewMonitor),
+                                                                                                            (_ReversedSortedTuple, Extensions.SortedCollectionViewMonitor))))
 
     def test_the_benches_fall_when_the_immutable_view_of_a_reversed_sorted_tuple_is_that_of_its_source(self) -> None:
         """As until f91a553e, where _ReversedSortedTuple built its view monitor on its source."""
