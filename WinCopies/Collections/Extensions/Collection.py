@@ -159,7 +159,7 @@ class _ReversedSortedTuple[T: SupportsEqualityAndRichComparison](_ReversedTupleA
     def __init__(self, items: ISortedTuple[T]) -> None:
         super().__init__(items)
 
-        self.__monitor: ISortedCollectionViewMonitor[T] = SortedCollectionViewMonitor[T](self)
+        self.__func: Function[ISortedTuple[T]] = (lambda: self) if items.IsImmutable() else SortedCollectionViewMonitor[T](self).GetImmutableView
 
     def _GetInnerSequence(self) -> ISortedTuple[T]: return self._GetContainer()
 
@@ -174,7 +174,7 @@ class _ReversedSortedTuple[T: SupportsEqualityAndRichComparison](_ReversedTupleA
     def AsReversed(self) -> ISortedTuple[T]: return self._GetContainer()
 
     def AsReadOnly(self) -> ISortedTuple[T]: return self
-    def AsImmutable(self) -> ISortedTuple[T]: return self.__monitor.GetImmutableView()
+    def AsImmutable(self) -> ISortedTuple[T]: return self.__func()
 @final
 class _ReversedSortedTupleUpdater[T: SupportsEqualityAndRichComparison](ValueFunctionUpdater[ISortedTuple[T]]):
     def __init__(self, array: ISortedTuple[T], updater: Method[IFunction[ISortedTuple[T]]]) -> None:
