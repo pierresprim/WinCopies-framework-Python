@@ -876,7 +876,7 @@ class TestTheseBenchesCanFail(unittest.TestCase):
     def test_the_benches_fall_when_ToImmutable_builds_a_new_tuple_at_each_call(self) -> None:
         def toImmutable(self: Any) -> Any: return ImmutableTuple[Any](self.AsSequence())
 
-        self.__assertFalls(TestAnImmutableTupleReadsLikeAPythonTuple, ("test_an_immutable_tuple_is_its_own_immutable_form",), mock.patch.object(ImmutableEquatableTuple, "_ToImmutable", toImmutable))
+        self.__assertFalls(TestAnImmutableTupleReadsLikeAPythonTuple, ("test_an_immutable_tuple_is_its_own_immutable_form",), mock.patch.object(ImmutableEquatableTuple, "ToImmutable", toImmutable))
 
     def test_the_benches_fall_when_the_copy_shares_the_list_under_a_tuple(self) -> None:
         def toImmutable(self: Any) -> Any: return ImmutableTuple[Any](self.AsSequence())

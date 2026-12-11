@@ -10,7 +10,6 @@ from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
 from WinCopies.Collections.Extensions import (ICollectionMonitors,
                                               ITuple, IEquatableTuple, IHashableTuple,
                                               IArray, IList,
-                                              IDefaultEquatableTuple, IDefaultHashableTuple,
                                               ImmutableTuple, ImmutableEquatableTuple,
                                               Sequence, MutableSequence,
                                               GetViewString, AreTuplesEqual, GetTupleHash)
@@ -197,7 +196,7 @@ class _CircularTuple[T](_CircularTupleBase[T, IRotatableTuple[T]], IGenericConst
     def AsImmutable(self) -> ITuple[T]: return self._GetContainer().AsImmutable()
     def ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable()
 @final
-class _CircularEquatableTuple[T](_CircularTupleBase[T, IRotatableEquatableTuple[T]], ICircularEquatableTuple[T], IDefaultEquatableTuple[T], IGenericConstraintImplementation[ICircularEquatableTuple[T]]):
+class _CircularEquatableTuple[T](_CircularTupleBase[T, IRotatableEquatableTuple[T]], ICircularEquatableTuple[T], IGenericConstraintImplementation[ICircularEquatableTuple[T]]):
     def __init__(self, items: IRotatableEquatableTuple[T], source: ITuple[T], reversed: ICircularEquatableTuple[T]|None = None) -> None:
         def createReversed() -> IEquatableTuple[T]:
             if reversed is None:
@@ -211,8 +210,8 @@ class _CircularEquatableTuple[T](_CircularTupleBase[T, IRotatableEquatableTuple[
 
         self.__reversed: IEquatableTuple[T] = createReversed()
     
-    def _ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable()
-    def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._GetContainer().ToImmutableEquatable()
+    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable()
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._GetContainer().ToImmutableEquatable()
 
     def Equals(self, item: Self|object) -> bool: return self._GetContainer().Equals(item)
 
@@ -475,7 +474,7 @@ class RotatableTuple[T](RotatableBase[T, ITuple[T]], MutableTuple[T], IGenericCo
     @final
     def ToImmutable(self) -> ImmutableTuple[T]: return ImmutableTuple[T](CreateTuple(self))
 
-class CircularEquatableTuple[T: EquatableProtocol](CircularBase[T, IEquatableTuple[T]], EquatableTuple[T], IDefaultEquatableTuple[T], ICircularEquatableTuple[T], IGenericConstraintImplementation[IEquatableTuple[T]]):
+class CircularEquatableTuple[T: EquatableProtocol](CircularBase[T, IEquatableTuple[T]], EquatableTuple[T], ICircularEquatableTuple[T], IGenericConstraintImplementation[IEquatableTuple[T]]):
     def __init__(self, items: IEquatableTuple[T], start: int) -> None: super().__init__(items, start)
 
     @final
@@ -487,10 +486,10 @@ class CircularEquatableTuple[T: EquatableProtocol](CircularBase[T, IEquatableTup
     def Equals(self, item: object) -> bool: return AreTuplesEqual(self, item)
 
     @final
-    def _ToImmutable(self) -> ImmutableTuple[T]: return ImmutableTuple[T](CreateTuple(self))
+    def ToImmutable(self) -> ImmutableTuple[T]: return ImmutableTuple[T](CreateTuple(self))
     @final
-    def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return ImmutableEquatableTuple[T](CreateTuple(self))
-class RotatableEquatableTuple[T: EquatableProtocol](RotatableBase[T, IEquatableTuple[T]], MutableEquatableTuple[T], IDefaultEquatableTuple[T], IRotatableEquatableTuple[T], IGenericConstraintImplementation[IEquatableTuple[T]]):
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return ImmutableEquatableTuple[T](CreateTuple(self))
+class RotatableEquatableTuple[T: EquatableProtocol](RotatableBase[T, IEquatableTuple[T]], MutableEquatableTuple[T], IRotatableEquatableTuple[T], IGenericConstraintImplementation[IEquatableTuple[T]]):
     def __init__(self, items: ICircularEquatableTuple[T], start: int) -> None:
         def update(func: IFunction[IEquatableTuple[T]]) -> None: self.__readOnly = func
         
@@ -514,11 +513,11 @@ class RotatableEquatableTuple[T: EquatableProtocol](RotatableBase[T, IEquatableT
     def AsCircular(self) -> ICircularEquatableTuple[T]: return self.__circular
 
     @final
-    def _ToImmutable(self) -> ImmutableTuple[T]: return ImmutableTuple[T](CreateTuple(self))
+    def ToImmutable(self) -> ImmutableTuple[T]: return ImmutableTuple[T](CreateTuple(self))
     @final
-    def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return ImmutableEquatableTuple[T](CreateTuple(self))
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return ImmutableEquatableTuple[T](CreateTuple(self))
 
-class CircularHashableTuple[T: HashableProtocol](_ReadOnlyCircularBase[T, IHashableTuple[T]], HashableTuple[T], IDefaultHashableTuple[T], ICircularHashableTuple[T], IGenericConstraintImplementation[IHashableTuple[T]]):
+class CircularHashableTuple[T: HashableProtocol](_ReadOnlyCircularBase[T, IHashableTuple[T]], HashableTuple[T], ICircularHashableTuple[T], IGenericConstraintImplementation[IHashableTuple[T]]):
     def __init__(self, items: IHashableTuple[T], start: int) -> None: super().__init__(items, start)
     
     @final
@@ -528,9 +527,9 @@ class CircularHashableTuple[T: HashableProtocol](_ReadOnlyCircularBase[T, IHasha
     def Hash(self) -> int: return GetTupleHash(self)
 
     @final
-    def _ToImmutable(self) -> ImmutableTuple[T]: return ImmutableTuple[T](CreateTuple(self))
+    def ToImmutable(self) -> ImmutableTuple[T]: return ImmutableTuple[T](CreateTuple(self))
     @final
-    def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return ImmutableEquatableTuple[T](CreateTuple(self))
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return ImmutableEquatableTuple[T](CreateTuple(self))
 
 class _CircularArrayBase[TItem, TList](ArrayBase[TItem, TList], ICircularArray[TItem], GenericSpecializedConstraint[TList, ITuple[TItem], IArray[TItem]]):
     def __init__(self) -> None: super().__init__()

@@ -22,7 +22,6 @@ from WinCopies.Collections.Extensions import (ICollectionViewMonitor, IEquatable
                                               ITupleBase as ITupleAbstract, ITuple, IEquatableTuple, IHashableTuple, ISortedTuple,
                                               IArray,
                                               IListBase, IList, ISortedList,
-                                              IDefaultEquatableTuple, IDefaultHashableTuple, IDefaultSortedTuple, IDefaultSortedList,
                                               CollectionViewMonitor, EquatableCollectionViewMonitor, SortedCollectionViewMonitor,
                                               ImmutableTuple, ImmutableEquatableTuple, ImmutableSortedTuple,
                                               SequenceAbstract, MutableSequenceAbstract, Sequence, MutableSequence,
@@ -176,14 +175,14 @@ class _ReversedTupleUpdater[T](ValueFunctionUpdater[ITuple[T]]):
     def _GetValue(self) -> ITuple[T]: return _ReversedTuple[T](self.__array)
 
 @final
-class _ReversedSortedTuple[T: SupportsEqualityAndRichComparison](_ReversedTupleAbstract[T, ISortedTuple[T]], SequenceAbstract[T], IDefaultSortedTuple[T], IGenericConstraintImplementation[ISortedTuple[T]]):
+class _ReversedSortedTuple[T: SupportsEqualityAndRichComparison](_ReversedTupleAbstract[T, ISortedTuple[T]], SequenceAbstract[T], ISortedTuple[T], IGenericConstraintImplementation[ISortedTuple[T]]):
     def __init__(self, items: ISortedTuple[T]) -> None:
         super().__init__(items)
 
         self.__monitor: ISortedCollectionViewMonitor[T] = SortedCollectionViewMonitor[T](items)
 
-    def _ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable().AsReversed()
-    def _ToImmutableSorted(self) -> ImmutableSortedTuple[T]: return self._GetContainer().ToImmutableSorted().AsReversed()
+    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable().AsReversed()
+    def ToImmutableSorted(self) -> ImmutableSortedTuple[T]: return self._GetContainer().ToImmutableSorted().AsReversed()
     
     def GetMutability(self) -> Mutability: return Mutability.ReadOnly
     
@@ -222,13 +221,13 @@ class _IReadOnlyTuple[TItem, TList](ITuple[TItem], GenericConstraint[TList, ITup
     @final
     def TryGetResumableEnumerator(self) -> IResumableEnumerator[TItem]|None: return TryCreateResumableEnumerator(self._GetInnerContainer().TryGetResumableEnumerator())
 
-class _IReadOnlyEquatableTuple[TItem, TList](_IReadOnlyTuple[TItem, TList], IDefaultEquatableTuple[TItem], GenericSpecializedConstraint[TList, ITuple[TItem], IEquatableTuple[TItem]]):
+class _IReadOnlyEquatableTuple[TItem, TList](_IReadOnlyTuple[TItem, TList], IEquatableTuple[TItem], GenericSpecializedConstraint[TList, ITuple[TItem], IEquatableTuple[TItem]]):
     def __init__(self) -> None: super().__init__()
 
     @final
-    def _ToImmutable(self) -> ImmutableTuple[TItem]: return self._GetSpecializedContainer().ToImmutable()
+    def ToImmutable(self) -> ImmutableTuple[TItem]: return self._GetSpecializedContainer().ToImmutable()
     @final
-    def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[TItem]: return self._GetSpecializedContainer().ToImmutableEquatable()
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[TItem]: return self._GetSpecializedContainer().ToImmutableEquatable()
 
     @final
     def AsImmutable(self) -> IEquatableTuple[TItem]: return self._GetSpecializedContainer().AsImmutable()
@@ -274,7 +273,7 @@ class _ReadOnlyEquatableTuple[T](ReadOnlyEquatableCollection[T], _IReadOnlyEquat
     def AsReadOnly(self) -> IEquatableTuple[T]: return self
 
 @final
-class _ReadOnlySortedTuple[T: SupportsEqualityAndRichComparison](SortedCollectionBase[T], IDefaultSortedTuple[T], _IReadOnlyTuple[T, ISortedTuple[T]], IReadOnlyCursorProvider[T]):
+class _ReadOnlySortedTuple[T: SupportsEqualityAndRichComparison](SortedCollectionBase[T], _IReadOnlyTuple[T, ISortedTuple[T]], IReadOnlyCursorProvider[T]):
     def __init__(self, items: ISortedList[T]) -> None:
         def updateReversed(func: IFunction[ISortedTuple[T]]) -> None: self.__reversed = func
         def updateCursorProvider(func: IFunction[IReadOnlyLinkedCursorProvider[T]]) -> None: self.__cursorProvider = func
@@ -286,8 +285,8 @@ class _ReadOnlySortedTuple[T: SupportsEqualityAndRichComparison](SortedCollectio
 
     def _GetCursorProvider(self) -> IFunction[IReadOnlyLinkedCursorProvider[T]]: return self.__cursorProvider
     
-    def _ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable()
-    def _ToImmutableSorted(self) -> ImmutableSortedTuple[T]: return self._GetContainer().ToImmutableSorted()
+    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable()
+    def ToImmutableSorted(self) -> ImmutableSortedTuple[T]: return self._GetContainer().ToImmutableSorted()
     
     def TryBisect(self, item: T, right: bool = False) -> DualValueBool[int]: return self._GetContainer().TryBisect(item, right)
     def TryBisectWithKey[U: SupportsEqualityAndRichComparison](self, item: U, converter: Converter[T, U], right: bool = False) -> DualValueBool[int]: return self._GetContainer().TryBisectWithKey(item, converter, right)
@@ -394,14 +393,14 @@ class TupleBase[T](_TupleBase[T], TupleAbstract[T]):
     def __init__(self) -> None: super().__init__()
 
 @final
-class _ReversedEquatableTuple[T: EquatableProtocol](_ReversedTupleAbstract[T, IEquatableTuple[T]], SequenceAbstract[T], IDefaultEquatableTuple[T], INotHashableValue, IGenericConstraintImplementation[IEquatableTuple[T]]):
+class _ReversedEquatableTuple[T: EquatableProtocol](_ReversedTupleAbstract[T, IEquatableTuple[T]], SequenceAbstract[T], IEquatableTuple[T], INotHashableValue, IGenericConstraintImplementation[IEquatableTuple[T]]):
     def __init__(self, items: IEquatableTuple[T]) -> None:
         super().__init__(items)
 
         self.__func: Function[IEquatableTuple[T]] = (lambda: self) if items.IsImmutable() else _RevocableEquatableTupleProvider[T](self)
 
-    def _ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable().AsReversed()
-    def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._GetContainer().ToImmutableEquatable().AsReversed()
+    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable().AsReversed()
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._GetContainer().ToImmutableEquatable().AsReversed()
 
     def GetMutability(self) -> Mutability: return Mutability.ReadOnly
     
@@ -415,11 +414,11 @@ class _ReversedEquatableTuple[T: EquatableProtocol](_ReversedTupleAbstract[T, IE
     def AsImmutable(self) -> IEquatableTuple[T]: return self.__func()
     def AsReadOnly(self) -> IEquatableTuple[T]: return self
 @final
-class _ReversedHashableTuple[T: HashableProtocol](_ReversedTupleAbstract[T, IHashableTuple[T]], SequenceAbstract[T], IDefaultHashableTuple[T], IGenericConstraintImplementation[IHashableTuple[T]]):
+class _ReversedHashableTuple[T: HashableProtocol](_ReversedTupleAbstract[T, IHashableTuple[T]], SequenceAbstract[T], IHashableTuple[T], IGenericConstraintImplementation[IHashableTuple[T]]):
     def __init__(self, items: IHashableTuple[T]) -> None: super().__init__(items)
 
-    def _ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable().AsReversed()
-    def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._GetContainer().ToImmutableEquatable().AsReversed()
+    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable().AsReversed()
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._GetContainer().ToImmutableEquatable().AsReversed()
     
     def _SliceAt(self, key: slice) -> IHashableTuple[T]: return self._GetContainer().SliceAt(key)
     def SliceAt(self, key: slice) -> IHashableTuple[T]: return self._ToSlicedAt(key)
@@ -1117,7 +1116,7 @@ class ReversedListBase[TItem, TList](ReversedListAbstract[TItem, TList, TList]):
     @final
     def SliceAt(self, key: slice) -> IList[TItem]: return self._GetInnerContainerAsList(self._ToSlicedAt(key))
 
-class ReversedSortedListAbstract[TItem: SupportsEqualityAndRichComparison, TList](ReversedCollectionAbstract[TItem, TList, ISortedCollectionViewMonitor[TItem]], Sequence[TItem], IDefaultSortedList[TItem]):
+class ReversedSortedListAbstract[TItem: SupportsEqualityAndRichComparison, TList](ReversedCollectionAbstract[TItem, TList, ISortedCollectionViewMonitor[TItem]], Sequence[TItem], ISortedList[TItem]):
     def __init__(self, items: TList) -> None:
         def update(func: IFunction[ISortedTuple[TItem]]) -> None: self.__readOnly = func
         
@@ -1139,9 +1138,9 @@ class ReversedSortedListAbstract[TItem: SupportsEqualityAndRichComparison, TList
     def _GetContainerAsList(self) -> ISortedList[TItem]: return self._GetInnerContainerAsList(self._GetContainer())
 
     @final
-    def _ToImmutable(self) -> ImmutableTuple[TItem]: return self._GetContainerAsList().ToImmutable().AsReversed()
+    def ToImmutable(self) -> ImmutableTuple[TItem]: return self._GetContainerAsList().ToImmutable().AsReversed()
     @final
-    def _ToImmutableSorted(self) -> ImmutableSortedTuple[TItem]: return self._GetContainerAsList().ToImmutableSorted().AsReversed()
+    def ToImmutableSorted(self) -> ImmutableSortedTuple[TItem]: return self._GetContainerAsList().ToImmutableSorted().AsReversed()
     
     @final
     def AddLeft(self, item: TItem) -> None: self._GetContainerAsList().Add(item)

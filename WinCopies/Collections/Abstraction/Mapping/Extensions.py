@@ -17,7 +17,6 @@ from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumer
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
 from WinCopies.Collections.Extensions import (ICollectionMonitors, IEquatableCollectionViewMonitor,
                                               ITuple, IEquatableTuple, IArray, IList,
-                                              IDefaultEquatableTuple,
                                               EquatableCollectionViewMonitor,
                                               ImmutableTuple, ImmutableEquatableTuple,
                                               SequenceAbstract, MutableSequence,
@@ -236,11 +235,11 @@ class _ReadOnlyOrderedSetTupleBase[TItem: HashableProtocol, TCollection](Sequenc
     def ToString(self) -> str: return GetViewString(self, self._GetInnerContainer())
 
 @final
-class _ReadOnlyOrderedSetReversedTuple[T: HashableProtocol](_ReadOnlyOrderedSetTupleBase[T, IEquatableTuple[T]], IDefaultEquatableTuple[T], IGenericConstraintImplementation[IEquatableTuple[T]]):
+class _ReadOnlyOrderedSetReversedTuple[T: HashableProtocol](_ReadOnlyOrderedSetTupleBase[T, IEquatableTuple[T]], IGenericConstraintImplementation[IEquatableTuple[T]]):
     def __init__(self, items: IEquatableTuple[T]) -> None: super().__init__(items)
 
-    def _ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable().AsReversed()
-    def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._GetContainer().ToImmutableEquatable().AsReversed()
+    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable().AsReversed()
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._GetContainer().ToImmutableEquatable().AsReversed()
     
     def FindFirstIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return ReverseFoundIndex(self._GetContainer().FindLastIndex(item, predicate), self.GetCount())
     def FindLastIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return ReverseFoundIndex(self._GetContainer().FindFirstIndex(item, predicate), self.GetCount())
@@ -271,7 +270,7 @@ class _ReadOnlyOrderedSetReversedTupleUpdater[T: HashableProtocol](ValueFunction
     def _GetValue(self) -> IEquatableTuple[T]: return _ReadOnlyOrderedSetReversedTuple[T](self.__items) # The _ReadOnlyOrderedSetReversedTuple type already reverses indices.
 
 @final
-class _ReadOnlyOrderedSetTuple[T: HashableProtocol](_ReadOnlyOrderedSetTupleBase[T, ITuple[T]], IDefaultEquatableTuple[T], IGenericConstraintImplementation[ITuple[T]]):
+class _ReadOnlyOrderedSetTuple[T: HashableProtocol](_ReadOnlyOrderedSetTupleBase[T, ITuple[T]], IGenericConstraintImplementation[ITuple[T]]):
     def __init__(self, items: ITuple[T]) -> None:
         def update(func: IFunction[IEquatableTuple[T]]) -> None: self.__reversed = func
         
@@ -279,8 +278,8 @@ class _ReadOnlyOrderedSetTuple[T: HashableProtocol](_ReadOnlyOrderedSetTupleBase
 
         self.__reversed: IFunction[IEquatableTuple[T]] = _ReadOnlyOrderedSetReversedTupleUpdater[T](self, update) # type: ignore[no-redef]
 
-    def _ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable()
-    def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return ImmutableEquatableTuple[T](CreateTuple(self._GetContainer().AsSequence()))
+    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable()
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return ImmutableEquatableTuple[T](CreateTuple(self._GetContainer().AsSequence()))
     
     def FindFirstIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return self._GetContainer().FindFirstIndex(item, predicate)
     def FindLastIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return self._GetContainer().FindLastIndex(item, predicate)

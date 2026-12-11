@@ -484,52 +484,6 @@ class ISizedList[T](IList[T]):
     def ValidateLength(self, count: int) -> bool:
         ...
 
-class IDefaultEquatableTuple[T: EquatableProtocol](IEquatableTuple[T]):
-    def __init__(self) -> None: super().__init__()
-
-    @abstractmethod
-    def _ToImmutable(self) -> ImmutableTuple[T]:
-        ...
-    @abstractmethod
-    def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]:
-        ...
-
-    @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return self._ToImmutable()
-    @final
-    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._ToImmutableEquatable()
-class IDefaultHashableTuple[T: HashableProtocol](IHashableTuple[T]):
-    def __init__(self) -> None: super().__init__()
-
-    @abstractmethod
-    def _ToImmutable(self) -> ImmutableTuple[T]:
-        ...
-    @abstractmethod
-    def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]:
-        ...
-
-    @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return self._ToImmutable()
-    @final
-    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._ToImmutableEquatable()
-
-class IDefaultSortedTuple[T: SupportsEqualityAndRichComparison](ISortedTuple[T]):
-    def __init__(self) -> None: super().__init__()
-
-    @abstractmethod
-    def _ToImmutable(self) -> ImmutableTuple[T]:
-        ...
-    @abstractmethod
-    def _ToImmutableSorted(self) -> ImmutableSortedTuple[T]:
-        ...
-
-    @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return self._ToImmutable()
-    @final
-    def ToImmutableSorted(self) -> ImmutableSortedTuple[T]: return self._ToImmutableSorted()
-class IDefaultSortedList[T: SupportsEqualityAndRichComparison](IDefaultSortedTuple[T], ISortedList[T]):
-    def __init__(self) -> None: super().__init__()
-
 class GenericCollectionViewMonitor[TContainer, TInterface](GenericConstraint[TContainer, TInterface]):
     def __init__(self) -> None: super().__init__()
 
@@ -760,7 +714,7 @@ class ImmutableTuple[T](ImmutableTupleBase[T, "ImmutableTuple[T]"]):
     def AsImmutable(self) -> ITuple[T]: return self
     def ToImmutable(self) -> ImmutableTuple[T]: return self
 @final
-class ImmutableEquatableTuple[T](ImmutableTupleBase[T, "ImmutableEquatableTuple[T]"], IDefaultEquatableTuple[T]):
+class ImmutableEquatableTuple[T](ImmutableTupleBase[T, "ImmutableEquatableTuple[T]"], IEquatableTuple[T]):
     def __init__(self, items: ReadOnlyArray[T], reversed: ImmutableEquatableTuple[T]|None = None) -> None:
         def update(func: IFunction[ImmutableTuple[T]]) -> None: self.__immutable = func
 
@@ -783,8 +737,8 @@ class ImmutableEquatableTuple[T](ImmutableTupleBase[T, "ImmutableEquatableTuple[
 
     def AsImmutable(self) -> IEquatableTuple[T]: return self
     
-    def _ToImmutable(self) -> ImmutableTuple[T]: return self.__immutable.GetValue()
-    def _ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self
+    def ToImmutable(self) -> ImmutableTuple[T]: return self.__immutable.GetValue()
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self
 
 def _Bisect(index: DualValueBool[int]|None) -> DualValueBool[int]:
     assert index is not None
@@ -795,7 +749,7 @@ def _FindIndex(index: DualValueBool[int]|None, right: bool) -> int:
     return ((index.GetKey() - 1) if right else index.GetKey()) if (index := _Bisect(index)).GetValue() else -1
 
 @final
-class _ImmutableSortedTuple[T: SupportsEqualityAndRichComparison](ImmutableTupleBase[T, "_ImmutableSortedTuple[T]"], IDefaultSortedTuple[T]):
+class _ImmutableSortedTuple[T: SupportsEqualityAndRichComparison](ImmutableTupleBase[T, "_ImmutableSortedTuple[T]"], ISortedTuple[T]):
     def __init__(self, items: ReadOnlyArray[T], reversed: _ImmutableSortedTuple[T]|None = None, descending: bool = False) -> None:
         def update(func: IFunction[ImmutableTuple[T]]) -> None: self.__immutable = func
 
@@ -830,8 +784,8 @@ class _ImmutableSortedTuple[T: SupportsEqualityAndRichComparison](ImmutableTuple
 
     def AsImmutable(self) -> ISortedTuple[T]: return self
     
-    def _ToImmutable(self) -> ImmutableTuple[T]: return self.__immutable.GetValue()
-    def _ToImmutableSorted(self) -> _ImmutableSortedTuple[T]: return self
+    def ToImmutable(self) -> ImmutableTuple[T]: return self.__immutable.GetValue()
+    def ToImmutableSorted(self) -> _ImmutableSortedTuple[T]: return self
 
 type ImmutableSortedTuple[T: SupportsEqualityAndRichComparison] = _ImmutableSortedTuple[T]
 
