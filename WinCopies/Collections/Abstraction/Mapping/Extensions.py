@@ -20,7 +20,8 @@ from WinCopies.Collections.Extensions import (ICollectionMonitors, IEquatableCol
                                               EquatableCollectionViewMonitor,
                                               ImmutableTuple, ImmutableEquatableTuple,
                                               SequenceAbstract, MutableSequence,
-                                              GetViewString)
+                                              GetViewString,
+                                              CreateImmutableEquatableTuple)
 from WinCopies.Collections.Extensions.Collection import MutableList, CollectionAbstract
 from WinCopies.Collections.Extensions.Mapping import IReadOnlyOrderedSet, IReadOnlyKeyedSet, ISet, IOrderedSet, IKeyedSet
 from WinCopies.Collections.Iteration import Select
@@ -28,7 +29,7 @@ from WinCopies.Collections.Linked.Singly import ICountableEnumerableQueue, Creat
 from WinCopies.Collections.Loop import AreEquals
 from WinCopies.Collections.Range import RemoveItems
 from WinCopies.Collections.Range.Extensions import SetOrderedItems, TrySetOrderedValue
-from WinCopies.Collections.Util import CreateTuple, MakeSet, ReverseFoundIndex, CreateSet, GetSequenceIndex, GetSequenceInsertionIndex, GetDuplicateItemError, ThrowDuplicateItemError, ThrowRepeatedItemError
+from WinCopies.Collections.Util import MakeSet, ReverseFoundIndex, CreateSet, GetSequenceIndex, GetSequenceInsertionIndex, GetDuplicateItemError, ThrowDuplicateItemError, ThrowRepeatedItemError
 from WinCopies.Typing import INullable
 from WinCopies.Typing.Comparison import INotHashableValue, HashableProtocol
 from WinCopies.Typing.Delegate import Method, Converter, NullablePredicate, EqualityComparison, IndexedValueAction, IndexedValueComparison, IFunction, ValueFunctionUpdater
@@ -279,7 +280,7 @@ class _ReadOnlyOrderedSetTuple[T: HashableProtocol](_ReadOnlyOrderedSetTupleBase
         self.__reversed: IFunction[IEquatableTuple[T]] = _ReadOnlyOrderedSetReversedTupleUpdater[T](self, update) # type: ignore[no-redef]
 
     def ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable()
-    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return ImmutableEquatableTuple[T](CreateTuple(self._GetContainer().AsSequence()))
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return CreateImmutableEquatableTuple(self._GetContainer().AsSequence())
     
     def FindFirstIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return self._GetContainer().FindFirstIndex(item, predicate)
     def FindLastIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return self._GetContainer().FindLastIndex(item, predicate)

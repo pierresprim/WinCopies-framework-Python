@@ -645,7 +645,7 @@ class IList[T](IArray[T], IListBase[T]):
     def InsertValues(self, index: int, *values: T) -> None:
         if self.TryInsertValues(index, *values) is None: ThrowIndexError(index)
 
-class ISortedTuple[T: SupportsEqualityAndRichComparison](ITuple[T]):
+class ISortedTupleBase[T: SupportsEqualityAndRichComparison](ITuple[T]):
     def __init__(self) -> None: super().__init__()
 
     @abstractmethod
@@ -654,6 +654,8 @@ class ISortedTuple[T: SupportsEqualityAndRichComparison](ITuple[T]):
     @abstractmethod
     def TryBisectWithKey[U: SupportsEqualityAndRichComparison](self, item: U, converter: Converter[T, U], right: bool = False) -> DualValueBool[int]:
         ...
+class ISortedTuple[T: SupportsEqualityAndRichComparison](ISortedTupleBase[T]):
+    def __init__(self) -> None: super().__init__()
     
     @final
     def Bisect(self, item: T, right: bool = False) -> int:

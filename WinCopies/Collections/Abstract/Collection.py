@@ -22,7 +22,8 @@ from WinCopies.Collections.Extensions import (ICollectionViewMonitor, IEquatable
                                               IArray, IList,
                                               ImmutableTuple, ImmutableEquatableTuple,
                                               Sequence, MutableSequence,
-                                              GetViewString, AreTuplesEqual, GetTupleHash)
+                                              GetViewString, AreTuplesEqual, GetTupleHash,
+                                              CreateImmutableTuple, CreateImmutableEquatableTuple)
 from WinCopies.Collections.Extensions.Collection import CollectionBase, ITupleBase, TupleAbstract as _TupleAbstract, TupleCollectionBase, EquatableTupleCollectionBase, HashableTupleCollectionBase, ArrayList
 from WinCopies.Collections.Iteration import Select
 from WinCopies.Collections.Iteration.Enumeration import AnyItem
@@ -30,7 +31,7 @@ from WinCopies.Collections.Linked.Singly import (IReadOnlyCountableEnumerableLis
                                                  IReadOnlyCountableEnumerableQueue, IReadOnlyCountableEnumerableStack,
                                                  ICountableEnumerableQueue, ICountableEnumerableStack)
 from WinCopies.Collections.Range import SetItems
-from WinCopies.Collections.Util import GetSequenceIndex, GetDuplicateItemError, GetDuplicateRangeError, CreateTuple
+from WinCopies.Collections.Util import GetSequenceIndex, GetDuplicateItemError, GetDuplicateRangeError
 
 from WinCopies.Typing import INullable, GetNullable, GetNullValue
 from WinCopies.Typing.Comparison import EquatableProtocol, HashableProtocol
@@ -404,7 +405,7 @@ class Tuple[TIn, TOut](TupleCollectionBase[TOut], TupleBase[TIn, TOut, ITuple[TI
     def SliceAt(self, key: slice) -> ITuple[TOut]: return self._Clone(self._GetContainer().SliceAt(key))
 
     @final
-    def ToImmutable(self) -> ImmutableTuple[TOut]: return ImmutableTuple[TOut](CreateTuple(self))
+    def ToImmutable(self) -> ImmutableTuple[TOut]: return CreateImmutableTuple(self)
 class EquatableTuple[TIn: EquatableProtocol, TOut: EquatableProtocol](EquatableTupleCollectionBase[TOut], TupleBase[TIn, TOut, IEquatableTuple[TIn]], _IReadOnlyCursorProvider[TIn, TOut], IGenericConstraintImplementation[IEquatableTuple[TIn]]):
     def __init__(self, items: IEquatableTuple[TIn]|Sequence[TIn]|Iterable[TIn]) -> None:
         def update(func: IFunction[IReadOnlyLinkedCursorProvider[TOut]]) -> None: self.__cursorProvider = func
@@ -438,9 +439,9 @@ class EquatableTuple[TIn: EquatableProtocol, TOut: EquatableProtocol](EquatableT
     def AsImmutable(self) -> IEquatableTuple[TOut]: return self._GetCollectionViewMonitor().GetImmutableView()
     
     @final
-    def ToImmutable(self) -> ImmutableTuple[TOut]: return ImmutableTuple[TOut](CreateTuple(self))
+    def ToImmutable(self) -> ImmutableTuple[TOut]: return CreateImmutableTuple(self)
     @final
-    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[TOut]: return ImmutableEquatableTuple[TOut](CreateTuple(self))
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[TOut]: return CreateImmutableEquatableTuple(self)
 class HashableTuple[TIn: HashableProtocol, TOut: HashableProtocol](HashableTupleCollectionBase[TOut], TupleAbstract[TIn, TOut, IHashableTuple[TIn]], _IReadOnlyCursorProvider[TIn, TOut], IGenericConstraintImplementation[IHashableTuple[TIn]]):
     def __init__(self, items: IHashableTuple[TIn]|Sequence[TIn]|Iterable[TIn]) -> None:
         def update(func: IFunction[IReadOnlyLinkedCursorProvider[TOut]]) -> None: self.__cursorProvider = func
@@ -469,9 +470,9 @@ class HashableTuple[TIn: HashableProtocol, TOut: HashableProtocol](HashableTuple
     def SliceAt(self, key: slice) -> IHashableTuple[TOut]: return self._Clone(self._GetContainer().SliceAt(key))
     
     @final
-    def ToImmutable(self) -> ImmutableTuple[TOut]: return ImmutableTuple[TOut](CreateTuple(self))
+    def ToImmutable(self) -> ImmutableTuple[TOut]: return CreateImmutableTuple(self)
     @final
-    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[TOut]: return ImmutableEquatableTuple[TOut](CreateTuple(self))
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[TOut]: return CreateImmutableEquatableTuple(self)
 
 class ArrayAbstract[TIn, TOut, TSequence: IStringable](TupleCollectionAbstract[TIn, TOut, TSequence], StringableTwoWayConverter[TIn, TOut, TSequence, ITuple[TIn]], GenericSpecializedConstraint[TSequence, ITuple[TIn], IArray[TIn]]):
     def __init__(self) -> None: super().__init__()
@@ -506,7 +507,7 @@ class ArrayAbstract[TIn, TOut, TSequence: IStringable](TupleCollectionAbstract[T
     @final
     def AsImmutable(self) -> ITuple[TOut]: return self._GetCollectionViewMonitor().GetImmutableView()
     @final
-    def ToImmutable(self) -> ImmutableTuple[TOut]: return ImmutableTuple[TOut](CreateTuple(self))
+    def ToImmutable(self) -> ImmutableTuple[TOut]: return CreateImmutableTuple(self)
 class ArrayBase[TIn, TOut, TSequence: IStringable](TupleBase[TIn, TOut, TSequence], ArrayAbstract[TIn, TOut, TSequence]):
     def __init__(self) -> None: super().__init__()
 

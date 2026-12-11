@@ -76,13 +76,13 @@ class IInitializableConverter[TIn, TOut](IConverter[TIn, TOut]):
     def Initialize(self, value: TIn) -> None:
         ...
 
-@final
 class ValueFunction[T](Abstract, IFunction[T]):
     def __init__(self, value: T) -> None:
         super().__init__()
 
         self.__value: T = value
-    
+
+    @final
     def GetValue(self) -> T: return self.__value
 
 @final
@@ -158,33 +158,54 @@ class _UpdatableValueConverterInitializer[TIn, TOut](Abstract, IInitializableCon
     def Initialize(self, value: TIn) -> None:
         self.__Update(value).Initialize(value)
 
-class FunctionUpdater[T](Abstract, IFunction[T]):
-    def __init__(self, updater: Method[IFunction[T]]) -> None:
+class FunctionUpdaterBase[TValue, TFunction](Abstract, IFunction[TValue]):
+    def __init__(self, updater: Method[TFunction]) -> None:
         super().__init__()
 
-        self.__updater: Method[IFunction[T]] = updater
+        self.__updater: Method[TFunction] = updater
+
+    @abstractmethod
+    def _AsFunction(self, function: TFunction) -> IFunction[TValue]:
+        ...
     
     @abstractmethod
-    def _GetFunction(self) -> IFunction[T]:
+    def _GetFunction(self) -> TFunction:
         ...
     
     @final
-    def GetValue(self) -> T:
-        function: IFunction[T] = self._GetFunction()
+    def GetValue(self) -> TValue:
+        function: TFunction = self._GetFunction()
 
         self.__updater(function)
         
-        return function.GetValue()
-class ValueFunctionUpdater[T](FunctionUpdater[T]):
+        return self._AsFunction(function).GetValue()
+class FunctionUpdater[T](FunctionUpdaterBase[T, IFunction[T]]):
     def __init__(self, updater: Method[IFunction[T]]) -> None: super().__init__(updater)
+
+    @final
+    def _AsFunction(self, function: IFunction[T]) -> IFunction[T]: return function
+
+class ValueFunctionUpdaterBase[TValue, TFunction](FunctionUpdaterBase[TValue, TFunction]):
+    def __init__(self, updater: Method[TFunction]) -> None: super().__init__(updater)
     
     @abstractmethod
-    def _GetValue(self) -> T:
+    def _GetValue(self) -> TValue:
+        ...
+
+    @abstractmethod
+    def _CreateFunction(self, value: TValue) -> TFunction:
         ...
     
     @final
-    def _GetFunction(self) -> IFunction[T]:
-        return ValueFunction[T](self._GetValue())
+    def _GetFunction(self) -> TFunction: return self._CreateFunction(self._GetValue())
+class ValueFunctionUpdater[T](ValueFunctionUpdaterBase[T, IFunction[T]]):
+    def __init__(self, updater: Method[IFunction[T]]) -> None: super().__init__(updater)
+
+    @final
+    def _AsFunction(self, function: IFunction[T]) -> IFunction[T]: return function
+    
+    @final
+    def _CreateFunction(self, value: T) -> IFunction[T]: return ValueFunction[T](value)
 
 class ConverterUpdater[TIn, TOut](Abstract, IInitializableConverter[TIn, TOut]):
     def __init__(self, updater: Method[IInitializableConverter[TIn, TOut]]) -> None:

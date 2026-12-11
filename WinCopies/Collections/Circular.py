@@ -12,7 +12,8 @@ from WinCopies.Collections.Extensions import (ICollectionMonitors,
                                               IArray, IList,
                                               ImmutableTuple, ImmutableEquatableTuple,
                                               Sequence, MutableSequence,
-                                              GetViewString, AreTuplesEqual, GetTupleHash)
+                                              GetViewString, AreTuplesEqual, GetTupleHash,
+                                              CreateImmutableTuple, CreateImmutableEquatableTuple)
 from WinCopies.Collections.Extensions.Collection import (IManagedCollection,
                                                          TupleAbstract, TupleBase,
                                                          ArrayBase,
@@ -21,7 +22,7 @@ from WinCopies.Collections.Extensions.Collection import (IManagedCollection,
                                                          Array, List)
 from WinCopies.Collections.Linked.Singly import IReadOnlyCountableEnumerableQueue, IReadOnlyCountableEnumerableStack, ICountableEnumerableQueue, ICountableEnumerableStack
 from WinCopies.Collections.Range import GetItems, SetItems, RemoveItems
-from WinCopies.Collections.Util import GetSequenceInsertionIndex, CreateTuple, ThrowIndexError
+from WinCopies.Collections.Util import GetSequenceInsertionIndex, ThrowIndexError
 from WinCopies.Typing import INullable
 from WinCopies.Typing.Comparison import EquatableProtocol, HashableProtocol
 from WinCopies.Typing.Delegate import Method, Predicate, Converter, EqualityComparison, IndexedValueAction, IndexedValueFunction, IndexedValueComparison, IFunction
@@ -449,7 +450,7 @@ class CircularTuple[T](CircularBase[T, ITuple[T]], Tuple[T], IGenericConstraintI
     def SliceAt(self, key: slice) -> ITuple[T]: return self._GetContainer().SliceAt(self._GetKey(key))
 
     @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return ImmutableTuple[T](CreateTuple(self))
+    def ToImmutable(self) -> ImmutableTuple[T]: return CreateImmutableTuple(self)
 class RotatableTuple[T](RotatableBase[T, ITuple[T]], MutableTuple[T], IGenericConstraintImplementation[ITuple[T]]):
     def __init__(self, items: ITuple[T], start: int) -> None:
         def update(func: IFunction[ITuple[T]]) -> None: self.__readOnly = func
@@ -472,7 +473,7 @@ class RotatableTuple[T](RotatableBase[T, ITuple[T]], MutableTuple[T], IGenericCo
     def AsCircular(self) -> ICircularTuple[T]: return self.__circular
 
     @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return ImmutableTuple[T](CreateTuple(self))
+    def ToImmutable(self) -> ImmutableTuple[T]: return CreateImmutableTuple(self)
 
 class CircularEquatableTuple[T: EquatableProtocol](CircularBase[T, IEquatableTuple[T]], EquatableTuple[T], ICircularEquatableTuple[T], IGenericConstraintImplementation[IEquatableTuple[T]]):
     def __init__(self, items: IEquatableTuple[T], start: int) -> None: super().__init__(items, start)
@@ -486,9 +487,9 @@ class CircularEquatableTuple[T: EquatableProtocol](CircularBase[T, IEquatableTup
     def Equals(self, item: object) -> bool: return AreTuplesEqual(self, item)
 
     @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return ImmutableTuple[T](CreateTuple(self))
+    def ToImmutable(self) -> ImmutableTuple[T]: return CreateImmutableTuple(self)
     @final
-    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return ImmutableEquatableTuple[T](CreateTuple(self))
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return CreateImmutableEquatableTuple(self)
 class RotatableEquatableTuple[T: EquatableProtocol](RotatableBase[T, IEquatableTuple[T]], MutableEquatableTuple[T], IRotatableEquatableTuple[T], IGenericConstraintImplementation[IEquatableTuple[T]]):
     def __init__(self, items: ICircularEquatableTuple[T], start: int) -> None:
         def update(func: IFunction[IEquatableTuple[T]]) -> None: self.__readOnly = func
@@ -513,9 +514,9 @@ class RotatableEquatableTuple[T: EquatableProtocol](RotatableBase[T, IEquatableT
     def AsCircular(self) -> ICircularEquatableTuple[T]: return self.__circular
 
     @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return ImmutableTuple[T](CreateTuple(self))
+    def ToImmutable(self) -> ImmutableTuple[T]: return CreateImmutableTuple(self)
     @final
-    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return ImmutableEquatableTuple[T](CreateTuple(self))
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return CreateImmutableEquatableTuple(self)
 
 class CircularHashableTuple[T: HashableProtocol](_ReadOnlyCircularBase[T, IHashableTuple[T]], HashableTuple[T], ICircularHashableTuple[T], IGenericConstraintImplementation[IHashableTuple[T]]):
     def __init__(self, items: IHashableTuple[T], start: int) -> None: super().__init__(items, start)
@@ -527,9 +528,9 @@ class CircularHashableTuple[T: HashableProtocol](_ReadOnlyCircularBase[T, IHasha
     def Hash(self) -> int: return GetTupleHash(self)
 
     @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return ImmutableTuple[T](CreateTuple(self))
+    def ToImmutable(self) -> ImmutableTuple[T]: return CreateImmutableTuple(self)
     @final
-    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return ImmutableEquatableTuple[T](CreateTuple(self))
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return CreateImmutableEquatableTuple(self)
 
 class _CircularArrayBase[TItem, TList](ArrayBase[TItem, TList], ICircularArray[TItem], GenericSpecializedConstraint[TList, ITuple[TItem], IArray[TItem]]):
     def __init__(self) -> None: super().__init__()
@@ -541,7 +542,7 @@ class _CircularArrayBase[TItem, TList](ArrayBase[TItem, TList], ICircularArray[T
         return IsTrue((items.SetAt if throwOnError else items.TrySetAt)(self.GetCircularIndex(key), value))
 
     @final
-    def ToImmutable(self) -> ImmutableTuple[TItem]: return ImmutableTuple[TItem](CreateTuple(self.AsSequence()))
+    def ToImmutable(self) -> ImmutableTuple[TItem]: return CreateImmutableTuple(self.AsSequence())
 
 class CircularArrayBase[TItem, TList](CircularBase[TItem, TList], _CircularArrayBase[TItem, TList]):
     def __init__(self, items: TList, start: int) -> None: super().__init__(items, start)
@@ -721,7 +722,7 @@ class _CircularListBase[T](List[T], MutableSequence[T], ICircularList[T], _ICirc
     def Clear(self) -> None: self._GetContainer().Clear()
 
     @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return ImmutableTuple[T](CreateTuple(self.AsSequence()))
+    def ToImmutable(self) -> ImmutableTuple[T]: return CreateImmutableTuple(self.AsSequence())
     
     @final
     def insert(self, index: int, value: T) -> None: self.Insert(GetSequenceInsertionIndex(index, self.GetCount()), value)

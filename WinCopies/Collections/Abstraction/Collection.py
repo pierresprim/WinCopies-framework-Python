@@ -17,10 +17,10 @@ from WinCopies.Collections.Extensions import (IDefaultMutableSequence,
                                               IArray,
                                               IList, ISortedList, ISizedList,
                                               Sequence, MutableSequence,
-                                              ImmutableTuple, ImmutableEquatableTuple, ImmutableSortedTuple, _ImmutableSortedTuple, # pyright: ignore[reportPrivateUsage]
+                                              ImmutableTuple, ImmutableEquatableTuple, ImmutableSortedTuple,
                                               Count,
                                               GetTupleString, AreTuplesEqual,
-                                              _Bisect, _FindIndex) # pyright: ignore[reportPrivateUsage]
+                                              CreateImmutableTuple, CreateImmutableEquatableTuple)
 from WinCopies.Collections.Extensions.Collection import (IManagedCollection,
                                                          TupleAbstractBase as _TupleAbstractBase, TupleAbstract as _TupleAbstract, TupleBase as _TupleBase,
                                                          Tuple as _Tuple, EquatableTuple as _EquatableTuple, HashableTuple as _HashableTuple,
@@ -44,7 +44,7 @@ from WinCopies.Typing.Delegate import Method, Converter, EqualityComparison, IFu
 from WinCopies.Typing.Generic import GenericConstraint, GenericSpecializedConstraint, IGenericConstraintImplementation, IGenericSpecializedConstraintImplementation
 from WinCopies.Typing.Pairing import DualValueBool
 from WinCopies.Typing.Protocols import SupportsEqualityAndRichComparison
-from WinCopies.Typing.Reflection import AreSameClass, IsFromClass
+from WinCopies.Typing.Reflection import AreSameClass
 
 class TupleAbstractBase[TItem, TSequence](Sequence[TItem], _TupleAbstractBase[TItem], GenericConstraint[TSequence, _Sequence[TItem]], IStringable):
     def __init__(self) -> None: super().__init__()
@@ -93,9 +93,6 @@ class _IStringableTuple[T](ITuple[T]):
     
     def ToString(self) -> str: return GetTupleString(self.AsIterable(), self.GetMutability())
 
-def _GetItems[T](collection: ITuple[T], items: _Sequence[T]) -> ReadOnlyArray[T]:
-    return cast(ReadOnlyArray[T], items) if collection.IsImmutable() and IsFromClass(items, tuple) else CreateImmutableSequence(items)
-
 class Tuple[T](TupleBase[T, _Sequence[T]], _Tuple[T], _IStringableTuple[T], IGenericConstraintImplementation[_Sequence[T]]):
     def __init__(self, items: _Sequence[T]|Iterable[T]) -> None:
         def getItems() -> tuple[_Sequence[T], Mutability|None]:
@@ -116,7 +113,7 @@ class Tuple[T](TupleBase[T, _Sequence[T]], _Tuple[T], _IStringableTuple[T], IGen
     def SliceAt(self, key: slice) -> ITuple[T]: return Tuple[T](self._GetContainer()[key])
 
     @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return ImmutableTuple[T](_GetItems(self, self._GetInnerContainer()))
+    def ToImmutable(self) -> ImmutableTuple[T]: return CreateImmutableTuple(self._GetInnerContainer())
 class EquatableTuple[T: EquatableProtocol](TupleBase[T, _Sequence[T]], _EquatableTuple[T], _IEquatableTuple[T], _IStringableTuple[T], IGenericConstraintImplementation[_Sequence[T]]):
     def __init__(self, items: _Sequence[T]|Iterable[T]) -> None: super().__init__(CreateImmutableSequence(items))
 
@@ -124,9 +121,9 @@ class EquatableTuple[T: EquatableProtocol](TupleBase[T, _Sequence[T]], _Equatabl
     def _GetItems(self) -> _Sequence[T]: return self._GetContainer()
 
     @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return ImmutableTuple[T](_GetItems(self, self._GetInnerContainer()))
+    def ToImmutable(self) -> ImmutableTuple[T]: return CreateImmutableTuple(self._GetInnerContainer())
     @final
-    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return ImmutableEquatableTuple[T](_GetItems(self, self._GetInnerContainer()))
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return CreateImmutableEquatableTuple(self._GetInnerContainer())
     
     @final
     def GetMutability(self) -> Mutability: return Mutability.ReadOnly
@@ -142,9 +139,9 @@ class HashableTuple[T: HashableProtocol](TupleBase[T, ReadOnlyArray[T]], _Hashab
     def _GetItems(self) -> _Sequence[T]: return self._GetContainer()
 
     @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return ImmutableTuple[T](self._GetContainer())
+    def ToImmutable(self) -> ImmutableTuple[T]: return CreateImmutableTuple(self._GetContainer())
     @final
-    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return ImmutableEquatableTuple[T](self._GetContainer())
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return CreateImmutableEquatableTuple(self._GetContainer())
     
     @final
     def TryGetSourceMutability(self) -> None: return None
@@ -177,7 +174,7 @@ class ArrayBaseAbstract[TItem, TSequence, TCollection](ArrayAbstractAbstract[TIt
         return True # The sequence protocol writes or raises; it has no refusal to report.
     
     @final
-    def ToImmutable(self) -> ImmutableTuple[TItem]: return ImmutableTuple[TItem](CreateImmutableSequence(self._GetInnerContainer()))
+    def ToImmutable(self) -> ImmutableTuple[TItem]: return CreateImmutableTuple(self._GetInnerContainer())
 class ArrayAbstract[TItem, TSequence](ArrayBaseAbstract[TItem, TSequence, IArray[TItem]]):
     def __init__(self) -> None: super().__init__()
 
@@ -569,7 +566,7 @@ class ArrayCollection[T](Sequence[T], _ArrayCollection[T], IArray[T], _IStringab
     @final
     def AsImmutable(self) -> ITuple[T]: return self._GetCollectionViewMonitor().GetImmutableView()
     @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return ImmutableTuple[T](CreateImmutableSequence(Select(self._GetItems().AsIterable(), lambda item: item.GetValue())))
+    def ToImmutable(self) -> ImmutableTuple[T]: return CreateImmutableTuple(Select(self._GetItems().AsIterable(), lambda item: item.GetValue()))
     
     @overload
     def __getitem__(self, index: SupportsIndex) -> T: ...
@@ -586,19 +583,22 @@ class ArrayList[T](ArrayCollection[T]):
 
 class SortedList[T: SupportsEqualityAndRichComparison](ListAbstractBase[T, ISortedList[T]], _Sequence[T], _SortedList[T], IGenericSpecializedConstraintImplementation[_Sequence[T], _MutableSequence[T]]):
     def __init__(self, items: Iterable[T]|None = None) -> None: super().__init__(None if items is None else sorted(items))
+
+    @final
+    def _GetInnerSequence(self) -> _Sequence[T]: return self._GetContainer()
     
     @final
     def _GetCollectionMonitors(self) -> IObjectMonitor: return self._GetCollectionRegistries()
     
     @final
-    def FindFirstIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return _FindIndex(self.TryBisect(item), False) if predicate is None else FindIndex(self.AsSequence(), item, predicate)
+    def FindFirstIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return self._FindIndex(self.TryBisect(item), False) if predicate is None else FindIndex(self.AsSequence(), item, predicate)
     @final
-    def FindLastIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return _FindIndex(self.TryBisect(item, True), True) if predicate is None else FindLastIndex(self.AsSequence(), item, predicate)
+    def FindLastIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return self._FindIndex(self.TryBisect(item, True), True) if predicate is None else FindLastIndex(self.AsSequence(), item, predicate)
 
     @final
-    def TryBisect(self, item: T, right: bool = False) -> DualValueBool[int]: return _Bisect(TryBisect(self.AsSequence(), item, right))
+    def TryBisect(self, item: T, right: bool = False) -> DualValueBool[int]: return self._Bisect(TryBisect(self.AsSequence(), item, right))
     @final
-    def TryBisectWithKey[U: SupportsEqualityAndRichComparison](self, item: U, converter: Converter[T, U], right: bool = False) -> DualValueBool[int]: return _Bisect(TryBisectWithKey(self.AsSequence(), item, converter, right))
+    def TryBisectWithKey[U: SupportsEqualityAndRichComparison](self, item: U, converter: Converter[T, U], right: bool = False) -> DualValueBool[int]: return self._Bisect(TryBisectWithKey(self.AsSequence(), item, converter, right))
 
     @final
     def __Add(self, item: T, right: bool) -> None:
@@ -620,9 +620,9 @@ class SortedList[T: SupportsEqualityAndRichComparison](ListAbstractBase[T, ISort
     def SliceAt(self, key: slice) -> ISortedList[T]: return SortedList[T](self._GetContainer()[key])
 
     @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return ImmutableTuple[T](CreateImmutableSequence(self._GetContainer()))
+    def ToImmutable(self) -> ImmutableTuple[T]: return CreateImmutableTuple(self._GetContainer())
     @final
-    def ToImmutableSorted(self) -> ImmutableSortedTuple[T]: return _ImmutableSortedTuple[T](CreateImmutableSequence(self._GetContainer()))
+    def ToImmutableSorted(self) -> ImmutableSortedTuple[T]: return self._CreateImmutableSortedTuple()
     
     @overload
     def __getitem__(self, index: SupportsIndex) -> T: ...

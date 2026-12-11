@@ -11,7 +11,7 @@ from WinCopies import Abstract
 from WinCopies.Collections.Abstraction.Enumeration import TryCreateEnumerator, TryCreateResumableEnumerator
 from WinCopies.Collections.Abstraction.Selection.Enumeration import CreateCountableEnumerable
 from WinCopies.Collections.Range import SetItems
-from WinCopies.Collections.Core import Mutability, IIndexableCollectionBase, IAbstractionWriteOnlyIndexable, IGetter, ISetter, ISwappable, Tuple as _Tuple, Array as _Array, List as _List, SortedList as _SortedList
+from WinCopies.Collections.Core import Mutability, IIndexableCollectionBase, IAbstractionWriteOnlyIndexable, IGetter, ISetter, ISwappable, ISortedTupleBase, Tuple as _Tuple, Array as _Array, List as _List, SortedList as _SortedList
 from WinCopies.Collections.Core.Buffering import IReadOnlyLinkedCursorProvider, ILinkedCursorProvider
 from WinCopies.Collections.Core.Buffering.Collection import IReadOnlyCursorProvider, ICursorProvider
 from WinCopies.Collections.Core.Enumeration import TupleEnumerator, ResumableTupleEnumerator, ResumableEnumeratorRegistry
@@ -21,7 +21,7 @@ from WinCopies.Collections.Extensions import (ICollectionViewMonitor, IEquatable
                                               ICollectionMonitors, IRevocableViewMonitor, ICollection,
                                               ITupleBase as ITupleAbstract, ITuple, IEquatableTuple, IHashableTuple, ISortedTuple,
                                               IArray,
-                                              IListBase, IList, ISortedList,
+                                              IListBase, IList, ISortedList, ISortedListCollection,
                                               CollectionViewMonitor, EquatableCollectionViewMonitor, SortedCollectionViewMonitor,
                                               ImmutableTuple, ImmutableEquatableTuple, ImmutableSortedTuple,
                                               SequenceAbstract, MutableSequenceAbstract, Sequence, MutableSequence,
@@ -40,7 +40,7 @@ from WinCopies.Typing import INullable, GetNullable, GetNullValue
 from WinCopies.Typing.Comparison import INotHashableValue, EquatableProtocol, HashableProtocol
 from WinCopies.Typing.Delegate import Method, Function, Converter, NullableConverter, EqualityComparison, IndexedValueFunction, IFunction, ValueFunctionUpdater
 from WinCopies.Typing.Generic import IGenericConstraint, GenericConstraint, GenericSpecializedConstraint, IGenericConstraintImplementation, IGenericSpecializedConstraintImplementation
-from WinCopies.Typing.Pairing import DualValueBool
+from WinCopies.Typing.Pairing import DualValueBool, CreateDualValueBool
 from WinCopies.Typing.Protocols import SupportsEqualityAndRichComparison
 
 class _ReversedAbstract[TItem, TCollectionIn, TCollectionOut](SequenceBase[TItem], ITuple[TItem], GenericConstraint[TCollectionIn, ITuple[TItem]]):
@@ -174,20 +174,37 @@ class _ReversedTupleUpdater[T](ValueFunctionUpdater[ITuple[T]]):
     
     def _GetValue(self) -> ITuple[T]: return _ReversedTuple[T](self.__array)
 
+class _IReversedSortedTuple[T: SupportsEqualityAndRichComparison](ISortedTupleBase[T]):
+    def __init__(self) -> None: super().__init__()
+
+    @abstractmethod
+    def _GetInnerSequence(self) -> ISortedTuple[T]:
+        ...
+
+    @final
+    def TryBisect(self, item: T, right: bool = False) -> DualValueBool[int]:
+        result: DualValueBool[int] = self._GetInnerSequence().TryBisect(item, not right)
+
+        return CreateDualValueBool(self.GetCount() - result.GetKey(), result.GetValue())
+    @final
+    def TryBisectWithKey[U: SupportsEqualityAndRichComparison](self, item: U, converter: Converter[T, U], right: bool = False) -> DualValueBool[int]:
+        result: DualValueBool[int] = self._GetInnerSequence().TryBisectWithKey(item, converter, not right)
+
+        return CreateDualValueBool(self.GetCount() - result.GetKey(), result.GetValue())
+
 @final
-class _ReversedSortedTuple[T: SupportsEqualityAndRichComparison](_ReversedTupleAbstract[T, ISortedTuple[T]], SequenceAbstract[T], ISortedTuple[T], IGenericConstraintImplementation[ISortedTuple[T]]):
+class _ReversedSortedTuple[T: SupportsEqualityAndRichComparison](_ReversedTupleAbstract[T, ISortedTuple[T]], SequenceAbstract[T], ISortedTuple[T], _IReversedSortedTuple[T], IGenericConstraintImplementation[ISortedTuple[T]]):
     def __init__(self, items: ISortedTuple[T]) -> None:
         super().__init__(items)
 
         self.__monitor: ISortedCollectionViewMonitor[T] = SortedCollectionViewMonitor[T](items)
 
+    def _GetInnerSequence(self) -> ISortedTuple[T]: return self._GetContainer()
+
     def ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable().AsReversed()
     def ToImmutableSorted(self) -> ImmutableSortedTuple[T]: return self._GetContainer().ToImmutableSorted().AsReversed()
     
     def GetMutability(self) -> Mutability: return Mutability.ReadOnly
-    
-    def TryBisect(self, item: T, right: bool = False) -> DualValueBool[int]: return self._GetContainer().TryBisect(item, right)
-    def TryBisectWithKey[U: SupportsEqualityAndRichComparison](self, item: U, converter: Converter[T, U], right: bool = False) -> DualValueBool[int]: return self._GetContainer().TryBisectWithKey(item, converter, right)
     
     def _SliceAt(self, key: slice) -> ISortedTuple[T]: return self._GetContainer().SliceAt(key)
     def SliceAt(self, key: slice) -> ISortedTuple[T]: return self._ToSlicedAt(key)
@@ -1185,7 +1202,7 @@ class _ReversedListUpdater[T](ValueFunctionUpdater[IList[T]]):
     def _GetValue(self) -> IList[T]: return _ReversedList[T](self.__array)
 
 @final
-class _ReversedSortedList[T: SupportsEqualityAndRichComparison](ReversedSortedListAbstract[T, ISortedList[T]], SequenceAbstract[T], IReadOnlyCursorProvider[T], IGenericSpecializedConstraintImplementation[ITuple[T], ISortedList[T]]):
+class _ReversedSortedList[T: SupportsEqualityAndRichComparison](ReversedSortedListAbstract[T, ISortedList[T]], SequenceAbstract[T], _IReversedSortedTuple[T], IReadOnlyCursorProvider[T], IGenericSpecializedConstraintImplementation[ITuple[T], ISortedList[T]]):
     def __init__(self, items: ISortedList[T]) -> None:
         def update(func: IFunction[IReadOnlyLinkedCursorProvider[T]]) -> None: self.__cursorProvider = func
         
@@ -1193,13 +1210,11 @@ class _ReversedSortedList[T: SupportsEqualityAndRichComparison](ReversedSortedLi
 
         self.__cursorProvider: IFunction[IReadOnlyLinkedCursorProvider[T]] = self._CreateCursorProvider(update) # type: ignore[no-redef]
 
-    @final
+    def _GetInnerSequence(self) -> ISortedTuple[T]: return self._GetContainer()
+
     def _GetCursorProvider(self) -> IFunction[IReadOnlyLinkedCursorProvider[T]]: return self.__cursorProvider
     
     def GetMutability(self) -> Mutability: return Mutability.Mutable
-    
-    def TryBisect(self, item: T, right: bool = False) -> DualValueBool[int]: return self._GetContainer().TryBisect(item, right)
-    def TryBisectWithKey[U: SupportsEqualityAndRichComparison](self, item: U, converter: Converter[T, U], right: bool = False) -> DualValueBool[int]: return self._GetContainer().TryBisectWithKey(item, converter, right)
     
     def _GetInnerContainerAsList(self, container: ISortedList[T]) -> ISortedList[T]:
         return container
@@ -1243,7 +1258,7 @@ class Collection[T](_CollectionBase[T], ArrayCollectionBase[T, IList[T]]):
     @final
     def AsReversed(self) -> IList[T]: return self._AsReversed()
 
-class SortedCollection[T: SupportsEqualityAndRichComparison](_SortedList[T], _SortedArrayCollectionAbstract[T, ISortedList[T]], ISortedList[T], IReadOnlyCursorProvider[T]):
+class SortedCollection[T: SupportsEqualityAndRichComparison](_SortedList[T], _SortedArrayCollectionAbstract[T, ISortedList[T]], ISortedListCollection[T], IReadOnlyCursorProvider[T]):
     def __init__(self) -> None:
         def updateReadOnly(func: IFunction[ISortedTuple[T]]) -> None: self.__readOnly = func
         def updateCursorProvider(func: IFunction[IReadOnlyLinkedCursorProvider[T]]) -> None: self.__cursorProvider = func

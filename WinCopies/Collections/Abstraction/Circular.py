@@ -195,7 +195,7 @@ class _RotatableArrayUpdater[T](ValueFunctionUpdater[IRotatableArray[T]]):
 class _ReversedListBase[TItem, TList](ReversedListAbstract[TItem, TList, IList[TItem]], _CircularArrayAbstract[TItem, TList], MutableSequenceAbstract[TItem], ICircularList[TItem]):
     def __init__(self, items: TList) -> None: super().__init__(items)
 
-    @final    
+    @final
     def GetMutability(self) -> Mutability: return Mutability.Mutable
     
     @final

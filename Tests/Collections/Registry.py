@@ -60,7 +60,7 @@ from WinCopies.Collections.Enumeration.Core import IEnumerator
 from WinCopies.Collections.Extensions import (IDefaultMutableSequence, ITupleBase,
                                               ITuple as _ITuple, ISortedTuple, IEquatableTuple, IHashableTuple,
                                               IList as _IList, ISizedList,
-                                              ImmutableTuple)
+                                              CreateImmutableTuple)
 from WinCopies.Collections.Extensions.Mapping import IOrderedSet
 from WinCopies.Collections.Extensions.Revocable import RevocableViewRegistry
 from WinCopies.Collections.Linked.Singly import IReadOnlyCountableEnumerableList
@@ -1139,8 +1139,8 @@ def _renderedSmallSequences() -> ReadOnlyArray[tuple[str, Converter[ReadOnlyArra
     return (
         ("Tuple over a list",               lambda items: Tuple[Any](list(items))),
         ("EquatableTuple",                  lambda items: EquatableTuple[Any](items)),
-        ("ImmutableTuple",                  lambda items: ImmutableTuple[Any](items)),
-        ("ImmutableTuple.AsReversed()",     lambda items: ImmutableTuple[Any](items).AsReversed()),
+        ("ImmutableTuple",                  lambda items: CreateImmutableTuple(items)),
+        ("ImmutableTuple.AsReversed()",     lambda items: CreateImmutableTuple(items).AsReversed()),
         ("List",                            lambda items: List[Any](list(items))),
         ("List.AsReversed()",               lambda items: List[Any](list(items)).AsReversed()),
         ("List.AsReadOnly()",               lambda items: List[Any](list(items)).AsReadOnly()),
