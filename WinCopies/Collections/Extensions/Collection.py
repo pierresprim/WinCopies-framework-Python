@@ -197,7 +197,7 @@ class _ReversedSortedTuple[T: SupportsEqualityAndRichComparison](_ReversedTupleA
     def __init__(self, items: ISortedTuple[T]) -> None:
         super().__init__(items)
 
-        self.__monitor: ISortedCollectionViewMonitor[T] = SortedCollectionViewMonitor[T](items)
+        self.__monitor: ISortedCollectionViewMonitor[T] = SortedCollectionViewMonitor[T](self)
 
     def _GetInnerSequence(self) -> ISortedTuple[T]: return self._GetContainer()
 
