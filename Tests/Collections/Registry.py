@@ -53,7 +53,7 @@ from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateOrderedSe
 from WinCopies.Collections.Abstraction.Selection import Converters
 from WinCopies.Collections.Abstraction.Selection.Collection import (Tuple as SelectionTuple, EquatableTuple as SelectionEquatableTuple, HashableTuple as SelectionHashableTuple,
                                                                     List as SelectionList, Set as SelectionSet, Dictionary as SelectionDictionary)
-from WinCopies.Collections.Circular import CircularList, CircularTuple, CircularEquatableTuple, CircularHashableTuple
+from WinCopies.Collections.Circular import CircularList, CircularTuple, CircularEquatableTuple, CircularHashableTuple, RotatableTuple, RotatableEquatableTuple
 from WinCopies.Collections.Core import Mutability, ICountable, ICollection, IWriteOnlyIndexable, ITuple, IArray, IList, ISortedList
 from WinCopies.Collections.Enumeration import IterationResult
 from WinCopies.Collections.Enumeration.Core import IEnumerator
@@ -243,6 +243,21 @@ _PROJECTIONS: ReadOnlyArray[str] = ("AsReversed", "AsReadOnly", "AsFixedSize")
 def _projections(items: Any) -> list[tuple[str, Any]]:
     return [(n, getattr(items, n)()) for n in _PROJECTIONS if callable(getattr(items, n, None))]
 
+def _projectionChains(items: Any, depth: int = 2) -> Generator[ReadOnlyArray[str]]:
+    """The chains of one to depth projections that a collection exposes, each looked up on the form
+    that the chain has reached."""
+
+    for name, projection in _projections(items):
+        yield (name,)
+
+        if depth > 1:
+            for chain in _projectionChains(projection, depth - 1): yield (name, *chain)
+
+def _projectAlong(items: Any, chain: ReadOnlyArray[str]) -> Any:
+    for name in chain: items = getattr(items, name)()
+
+    return items
+
 def _resizable(items: ICollection[int]) -> bool|None: return items.TryRemoveAt(99)
 def _fixed(items: IWriteOnlyIndexable[int]) -> bool: return items.TrySetAt(99, 9)
 
@@ -373,6 +388,16 @@ def _allocatesAView(subject: _ITuple[Any]) -> bool:
 
     return count() > 0
 
+def _generationSubjects() -> ReadOnlyArray[tuple[str, Factory[Any], Action[Any]]]:
+    """The mutable cases, and the circular types, each with a change that revokes its immutable views:
+    the circular list changes through itself, and the rotatable tuples by their start, which alone
+    can change them."""
+
+    return (*((case.GetName(), case.Create, case.Mutate) for case in _MUTABLE),
+            ("CircularList", lambda: CircularList[int](_source(), 1), lambda items: items.Add(9)),
+            ("RotatableTuple", lambda: RotatableTuple[int](Tuple[int](_createTuple()), 1), lambda items: items.SetStart(2)),
+            ("RotatableEquatableTuple", lambda: RotatableEquatableTuple[int](CircularEquatableTuple[int](_equatableSource(), 0), 1), lambda items: items.SetStart(2)))
+
 class TestGenerationIdentity(unittest.TestCase):
     """C2 and C3: one generation, one instance; one mutation, a fresh generation."""
 
@@ -439,6 +464,29 @@ class TestGenerationIdentity(unittest.TestCase):
         revoked: int = sum(1 for view in views if _revoked(view))
 
         self.assertEqual(revoked, _GENERATIONS, f"{revoked} of {_GENERATIONS} generations were revoked")
+
+    def test_every_projection_gives_a_new_generation_after_mutation(self) -> None:
+        """C3 through every chain of one or two projections: once a change of the root has revoked the
+        immutable view of a projection, the projection gives a new one, which reads it.
+
+        Until 4786bbd1, a reversed tuple over a mutable source kept the first immutable view that it
+        had given, and gave it back once revoked: the reversed form of the read-only view of the lists,
+        of the arrays and of the circular list, and the reversed form of the rotatable tuples."""
+
+        for name, create, change in _generationSubjects():
+            for chain in _projectionChains(create()):
+                with self.subTest(type = name, projection = ".".join(chain)):
+                    items: Any = create()
+                    projection: Any = _projectAlong(items, chain)
+                    first: ITuple[int] = projection.AsImmutable()
+
+                    change(items)
+
+                    second: ITuple[int] = projection.AsImmutable()
+
+                    self.assertIsNot(second, first)
+                    self.assertFalse(_revoked(second))
+                    self.assertEqual(_snapshot(second), _snapshot(projection))
 
 class TestLazyCreation(unittest.TestCase):
     """C4: no revocable is allocated until one is asked for.
@@ -2526,7 +2574,8 @@ class TestHarnessNonVacuity(unittest.TestCase):
 
     Rather than assert a count, which would churn, this names the benches that must fall
     and checks each one: four invariants, four distinct ways of falling. This class is
-    never among them, which is what keeps the control from running itself.
+    never among them, which is what keeps the control from running itself. A defect that
+    a single bench sees is rebuilt for that bench alone, by a method of its own.
     """
 
     def __GetWitnesses(self) -> ReadOnlyArray[tuple[type[unittest.TestCase], str]]:
@@ -2582,6 +2631,37 @@ class TestHarnessNonVacuity(unittest.TestCase):
 
         self.assertGreater(_fallen(broken), _NON_VACUITY_FLOOR,
                            f"only {_fallen(broken)} assertions fell; the control is losing its grip")
+
+    def test_the_projection_bench_falls_when_a_reversed_tuple_keeps_its_first_view(self) -> None:
+        """As until 4786bbd1: a reversed tuple over a mutable source gave back the first immutable
+        view that it had given. The types are private, so they are resolved by name, as the cookie
+        is."""
+
+        import WinCopies.Collections.Extensions.Collection as collection
+
+        def keepingTheFirstView(asImmutable: Converter[Any, Any]) -> Converter[Any, Any]:
+            def keep(self: Any) -> Any:
+                if not hasattr(self, "keptView"): setattr(self, "keptView", asImmutable(self))
+
+                return getattr(self, "keptView")
+
+            return keep
+
+        name: str = "test_every_projection_gives_a_new_generation_after_mutation"
+        bench: ReadOnlyArray[tuple[type[unittest.TestCase], str]] = ((TestGenerationIdentity, name),)
+
+        self.assertEqual(_fallen(_runBenches(bench)), 0, f"{name} is expected to pass on the intact tree")
+
+        with contextlib.ExitStack() as stack:
+            for typeName in ("_ReversedTuple", "_ReversedEquatableTuple"):
+                reversedType: Any = getattr(collection, typeName)
+
+                stack.enter_context(mock.patch.object(reversedType, "AsImmutable", keepingTheFirstView(reversedType.AsImmutable)))
+
+            broken: unittest.TestResult = _runBenches(bench)
+
+        self.assertEqual(len(broken.errors), 0, f"{name} raised on the rebuilt defect")
+        self.assertTrue(_fellIn(broken, name), f"{name} did not fall on the rebuilt defect")
 
 def _spanSubjects() -> ReadOnlyArray[_MutableCaseBase]:
     """The cases whose slice assignment goes through the span hook, measured rather than
