@@ -383,7 +383,7 @@ def Compare[T](x: T, y: T) -> bool:
     """
     Compares two values by identity, then by equality, as list.index does.
 
-    A value is thus found even where it does not equal itself, as a NaN does not. This is the comparison that the searches of the framework use when they are given no predicate. It is a comparison of equality, not of order, unlike Comparison.CompareTo.
+    A value is thus found even where it does not equal itself, as a NaN does not. This is the comparison that the searches of the framework use when they are given no predicate, except the sorted collections, which bisect. It is a comparison of equality, not of order, unlike Comparison.CompareTo.
 
     Args:
         x: The first value to compare.

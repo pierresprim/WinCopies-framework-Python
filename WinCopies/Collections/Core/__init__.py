@@ -399,9 +399,31 @@ class IReadOnlyCountableIndexableList[T](IReadOnlyCountableIndexable[T], IReadOn
     
     @abstractmethod
     def FindFirstIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int:
+        """
+        Finds the first occurrence of an item in this collection.
+
+        Args:
+            item: The item to find.
+            predicate: The comparison of each item of this collection with item, or None to compare them by identity, then by equality. A sorted collection given None bisects instead, and compares by order, then by equality.
+
+        Returns:
+            - The index of the first occurrence, counted from the start of this collection, as GetAt reads it.
+            - -1: no item matches."""
         ...
     @abstractmethod
     def FindLastIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int:
+        """
+        Finds the last occurrence of an item in this collection.
+
+        The index is counted from the start, as that of FindFirstIndex, whatever the direction in which the collection is searched, so that GetAt reads the occurrence found.
+
+        Args:
+            item: The item to find.
+            predicate: The comparison of each item of this collection with item, or None to compare them by identity, then by equality. A sorted collection given None bisects instead, and compares by order, then by equality.
+
+        Returns:
+            - The index of the last occurrence, counted from the start of this collection, as GetAt reads it.
+            - -1: no item matches."""
         ...
 
 class ITuple[T](IReadOnlyCountableIndexableList[T]):
