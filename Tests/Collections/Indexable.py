@@ -894,7 +894,7 @@ class TestTheseBenchesCanFail(unittest.TestCase):
                            mock.patch.object(_ImmutableSortedTuple, "_ImmutableSortedTuple__TryBisect", tryBisect))
 
     def test_the_benches_fall_when_a_slice_by_a_negative_step_keeps_the_direction_of_its_tuple(self) -> None:
-        def sliceAt(self: Any, key: slice) -> Any: return type(self)(self.AsSequence()[key], None, self._IsDescending())
+        def sliceAt(self: Any, key: slice) -> Any: return type(self)(self.AsSequence()[key], None, getattr(self, "_ImmutableSortedTuple__order"))
 
         self.__assertFalls(TestAnImmutableTupleReadsLikeAPythonTuple, ("test_a_search_answers_the_index_that_GetAt_reads", "test_a_sorted_tuple_bisects_in_its_own_order"),
                            mock.patch.object(_ImmutableSortedTuple, "SliceAt", sliceAt))
@@ -932,16 +932,14 @@ class TestTheseBenchesCanFail(unittest.TestCase):
 
         construct: Callable[..., None] = getattr(Extensions.ImmutableTupleBase, "__init__")
 
-        def rebuilt(self: Any, items: Any, reversed: Any = None, descending: Any = None) -> None:
-            construct(self, items, reversed, descending)
+        def rebuilt(self: Any, items: Any, reversed: Any = None) -> None:
+            construct(self, items, reversed)
 
             if reversed is not None: return
 
             def update(function: Any) -> None: setattr(self, "_ImmutableTupleBase__reversed", function)
 
-            updater: Any = getattr(Extensions, "_ReversedImmutableTupleUpdater" if descending is True else "_ImmutableTupleUpdater")
-
-            update(updater(lambda: self._ToReversed(CreatePyTuple(items)[::-1]), update))
+            update(getattr(Extensions, "_ImmutableTupleUpdater")(lambda: self._ToReversed(CreatePyTuple(items)[::-1]), update))
 
         self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_the_reversed_form_and_the_plain_copy_of_a_copy_keep_its_items",), mock.patch.object(Extensions.ImmutableTupleBase, "__init__", rebuilt))
 
