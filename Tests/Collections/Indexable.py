@@ -413,6 +413,21 @@ def _equal(x: int, y: int) -> bool:
 def _tenfold(item: int) -> int:
     return item * 10
 
+def _assertBisects(testCase: unittest.TestCase, name: str, items: Any, expected: ReadOnlyArray[int], descending: bool) -> None:
+    """Checks that a sorted carrier bisects each of _VALUES in the order in which it reads its items. An
+    ascending carrier bounds a value by the items below it on the left, and by the items not above it on
+    the right; a descending one, by the items above it, then by the items not below it. TryBisectWithKey
+    runs with a key that keeps the order."""
+
+    for value in _VALUES:
+        left: int = sum(1 for item in expected if (item > value if descending else item < value))
+        right: int = sum(1 for item in expected if (item >= value if descending else item <= value))
+
+        for isRight, bound in ((False, left), (True, right)):
+            with testCase.subTest(carrier = name, value = value, right = isRight):
+                for result in (items.TryBisect(value, isRight), items.TryBisectWithKey(value * 10, _tenfold, isRight)):
+                    testCase.assertEqual((result.GetKey(), result.GetValue()), (bound, value in expected))
+
 def _run(bench: type[unittest.TestCase], name: str, failfast: bool = False) -> unittest.TestResult:
     """Runs a bench into a result of its own. A run that only has to show the bench falls stops at its
     first failure."""
@@ -505,22 +520,11 @@ class TestAnImmutableTupleReadsLikeAPythonTuple(unittest.TestCase):
                         self.assertEqual(items.FindLastIndex(value, predicate), last)
 
     def test_a_sorted_tuple_bisects_in_its_own_order(self) -> None:
-        """An ascending tuple bounds a value by the items below it on the left, and by the items not above
-        it on the right; a descending one, by the items above it, then by the items not below it. Its
-        slices by a negative step run the other way. TryBisectWithKey runs with a key that keeps the
-        order."""
+        """The reversed form of an ascending tuple descends, and its slices by a negative step run the other
+        way."""
 
         for name, items, expected, descending in _everyImmutableTuple():
-            if descending is None: continue
-
-            for value in _VALUES:
-                left: int = sum(1 for item in expected if (item > value if descending else item < value))
-                right: int = sum(1 for item in expected if (item >= value if descending else item <= value))
-
-                for isRight, bound in ((False, left), (True, right)):
-                    with self.subTest(carrier = name, value = value, right = isRight):
-                        for result in (items.TryBisect(value, isRight), items.TryBisectWithKey(value * 10, _tenfold, isRight)):
-                            self.assertEqual((result.GetKey(), result.GetValue()), (bound, value in expected))
+            if descending is not None: _assertBisects(self, name, items, expected, descending)
 
     def test_an_equatable_tuple_equals_the_same_items_in_the_same_order(self) -> None:
         for name, items, expected, _ in _everyImmutableTuple():
@@ -689,6 +693,22 @@ def _indexables() -> Iterator[tuple[str, Any]]:
         yield (f"{name}.AsReadOnly()", create().AsReadOnly())
         yield (f"{name}.AsReversed().AsImmutable()", create().AsReversed().AsImmutable())
 
+def _sortedViews() -> Iterator[tuple[str, Any, ReadOnlyArray[int], bool]]:
+    """Every view of a sorted list built on each of _SORTED_CONTENTS, by every chain of up to three calls to
+    AsReversed, AsReadOnly and AsImmutable, with the items that it reads and whether they descend: each
+    AsReversed turns the order."""
+
+    for items in _SORTED_CONTENTS:
+        for length in range(4):
+            for chain in product(("AsReversed", "AsReadOnly", "AsImmutable"), repeat = length):
+                view: Any = CreateSortedList(items)
+
+                for method in chain: view = getattr(view, method)()
+
+                descending: bool = chain.count("AsReversed") % 2 == 1
+
+                yield (f"SortedList{items}{''.join(f'.{method}()' for method in chain)}", view, items[::-1] if descending else items, descending)
+
 class TestASearchAnswersTheIndexThatGetAtReads(unittest.TestCase):
     """D-152: FindFirstIndex and FindLastIndex answer the index counted from the start, the one that GetAt
     reads, so that GetAt(FindLastIndex(x)) reads x, as Pierre settled (Immuabilité 6.2 §3). Until
@@ -708,6 +728,20 @@ class TestASearchAnswersTheIndexThatGetAtReads(unittest.TestCase):
                     with self.subTest(carrier = name, value = value, predicate = predicate is not None):
                         self.assertEqual(items.FindFirstIndex(value, predicate), first)
                         self.assertEqual(items.FindLastIndex(value, predicate), last)
+
+    def test_a_sorted_view_bisects_in_the_order_that_it_reads(self) -> None:
+        """A bisection answers a bound counted in the order that GetAt reads, as the searches do. Until
+        e59fc2da, the reversed views of a sorted list, _ReversedSortedList and _ReversedSortedTuple,
+        bisected their ascending source and answered its bounds, and so did the immutable views that
+        delegate to them: on the reversed view of (1, 1, 2, 3), every bound was wrong (Immuabilité 6.4
+        §4.2). Since then, they bisect their source on the opposite side, and answer the count less its
+        bound. Until f91a553e, the immutable view of _ReversedSortedTuple was that of its source, and read
+        and bisected in the ascending order: each view is therefore read before it is bisected."""
+
+        for name, items, expected, descending in _sortedViews():
+            with self.subTest(carrier = name): self.assertEqual(_dump(items), expected)
+
+            _assertBisects(self, name, items, expected, descending)
 
 _NAN: float = float("nan")
 
@@ -892,6 +926,26 @@ class TestTheseBenchesCanFail(unittest.TestCase):
 
         self.__assertFalls(TestAnImmutableTupleReadsLikeAPythonTuple, ("test_a_search_answers_the_index_that_GetAt_reads", "test_a_sorted_tuple_bisects_in_its_own_order"),
                            mock.patch.object(_ImmutableSortedTuple, "_ImmutableSortedTuple__TryBisect", tryBisect))
+
+    def test_the_benches_fall_when_a_reversed_view_answers_the_bounds_of_its_source(self) -> None:
+        """As until e59fc2da: the reversed views of a sorted list bisected their source and answered its
+        bounds."""
+
+        reversedSortedTuple: type[object] = getattr(ExtensionsCollection, "_IReversedSortedTuple")
+
+        def tryBisect(self: Any, item: Any, right: bool = False) -> Any: return self._GetInnerSequence().TryBisect(item, right)
+        def tryBisectWithKey(self: Any, item: Any, converter: Any, right: bool = False) -> Any: return self._GetInnerSequence().TryBisectWithKey(item, converter, right)
+
+        self.__assertFalls(TestASearchAnswersTheIndexThatGetAtReads, ("test_a_sorted_view_bisects_in_the_order_that_it_reads",),
+                           mock.patch.object(reversedSortedTuple, "TryBisect", tryBisect), mock.patch.object(reversedSortedTuple, "TryBisectWithKey", tryBisectWithKey))
+
+    def test_the_benches_fall_when_the_immutable_view_of_a_reversed_sorted_tuple_is_that_of_its_source(self) -> None:
+        """As until f91a553e, where _ReversedSortedTuple built its view monitor on its source."""
+
+        def asImmutable(self: Any) -> Any: return self.AsReversed().AsImmutable()
+
+        self.__assertFalls(TestASearchAnswersTheIndexThatGetAtReads, ("test_a_sorted_view_bisects_in_the_order_that_it_reads",),
+                           mock.patch.object(getattr(ExtensionsCollection, "_ReversedSortedTuple"), "AsImmutable", asImmutable))
 
     def test_the_benches_fall_when_a_slice_by_a_negative_step_keeps_the_direction_of_its_tuple(self) -> None:
         def sliceAt(self: Any, key: slice) -> Any: return type(self)(self.AsSequence()[key], None, getattr(self, "_ImmutableSortedTuple__order"))
