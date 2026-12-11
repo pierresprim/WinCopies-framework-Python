@@ -355,11 +355,43 @@ def GetNotFunc(func: Function[bool]) -> Function[bool]:
 
 
 def CompareIdentity[T](x: T, y: T) -> bool:
+    """
+    Compares two values by identity.
+
+    Args:
+        x: The first value to compare.
+        y: The second value to compare.
+
+    Returns:
+        True if x and y are the same object, False otherwise.
+    """
     return x is y
 def CompareEquality[T](x: T, y: T) -> bool:
+    """
+    Compares two values by equality.
+
+    Args:
+        x: The first value to compare.
+        y: The second value to compare.
+
+    Returns:
+        True if x equals y, False otherwise.
+    """
     return x == y
 
 def Compare[T](x: T, y: T) -> bool:
+    """
+    Compares two values by identity, then by equality, as list.index does.
+
+    A value is thus found even where it does not equal itself, as a NaN does not. This is the comparison that the searches of the framework use when they are given no predicate. It is a comparison of equality, not of order, unlike Comparison.CompareTo.
+
+    Args:
+        x: The first value to compare.
+        y: The second value to compare.
+
+    Returns:
+        True if x and y are the same object or are equal, False otherwise.
+    """
     return x is y or x == y
 
 def GetIdentityComparison[T](value: T) -> Predicate[T]:
