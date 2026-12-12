@@ -639,6 +639,13 @@ class DefaultGenericMutableCollection[T](GenericManagedArray[T, ICollectionRegis
     def __init__(self) -> None: super().__init__()
 
 class ManagedTupleBase[TItem, TRegistryProvider, TMonitor](GenericManagedTuple[TItem, TRegistryProvider, TMonitor]):
+    """
+    Holds the registries and the view monitor of a tuple, and builds none for a tuple that is immutable.
+
+    A tuple is immutable when IsImmutable returns True at its construction. Nothing can then change what it reads, so it has nothing to invalidate or revoke. It gets no registry provider, hence neither registries nor a view monitor, TryGetCollectionMonitors returns None, its enumerators are not registered, and the tuples of the framework built on this class are their own immutable view.
+
+    The decision is made in the constructor of this class, through IsImmutable. A derived type whose mutability depends on its own state, such as the container that it reads or a mutability given to its constructor, sets that state before calling the constructor of its base. Otherwise IsImmutable reads an attribute that is not set yet, and raises AttributeError.
+    """
     def __init__(self) -> None:
         super().__init__()
 
@@ -664,6 +671,11 @@ class ManagedTuple[T](ManagedTupleBase[T, ICollectionRegistryProvider[T], IColle
     def __init__(self) -> None: super().__init__()
 
 class ManagedCollectionBase[TItem, TRegistryProvider, TMonitor](GenericManagedArray[TItem, TRegistryProvider, TMonitor]):
+    """
+    Holds the registries and the view monitor of an array or a list, which it always builds, unlike ManagedTupleBase.
+
+    An array or a list can be written through its own methods, so its registries and its view monitor exist from its construction, whatever the mutability of what it reads.
+    """
     def __init__(self) -> None:
         super().__init__()
 
