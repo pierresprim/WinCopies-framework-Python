@@ -854,9 +854,8 @@ type _ReadingView = tuple[str, Factory[IEquatableTuple[Any]], ReadOnlyArray[Any]
 _ROTATED: ReadOnlyArray[int] = (3, 1, 2)
 
 def _readingViews() -> ReadOnlyArray[_ReadingView]:
-    """The circular tuples of Abstraction/Circular.py, which 2cc5507 corrected as well, are absent:
-    pyright and mypy hold both abstract, since neither implements ITuple.TryGetSourceMutability,
-    and report their instantiation. That is reported on its own, as a potential defect."""
+    """The circular tuples of Abstraction/Circular.py, which 2cc5507 corrected as well, were absent:
+    pyright and mypy held both abstract. 6773f581 removed the module."""
 
     return (
         ("EquatableTuple.AsReversed",  lambda: _equatableSource().AsReversed(),                               (3, 2, 1),       _createTuple()),
@@ -1062,11 +1061,10 @@ class TestImmutableViewTyping(unittest.TestCase):
         both. An allocation that produced the subject itself, or a self-answer that allocated
         on the way, would each be a leak this catches.
 
-        Allocating is *not* the same as the subject being mutable: two of the six subjects
-        are already immutable and allocate anyway. That is the optional optimisation of the
-        design rule, applied to the reversed forms of the immutable tuples and to the hashable
-        forms, and not to the direct equatable ones — reported rather than asserted here, since
-        asserting it would freeze the current state instead of the contract.
+        Until 6773f581, allocating was *not* the same as the subject being mutable: two of the
+        six subjects were already immutable and allocated anyway, since the optional optimisation
+        of the design rule did not reach the direct equatable tuples. It now reaches every subject,
+        and the bench that follows asserts it.
         """
 
         for case in _equatableSubjects():
@@ -1076,6 +1074,41 @@ class TestImmutableViewTyping(unittest.TestCase):
 
                 self.assertEqual(view is subject, not _allocatesAView(case.Create()))
                 self.assertIsInstance(view, IEquatableTuple)
+
+    def test_a_subject_is_its_own_immutable_view_exactly_when_it_is_immutable(self) -> None:
+        """A subject that nothing can change has nothing to revoke. Since 6773f581, a tuple that is
+        immutable at its construction builds neither registries nor a view monitor: it is its own
+        immutable view, has no collection monitors and allocates no view, while a subject that can
+        change keeps all three (Immuabilité 6.6 §1). Until then, the direct equatable tuples and the
+        circular tuples over an immutable source allocated a view, and every immutable subject but
+        the immutable tuples had collection monitors."""
+
+        for case in _immutabilitySubjects():
+            with self.subTest(type = case.GetName()):
+                subject: _ITuple[Any] = case.Create()
+                immutable: bool = subject.IsImmutable()
+
+                self.assertEqual(subject.AsImmutable() is subject, immutable)
+                self.assertEqual(subject.TryGetCollectionMonitors() is None, immutable)
+                self.assertEqual(_allocatesAView(case.Create()), not immutable)
+
+def _immutabilitySubjects() -> ReadOnlyArray[_CaseBase]:
+    """Every case of the harness, every equatable and hashable subject, and the circular types over an
+    immutable source and over a mutable one, each with its reversed form."""
+
+    circular: ReadOnlyArray[_CaseBase] = (
+        _Case("CircularTuple(Tuple)",                         lambda: CircularTuple[int](Tuple[int](_createTuple()), 1)),
+        _Case("CircularTuple(List)",                          lambda: CircularTuple[int](_source(), 1)),
+        _Case("CircularEquatableTuple(EquatableTuple)",       lambda: CircularEquatableTuple[int](_equatableSource(), 1)),
+        _Case("CircularEquatableTuple(OrderedSet.AsTuple())", lambda: CircularEquatableTuple[int](CreateOrderedSet(_createTuple()).AsTuple(), 1)),
+        _Case("CircularHashableTuple(HashableTuple)",         lambda: CircularHashableTuple[int](_hashableSource(), 1)),
+        _Case("RotatableTuple(Tuple)",                        lambda: RotatableTuple[int](Tuple[int](_createTuple()), 1)),
+        _Case("RotatableEquatableTuple",                      lambda: RotatableEquatableTuple[int](CircularEquatableTuple[int](_equatableSource(), 0), 1)))
+    cases: ReadOnlyArray[_CaseBase] = (*_ALL, *_equatableSubjects(), *_hashableSubjects(), *circular)
+
+    def reversedForm(case: _CaseBase) -> _CaseBase: return _Case(f"{case.GetName()}.AsReversed()", lambda: case.Create().AsReversed())
+
+    return (*cases, *(reversedForm(case) for case in cases))
 
 def _immutableViewSubjects() -> ReadOnlyArray[_CaseBase]:
     """Every case of the harness, plus the ordered set's tuple.
@@ -2631,6 +2664,29 @@ class TestHarnessNonVacuity(unittest.TestCase):
 
         self.assertGreater(_fallen(broken), _NON_VACUITY_FLOOR,
                            f"only {_fallen(broken)} assertions fell; the control is losing its grip")
+
+    def test_the_immutability_bench_falls_when_an_immutable_tuple_builds_its_registries(self) -> None:
+        """As until 6773f581: a tuple that is immutable at its construction built its registries and
+        its view monitor all the same. ManagedTupleBase is given them after its constructor."""
+
+        import WinCopies.Collections.Extensions.Collection as collection
+
+        construct: Callable[[Any], None] = getattr(collection.ManagedTupleBase, "__init__")
+
+        def rebuilt(self: Any) -> None:
+            construct(self)
+
+            setattr(self, "_ManagedTupleBase__registryProvider", self._CreateRegistryProvider())
+
+        name: str = "test_a_subject_is_its_own_immutable_view_exactly_when_it_is_immutable"
+        bench: ReadOnlyArray[tuple[type[unittest.TestCase], str]] = ((TestImmutableViewTyping, name),)
+
+        self.assertEqual(_fallen(_runBenches(bench)), 0, f"{name} is expected to pass on the intact tree")
+
+        with mock.patch.object(collection.ManagedTupleBase, "__init__", rebuilt): broken: unittest.TestResult = _runBenches(bench)
+
+        self.assertEqual(len(broken.errors), 0, f"{name} raised on the rebuilt defect")
+        self.assertTrue(_fellIn(broken, name), f"{name} did not fall on the rebuilt defect")
 
     def test_the_projection_bench_falls_when_a_reversed_tuple_keeps_its_first_view(self) -> None:
         """As until 4786bbd1: a reversed tuple over a mutable source gave back the first immutable
