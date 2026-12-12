@@ -6,7 +6,7 @@ from typing import overload, final, SupportsIndex
 
 
 
-from WinCopies import Abstract
+from WinCopies import IInterface, Abstract
 
 from WinCopies.Collections.Abstraction.Enumeration import TryCreateEnumerator, TryCreateResumableEnumerator
 from WinCopies.Collections.Abstraction.Selection.Enumeration import CreateCountableEnumerable
@@ -30,13 +30,13 @@ from WinCopies.Collections.Extensions import (ICollectionViewMonitor, IEquatable
 from WinCopies.Collections.Extensions.Revocable import IRevocableViewRegistry, RevocableViewRegistry
 from WinCopies.Collections.Generation import IRemovable
 from WinCopies.Collections.Registry import IActivatableMonitor
-from WinCopies.Collections.Registry.Collection import IManagedCollection as _IManagedCollection
+from WinCopies.Collections.Registry.Collection import ICollection as _ICollection, IManagedTuple, IManagedCollection as _IManagedCollection
 from WinCopies.Collections.Registry.Collection.Indexable import IResumableEnumeratorMonitor, ICollectionRegistries as _ICollectionRegistries, MonitorsBase, CollectionRegistriesBase, IResumableEnumeratorRegistry
 from WinCopies.Collections.Iteration.Extensions import Reverse
 from WinCopies.Collections.ObjectModel import ReadOnlyCollection, ReadOnlyEquatableCollection, SortedCollection as SortedCollectionBase, FixedSizeCollection
 from WinCopies.Collections.Util import FindIndex, FindLastIndex, ReverseIndexFromLast, ReverseFoundIndex, GetSequenceIndex, GetSequenceInsertionIndex
 
-from WinCopies.Typing import INullable, GetNullable, GetNullValue
+from WinCopies.Typing import INullable, NotSupportedError, GetNullable, GetNullValue
 from WinCopies.Typing.Comparison import INotHashableValue, EquatableProtocol, HashableProtocol
 from WinCopies.Typing.Delegate import Method, Function, Converter, NullableConverter, EqualityComparison, IndexedValueFunction, IFunction, ValueFunctionUpdater
 from WinCopies.Typing.Generic import IGenericConstraint, GenericConstraint, GenericSpecializedConstraint, IGenericConstraintImplementation, IGenericSpecializedConstraintImplementation
@@ -325,6 +325,12 @@ class ITupleBase[T](ITupleAbstract[T]):
     def __init__(self) -> None: super().__init__()
 
     @abstractmethod
+    def _GetCollectionViewMonitor(self) -> ICollectionViewMonitor[T]|None:
+        ...
+class IArrayBase[T](ITupleBase[T]):
+    def __init__(self) -> None: super().__init__()
+
+    @abstractmethod
     def _GetCollectionViewMonitor(self) -> ICollectionViewMonitor[T]:
         ...
 
@@ -338,7 +344,41 @@ class ICollectionRegistries(_ICollectionRegistries):
     @abstractmethod
     def GetRevocableViewRegistry(self) -> IRevocableViewRegistry:
         ...
-class IManagedCollection[T](ITupleBase[T], _IManagedCollection[ICollectionRegistries]):
+
+class IManagedCollectionAbstract[T](ITupleAbstract[T], _ICollection[ICollectionRegistries]):
+    def __init__(self) -> None: super().__init__()
+
+    @abstractmethod
+    def _RegisterMonitor[U](self, container: ITuple[U]) -> None:
+        ...
+    @abstractmethod
+    def _RegisterObject[U](self, container: ITuple[U]) -> None:
+        ...
+class IManagedCollectionBase[T](ITupleBase[T], IManagedCollectionAbstract[T], IManagedTuple[ICollectionRegistries]):
+    def __init__(self) -> None: super().__init__()
+
+    def __Register[U](self, container: ITuple[U], collectionRegistries: ICollectionRegistries, registrar: Converter[ICollectionMonitors, NullableConverter[IActivatableMonitor, IRemovable]]) -> None:
+        collectionMonitors: ICollectionMonitors|None = container.TryGetCollectionMonitors()
+        
+        if collectionMonitors is not None: registrar(collectionMonitors)(collectionRegistries)
+    
+    @final
+    def _RegisterMonitor[U](self, container: ITuple[U]) -> None:
+        collectionRegistries: ICollectionRegistries|None = self._GetCollectionRegistries()
+
+        if collectionRegistries is not None: self.__Register(container, collectionRegistries, lambda collectionMonitors: collectionMonitors.RegisterMonitor)
+    @final
+    def _RegisterObject[U](self, container: ITuple[U]) -> None:
+        collectionRegistries: ICollectionRegistries|None = self._GetCollectionRegistries()
+
+        if collectionRegistries is not None: self.__Register(container, collectionRegistries, lambda collectionMonitors: collectionMonitors.RegisterObject)
+    
+    @final
+    def TryGetCollectionMonitors(self) -> ICollectionMonitors|None:
+        collectionRegistries: ICollectionRegistries|None = self._GetCollectionRegistries()
+
+        return None if collectionRegistries is None else collectionRegistries.AsMonitors()
+class IManagedCollection[T](IArrayBase[T], _IManagedCollection[ICollectionRegistries], IManagedCollectionAbstract[T]):
     def __init__(self) -> None: super().__init__()
 
     def __Register[U](self, container: ITuple[U], registrar: Converter[ICollectionMonitors, NullableConverter[IActivatableMonitor, IRemovable]]) -> None:
@@ -356,7 +396,26 @@ class IManagedCollection[T](ITupleBase[T], _IManagedCollection[ICollectionRegist
     @final
     def TryGetCollectionMonitors(self) -> ICollectionMonitors: return self._GetCollectionRegistries().AsMonitors()
 
-class _TupleBase[T](TupleAbstractBase[T], IManagedCollection[T]):
+class _TupleBase[T](TupleAbstractBase[T], IManagedCollectionBase[T]):
+    def __init__(self) -> None: super().__init__()
+
+    def __RegisterEnumerator[U: IInvalidatableEnumeratorBase](self, enumerator: U) -> U:
+        collectionRegistries: ICollectionRegistries|None = self._GetCollectionRegistries()
+
+        if collectionRegistries is None: return enumerator
+
+        collectionRegistries.GetEnumeratorRegistry().RegisterEnumerator(enumerator)
+
+        return enumerator
+    
+    @final
+    def TryGetEnumerator(self) -> IEnumerator[T]: return self.__RegisterEnumerator(TupleEnumerator[T](self))
+    @final
+    def TryGetResumableEnumerator(self) -> IResumableEnumerator[T]: return self.__RegisterEnumerator(ResumableTupleEnumerator[T](self))
+class TupleBase[T](_TupleBase[T], TupleAbstract[T]):
+    def __init__(self) -> None: super().__init__()
+
+class _ArrayAbstract[T](TupleAbstractBase[T], IManagedCollection[T]):
     def __init__(self) -> None: super().__init__()
 
     def __RegisterEnumerator[U: IInvalidatableEnumeratorBase](self, enumerator: U) -> U:
@@ -368,7 +427,7 @@ class _TupleBase[T](TupleAbstractBase[T], IManagedCollection[T]):
     def TryGetEnumerator(self) -> IEnumerator[T]: return self.__RegisterEnumerator(TupleEnumerator[T](self))
     @final
     def TryGetResumableEnumerator(self) -> IResumableEnumerator[T]: return self.__RegisterEnumerator(ResumableTupleEnumerator[T](self))
-class TupleBase[T](_TupleBase[T], TupleAbstract[T]):
+class ArrayAbstractAbstract[T](_ArrayAbstract[T], TupleAbstract[T]):
     def __init__(self) -> None: super().__init__()
 
 @final
@@ -496,7 +555,7 @@ class SortedCollectionRegistryProviderBase[T: SupportsEqualityAndRichComparison]
 class SortedCollectionRegistryProvider[T: SupportsEqualityAndRichComparison](SortedCollectionRegistryProviderBase[T]):
     def __init__(self, items: ISortedTuple[T]) -> None: super().__init__(SortedCollectionViewMonitor[T](items))
 
-class IGenericManagedCollection[TItem, TRegistryProvider, TMonitor](IManagedCollection[TItem]):
+class IGenericManagedCollectionBase[TItem, TRegistryProvider, TMonitor](IManagedCollectionAbstract[TItem]):
     def __init__(self) -> None: super().__init__()
 
     @abstractmethod
@@ -509,14 +568,37 @@ class IGenericManagedCollection[TItem, TRegistryProvider, TMonitor](IManagedColl
     @abstractmethod
     def _AsMonitor(self, monitor: TMonitor) -> ICollectionViewMonitor[TItem]:
         ...
+class IGenericManagedCollection[TItem, TRegistryProvider, TMonitor](IGenericManagedCollectionBase[TItem, TRegistryProvider, TMonitor], IManagedCollectionBase[TItem]):
+    def __init__(self) -> None: super().__init__()
+class IGenericMutableCollection[TItem, TRegistryProvider, TMonitor](IGenericManagedCollectionBase[TItem, TRegistryProvider, TMonitor], IManagedCollection[TItem]):
+    def __init__(self) -> None: super().__init__()
 
-class GenericManagedCollectionBase[TItem, TRegistryProvider, TMonitor](ITuple[TItem], IGenericManagedCollection[TItem, TRegistryProvider, TMonitor]):
+class _IMutableCollectionAbstractBase[T](IInterface):
     def __init__(self) -> None: super().__init__()
 
     @abstractmethod
-    def _CreateRegistryProvider(self) -> TRegistryProvider:
+    def _CreateRegistryProvider(self) -> T:
         ...
-class GenericManagedCollection[TItem, TRegistryProvider, TMonitor](Abstract, GenericManagedCollectionBase[TItem, TRegistryProvider, TMonitor]):
+
+class IMutableCollectionAbstract[TItem, TRegistryProvider, TMonitor](ITuple[TItem], IGenericManagedCollectionBase[TItem, TRegistryProvider, TMonitor], _IMutableCollectionAbstractBase[TRegistryProvider]):
+    def __init__(self) -> None: super().__init__()
+class IMutableCollectionBase[TItem, TRegistryProvider, TMonitor](IMutableCollectionAbstract[TItem, TRegistryProvider, TMonitor], IGenericManagedCollection[TItem, TRegistryProvider, TMonitor]):
+    def __init__(self) -> None: super().__init__()
+class IMutableCollection[TItem, TRegistryProvider, TMonitor](IMutableCollectionAbstract[TItem, TRegistryProvider, TMonitor], IGenericMutableCollection[TItem, TRegistryProvider, TMonitor]):
+    def __init__(self) -> None: super().__init__()
+
+class GenericManagedCollectionAbstract[TItem, TRegistryProvider, TMonitor](IMutableCollectionAbstract[TItem, TRegistryProvider, TMonitor]):
+    def __init__(self) -> None: super().__init__()
+class GenericManagedCollectionBase[TItem, TRegistryProvider, TMonitor](GenericManagedCollectionAbstract[TItem, TRegistryProvider, TMonitor], IMutableCollectionBase[TItem, TRegistryProvider, TMonitor]):
+    def __init__(self) -> None: super().__init__()
+class GenericMutableCollection[TItem, TRegistryProvider, TMonitor](GenericManagedCollectionAbstract[TItem, TRegistryProvider, TMonitor], IMutableCollection[TItem, TRegistryProvider, TMonitor]):
+    def __init__(self) -> None: super().__init__()
+
+class GenericManagedCollection[TItem, TRegistryProvider, TMonitor](Abstract, GenericManagedCollectionAbstract[TItem, TRegistryProvider, TMonitor]):
+    def __init__(self) -> None: super().__init__()
+class GenericManagedTuple[TItem, TRegistryProvider, TMonitor](GenericManagedCollection[TItem, TRegistryProvider, TMonitor], GenericManagedCollectionBase[TItem, TRegistryProvider, TMonitor]):
+    def __init__(self) -> None: super().__init__()
+class GenericManagedArray[TItem, TRegistryProvider, TMonitor](GenericManagedCollection[TItem, TRegistryProvider, TMonitor], GenericMutableCollection[TItem, TRegistryProvider, TMonitor]):
     def __init__(self) -> None: super().__init__()
 
 class IDefaultGenericManagedCollectionBase[T](IGenericManagedCollection[T, ICollectionRegistryProvider[T], ICollectionViewMonitor[T]]):
@@ -532,13 +614,56 @@ class IDefaultGenericManagedCollectionBase[T](IGenericManagedCollection[T, IColl
 class IDefaultGenericManagedCollection[T](GenericManagedCollectionBase[T, ICollectionRegistryProvider[T], ICollectionViewMonitor[T]], IDefaultGenericManagedCollectionBase[T]):
     def __init__(self) -> None: super().__init__()
 
-class DefaultGenericManagedCollection[T](IDefaultGenericManagedCollection[T], GenericManagedCollectionBase[T, ICollectionRegistryProvider[T], ICollectionViewMonitor[T]]):
+class IDefaultGenericMutableCollectionBase[T](IGenericMutableCollection[T, ICollectionRegistryProvider[T], ICollectionViewMonitor[T]]):
+    def __init__(self) -> None: super().__init__()
+
+    @final
+    def _AsRegistries(self, registryProvider: ICollectionRegistryProvider[T]) -> ICollectionRegistries: return registryProvider.GetRegistries()
+    
+    @final
+    def _AsCollectionViewMonitor(self, registryProvider: ICollectionRegistryProvider[T]) -> ICollectionViewMonitor[T]: return registryProvider.GetMonitor()
+    @final
+    def _AsMonitor(self, monitor: ICollectionViewMonitor[T]) -> ICollectionViewMonitor[T]: return monitor
+class IDefaultGenericMutableCollection[T](GenericMutableCollection[T, ICollectionRegistryProvider[T], ICollectionViewMonitor[T]], IDefaultGenericMutableCollectionBase[T]):
+    def __init__(self) -> None: super().__init__()
+
+class IDefaultGenericManagedCollectionAbstract[T](ITuple[T], _IMutableCollectionAbstractBase[ICollectionRegistryProvider[T]]):
     def __init__(self) -> None: super().__init__()
 
     @final
     def _CreateRegistryProvider(self) -> ICollectionRegistryProvider[T]: return CollectionRegistryProvider[T](self)
 
-class ManagedCollectionBase[TItem, TRegistryProvider, TMonitor](GenericManagedCollection[TItem, TRegistryProvider, TMonitor]):
+class DefaultGenericManagedCollection[T](GenericManagedTuple[T, ICollectionRegistryProvider[T], ICollectionViewMonitor[T]], IDefaultGenericManagedCollection[T], IDefaultGenericManagedCollectionAbstract[T]):
+    def __init__(self) -> None: super().__init__()
+class DefaultGenericMutableCollection[T](GenericManagedArray[T, ICollectionRegistryProvider[T], ICollectionViewMonitor[T]], IDefaultGenericMutableCollection[T], IDefaultGenericManagedCollectionAbstract[T]):
+    def __init__(self) -> None: super().__init__()
+
+class ManagedTupleBase[TItem, TRegistryProvider, TMonitor](GenericManagedTuple[TItem, TRegistryProvider, TMonitor]):
+    def __init__(self) -> None:
+        super().__init__()
+
+        self.__registryProvider: TRegistryProvider|None = None if self.IsImmutable() else self._CreateRegistryProvider()
+
+    @final
+    def _GetCollectionRegistries(self) -> ICollectionRegistries|None:
+        registryProvider: TRegistryProvider|None = self.__registryProvider
+
+        return None if registryProvider is None else self._AsRegistries(registryProvider)
+    
+    @final
+    def _GetInnerCollectionViewMonitor(self) -> TMonitor|None:
+        registryProvider: TRegistryProvider|None = self.__registryProvider
+
+        return None if registryProvider is None else self._AsCollectionViewMonitor(registryProvider)
+    @final
+    def _GetCollectionViewMonitor(self) -> ICollectionViewMonitor[TItem]|None:
+        collectionViewMonitor: TMonitor|None = self._GetInnerCollectionViewMonitor()
+
+        return None if collectionViewMonitor is None else self._AsMonitor(collectionViewMonitor)
+class ManagedTuple[T](ManagedTupleBase[T, ICollectionRegistryProvider[T], ICollectionViewMonitor[T]], DefaultGenericManagedCollection[T]):
+    def __init__(self) -> None: super().__init__()
+
+class ManagedCollectionBase[TItem, TRegistryProvider, TMonitor](GenericManagedArray[TItem, TRegistryProvider, TMonitor]):
     def __init__(self) -> None:
         super().__init__()
 
@@ -548,15 +673,16 @@ class ManagedCollectionBase[TItem, TRegistryProvider, TMonitor](GenericManagedCo
     def _GetCollectionRegistries(self) -> ICollectionRegistries: return self._AsRegistries(self.__registryProvider)
     
     @final
-    def _GetInnerCollectionViewMonitor(self) -> TMonitor: return self._AsCollectionViewMonitor(self.__registryProvider)
+    def _GetInnerCollectionViewMonitor(self) -> TMonitor:
+        return self._AsCollectionViewMonitor(self.__registryProvider)
     @final
     def _GetCollectionViewMonitor(self) -> ICollectionViewMonitor[TItem]: return self._AsMonitor(self._GetInnerCollectionViewMonitor())
-class ManagedCollection[T](ManagedCollectionBase[T, ICollectionRegistryProvider[T], ICollectionViewMonitor[T]], DefaultGenericManagedCollection[T]):
+class ManagedCollection[T](ManagedCollectionBase[T, ICollectionRegistryProvider[T], ICollectionViewMonitor[T]], DefaultGenericMutableCollection[T]):
     def __init__(self) -> None: super().__init__()
 
 class _TupleCollectionBase[T](TupleAbstract[T], ITupleBase[T]):
     def __init__(self) -> None: super().__init__()
-class _TupleCollection[TItem, TRegistryProvider, TMonitor](ManagedCollectionBase[TItem, TRegistryProvider, TMonitor], _TupleCollectionBase[TItem], IReadOnlyCursorProvider[TItem]):
+class _TupleCollection[TItem, TRegistryProvider, TMonitor](ManagedTupleBase[TItem, TRegistryProvider, TMonitor], _TupleCollectionBase[TItem], IReadOnlyCursorProvider[TItem]):
     def __init__(self) -> None:
         def update(func: IFunction[IReadOnlyLinkedCursorProvider[TItem]]) -> None: self.__cursorProvider = func
 
@@ -579,7 +705,15 @@ class TupleCollectionBase[T](_TupleCollectionBase[T]):
     def AsReversed(self) -> ITuple[T]: return self.__reversed.GetValue()
 
     @final
-    def AsImmutable(self) -> ITuple[T]: return self._GetCollectionViewMonitor().GetImmutableView()
+    def AsImmutable(self) -> ITuple[T]:
+        monitor: ICollectionViewMonitor[T]|None = self._GetCollectionViewMonitor()
+
+        if monitor is None:
+            if self.IsImmutable(): return self
+            
+            raise NotSupportedError()
+        
+        return monitor.GetImmutableView()
 class EquatableTupleCollectionBase[T: EquatableProtocol](_TupleCollectionBase[T], IEquatableTuple[T], INotHashableValue):
     def __init__(self) -> None:
         def update(func: IFunction[IEquatableTuple[T]]) -> None: self.__reversed = func
@@ -650,11 +784,19 @@ class _ReadOnlySortedArrayUpdater[T: SupportsEqualityAndRichComparison](ValueFun
     
     def _GetValue(self) -> ISortedTuple[T]: return _ReadOnlySortedTuple[T](self.__array)
 
-class _MutableTuple[T](TupleCollection[T], TupleBase[T]):
+class MutableTupleBase[T](TupleCollection[T], TupleBase[T]):
     def __init__(self) -> None: super().__init__()
 
     @final
-    def AsImmutable(self) -> ITuple[T]: return self._GetCollectionViewMonitor().GetImmutableView()
+    def AsImmutable(self) -> ITuple[T]:
+        collectionViewMonitor: ICollectionViewMonitor[T]|None = self._GetCollectionViewMonitor()
+
+        if collectionViewMonitor is None:
+            if self.IsImmutable(): return self
+
+            raise NotSupportedError()
+
+        return collectionViewMonitor.GetImmutableView()
 
 class _IMutableTuple[TItem, TList](ITuple[TItem]):
     def __init__(self) -> None: super().__init__()
@@ -673,6 +815,9 @@ class _IMutableTupleCollection[T](ITuple[T]):
     @final
     def _CreateReadOnlyUpdater(self, updater: Method[IFunction[ITuple[T]]]) -> IFunction[ITuple[T]]:
         return _ReadOnlyTupleUpdater[T](self, updater)
+class IMutableTupleCollection[T](IArray[T], _IMutableTupleCollection[T]):
+    def __init__(self) -> None: super().__init__()
+
 class IReversableTuple[TItem, TCollection](ITuple[TItem]):
     def __init__(self) -> None: super().__init__()
 
@@ -680,12 +825,12 @@ class IReversableTuple[TItem, TCollection](ITuple[TItem]):
     def _AsReversed(self) -> TCollection:
         ...
 
-class Tuple[T](_MutableTuple[T]):
+class Tuple[T](MutableTupleBase[T]):
     def __init__(self) -> None: super().__init__()
 
     @final
     def AsReadOnly(self) -> ITuple[T]: return self
-class MutableTuple[T](_MutableTuple[T], _IMutableTuple[T, ITuple[T]], _IMutableTupleCollection[T]):
+class MutableTuple[T](MutableTupleBase[T], _IMutableTuple[T, ITuple[T]], _IMutableTupleCollection[T]):
     def __init__(self) -> None: super().__init__()
 
     @final
@@ -728,15 +873,23 @@ class MutableEquatableTupleCollection[T: EquatableProtocol](_EquatableTupleColle
     @final
     def AsReadOnly(self) -> IEquatableTuple[T]: return self._AsReadOnly()
 
-class _EquatableTuple[T: EquatableProtocol](_EquatableTupleCollection[T], TupleBase[T], IEquatableTuple[T]):
+class EquatableTupleBase[T: EquatableProtocol](_EquatableTupleCollection[T], TupleBase[T], IEquatableTuple[T]):
     def __init__(self) -> None: super().__init__()
 
     @final
-    def AsImmutable(self) -> IEquatableTuple[T]: return self._GetInnerCollectionViewMonitor().GetImmutableView()
+    def AsImmutable(self) -> IEquatableTuple[T]:
+        collectionViewMonitor: IEquatableCollectionViewMonitor[T]|None = self._GetInnerCollectionViewMonitor()
 
-class EquatableTuple[T: EquatableProtocol](_EquatableTuple[T], EquatableTupleCollection[T]):
+        if collectionViewMonitor is None:
+            if self.IsImmutable(): return self
+
+            raise NotSupportedError()
+
+        return collectionViewMonitor.GetImmutableView()
+
+class EquatableTuple[T: EquatableProtocol](EquatableTupleBase[T], EquatableTupleCollection[T]):
     def __init__(self) -> None: super().__init__()
-class MutableEquatableTuple[T: EquatableProtocol](_EquatableTuple[T], MutableEquatableTupleCollection[T]):
+class MutableEquatableTuple[T: EquatableProtocol](EquatableTupleBase[T], MutableEquatableTupleCollection[T]):
     def __init__(self) -> None: super().__init__()
 
 class HashableTupleCollection[T: HashableProtocol](_TupleCollection[T, ICollectionRegistryProvider[T], ICollectionViewMonitor[T]], IHashableTuple[T]):
@@ -863,17 +1016,17 @@ class _ArrayCollectionAbstract[TItem, TCollection, TRegistryProvider, TMonitor](
 class _ArrayCollectionBase[TItem, TCollection](ManagedCollection[TItem], _ManagedArrayCollectionBase[TItem, TCollection], IReversableTuple[TItem, TCollection]):
     def __init__(self) -> None: super().__init__()
 
-class ArrayCollectionAbstract[TItem, TCollection](_ArrayListBase[TItem, TCollection], ArrayListBase[TItem, TCollection], _IMutableTupleCollection[TItem]):
+class ArrayCollectionAbstract[TItem, TCollection](_ArrayListBase[TItem, TCollection], ArrayListBase[TItem, TCollection], IMutableTupleCollection[TItem]):
     def __init__(self) -> None: super().__init__()
-class ArrayCollectionBase[TItem, TCollection](_ArrayCollectionBase[TItem, TCollection], ArrayAbstract[TItem, TCollection], _IMutableTupleCollection[TItem]):
-    def __init__(self) -> None: super().__init__()
-
-class _ArrayBaseAbstract[TItem, TCollection, TRegistryProvider, TMonitor](_ArrayCollectionAbstract[TItem, TCollection, TRegistryProvider, TMonitor], _TupleBase[TItem], _IMutableTupleCollection[TItem]):
-    def __init__(self) -> None: super().__init__()
-class _ArrayBase[TItem, TCollection](_ArrayCollectionBase[TItem, TCollection], _TupleBase[TItem], _IMutableTupleCollection[TItem]):
+class ArrayCollectionBase[TItem, TCollection](_ArrayCollectionBase[TItem, TCollection], ArrayAbstract[TItem, TCollection], IMutableTupleCollection[TItem]):
     def __init__(self) -> None: super().__init__()
 
-class ArrayBase[TItem, TCollection](_ArrayBase[TItem, TCollection], ArrayCollectionBase[TItem, TCollection], TupleBase[TItem]):
+class _ArrayBaseAbstract[TItem, TCollection, TRegistryProvider, TMonitor](_ArrayCollectionAbstract[TItem, TCollection, TRegistryProvider, TMonitor], _ArrayAbstract[TItem], _IMutableTupleCollection[TItem]):
+    def __init__(self) -> None: super().__init__()
+class _ArrayBase[TItem, TCollection](_ArrayCollectionBase[TItem, TCollection], _ArrayAbstract[TItem], IMutableTupleCollection[TItem]):
+    def __init__(self) -> None: super().__init__()
+
+class ArrayBase[TItem, TCollection](_ArrayBase[TItem, TCollection], ArrayCollectionBase[TItem, TCollection], ArrayAbstractAbstract[TItem]):
     def __init__(self) -> None: super().__init__()
 
     @final
@@ -1255,7 +1408,7 @@ class List[T](ArrayBase[T, IList[T]], Collection[T], ICursorProvider[T]):
     @final
     def _GetCursorProvider(self) -> IFunction[ILinkedCursorProvider[T]]: return self.__cursorProvider
 
-class DefaultSortedCollection[T: SupportsEqualityAndRichComparison](GenericManagedCollectionBase[T, ISortedCollectionRegistryProvider[T], ISortedCollectionViewMonitor[T]], ISortedTuple[T]):
+class DefaultSortedCollection[T: SupportsEqualityAndRichComparison](GenericMutableCollection[T, ISortedCollectionRegistryProvider[T], ISortedCollectionViewMonitor[T]], ISortedTuple[T]):
     def __init__(self) -> None: super().__init__()
 
     @final

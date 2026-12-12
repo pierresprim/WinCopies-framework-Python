@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from collections.abc import Sized, Container as ContainerBase, Iterable, Iterator, Collection as CollectionBase, Sequence as SequenceBase, MutableSequence as MutableSequenceBase
+from collections.abc import Sized, Container as ContainerBase, Iterable, Iterator, Collection as _Collection, Sequence as _Sequence, MutableSequence as _MutableSequence
 from typing import overload, final, Any, Callable, Literal, SupportsIndex
 from weakref import ReferenceType, ref
 
@@ -43,7 +43,7 @@ class IReadOnlyCollection[T](IReadOnlyCountableList[T], ICountableEnumerable[T])
     def IsResumable(self) -> bool|None: return True
     
     @abstractmethod
-    def AsCollection(self) -> CollectionBase[T]:
+    def AsCollection(self) -> _Collection[T]:
         ...
     
     def AsSized(self) -> Sized: return self.AsCollection()
@@ -60,27 +60,27 @@ class ISequence[T](IReadOnlyCollection[T]):
     def __init__(self) -> None: super().__init__()
     
     @abstractmethod
-    def AsSequence(self) -> SequenceBase[T]:
+    def AsSequence(self) -> _Sequence[T]:
         ...
 
     def AsSized(self) -> Sized: return self.AsSequence()
     def AsContainer(self) -> ContainerBase[T]: return self.AsSequence()
     def AsIterable(self) -> Iterable[T]: return self.AsSequence()
-    def AsCollection(self) -> CollectionBase[T]: return self.AsSequence()
+    def AsCollection(self) -> _Collection[T]: return self.AsSequence()
 class IMutableSequence[T](ISequence[T], ICollection[T]):
     def __init__(self) -> None: super().__init__()
     
     @abstractmethod
-    def AsMutableSequence(self) -> MutableSequenceBase[T]:
+    def AsMutableSequence(self) -> _MutableSequence[T]:
         ...
 
     def AsSized(self) -> Sized: return self.AsMutableSequence()
     def AsContainer(self) -> ContainerBase[T]: return self.AsMutableSequence()
     def AsIterable(self) -> Iterable[T]: return self.AsMutableSequence()
-    def AsCollection(self) -> CollectionBase[T]: return self.AsMutableSequence()
-    def AsSequence(self) -> SequenceBase[T]: return self.AsMutableSequence()
+    def AsCollection(self) -> _Collection[T]: return self.AsMutableSequence()
+    def AsSequence(self) -> _Sequence[T]: return self.AsMutableSequence()
 
-class ReadOnlyCollectionBase[T](CollectionBase[T], IReadOnlyCollection[T]):
+class ReadOnlyCollectionBase[T](_Collection[T], IReadOnlyCollection[T]):
     def __init__(self) -> None: super().__init__()
     
     def _TryGetIterator(self) -> Iterator[T]|None: return AsIterator(self.TryGetEnumerator())
@@ -95,7 +95,7 @@ class ReadOnlyCollectionBase[T](CollectionBase[T], IReadOnlyCollection[T]):
     @final
     def AsIterable(self) -> Iterable[T]: return self
     @final
-    def AsCollection(self) -> CollectionBase[T]: return self
+    def AsCollection(self) -> _Collection[T]: return self
 class ReadOnlyCollection[T](ReadOnlyCollectionBase[T]):
     def __init__(self) -> None: super().__init__()
     
@@ -111,7 +111,7 @@ class Container[T](ContainerBase[T], IContainer[T]):
     @final
     def __contains__(self, x: object) -> bool: return self.Contains(x)
 
-class ReadOnlySequence[T](SequenceBase[T], ReadOnlyCollectionBase[T]):
+class ReadOnlySequence[T](_Sequence[T], ReadOnlyCollectionBase[T]):
     def __init__(self) -> None: super().__init__()
 
     @final
@@ -142,8 +142,8 @@ class Sequence[T](ReadOnlySequence[T], ISequence[T]):
     def __init__(self) -> None: super().__init__()
     
     @final
-    def AsSequence(self) -> SequenceBase[T]: return self
-class MutableSequence[T](MutableSequenceBase[T], Sequence[T], _IMutableSequence[T]):
+    def AsSequence(self) -> _Sequence[T]: return self
+class MutableSequence[T](_MutableSequence[T], Sequence[T], _IMutableSequence[T]):
     def __init__(self) -> None: super().__init__()
 
     @final
@@ -151,7 +151,7 @@ class MutableSequence[T](MutableSequenceBase[T], Sequence[T], _IMutableSequence[
         return super().reverse()
     
     @final
-    def AsMutableSequence(self) -> MutableSequenceBase[T]: return self
+    def AsMutableSequence(self) -> _MutableSequence[T]: return self
 
     @final
     def pop(self, index: int = -1) -> T:
@@ -502,7 +502,7 @@ class ISortedTupleCollection[T: SupportsEqualityAndRichComparison](ISortedTupleC
     def __init__(self) -> None: super().__init__()
 
     @abstractmethod
-    def _GetInnerSequence(self) -> SequenceBase[T]:
+    def _GetInnerSequence(self) -> _Sequence[T]:
         ...
 
     @final
@@ -615,36 +615,36 @@ class _SequenceAbstract[T](ReadOnlySequence[T], ITuple[T]):
     def __init__(self) -> None: super().__init__()
 
     @abstractmethod
-    def _GetItem(self, index: SupportsIndex|slice) -> T|SequenceBase[T]:
+    def _GetItem(self, index: SupportsIndex|slice) -> T|_Sequence[T]:
         ...
     
     @overload
     def __getitem__(self, index: SupportsIndex) -> T: ...
     @overload
-    def __getitem__(self, index: slice) -> SequenceBase[T]: ...
+    def __getitem__(self, index: slice) -> _Sequence[T]: ...
     @overload
-    def __getitem__(self, index: SupportsIndex|slice) -> T|SequenceBase[T]: ...
+    def __getitem__(self, index: SupportsIndex|slice) -> T|_Sequence[T]: ...
     
     @final
-    def __getitem__(self, index: SupportsIndex|slice) -> T|SequenceBase[T]: return self._GetItem(index)
+    def __getitem__(self, index: SupportsIndex|slice) -> T|_Sequence[T]: return self._GetItem(index)
 
 class SequenceAbstract[T](Sequence[T], _SequenceAbstract[T]):
     def __init__(self) -> None: super().__init__()
 
     @final
-    def _GetItem(self, index: SupportsIndex|slice) -> T|SequenceBase[T]: return self.GetAt(GetSequenceIndex(index, self.GetCount())) if isinstance(index, SupportsIndex) else self.SliceAt(index).AsSequence()
+    def _GetItem(self, index: SupportsIndex|slice) -> T|_Sequence[T]: return self.GetAt(GetSequenceIndex(index, self.GetCount())) if isinstance(index, SupportsIndex) else self.SliceAt(index).AsSequence()
 class MutableSequenceAbstract[T](MutableSequence[T], IList[T]):
     def __init__(self) -> None: super().__init__()
     
     @overload
     def __getitem__(self, index: SupportsIndex) -> T: ...
     @overload
-    def __getitem__(self, index: slice) -> MutableSequenceBase[T]: ...
+    def __getitem__(self, index: slice) -> _MutableSequence[T]: ...
     @overload
-    def __getitem__(self, index: SupportsIndex|slice) -> T|MutableSequenceBase[T]: ...
+    def __getitem__(self, index: SupportsIndex|slice) -> T|_MutableSequence[T]: ...
     
     @final
-    def __getitem__(self, index: SupportsIndex|slice) -> T|MutableSequenceBase[T]: return self.GetAt(GetSequenceIndex(index, self.GetCount())) if isinstance(index, SupportsIndex) else self.SliceAt(index).AsMutableSequence()
+    def __getitem__(self, index: SupportsIndex|slice) -> T|_MutableSequence[T]: return self.GetAt(GetSequenceIndex(index, self.GetCount())) if isinstance(index, SupportsIndex) else self.SliceAt(index).AsMutableSequence()
 
 @final
 class _ImmutableTupleUpdater[T](ValueFunctionUpdater[T]):
@@ -656,7 +656,7 @@ class _ImmutableTupleUpdater[T](ValueFunctionUpdater[T]):
     def _GetValue(self) -> T: return self.__factory()
 
 class ImmutableTupleBase[TItem, TCollection](_SequenceAbstract[TItem], IReadOnlyCursorProvider[TItem]):
-    def __init__(self, items: ReadOnlyArray[TItem]|SequenceBase[TItem]|Iterable[TItem], reversed: TCollection|None = None) -> None:
+    def __init__(self, items: ReadOnlyArray[TItem]|_Sequence[TItem]|Iterable[TItem], reversed: TCollection|None = None) -> None:
         def updateReversed(func: IFunction[TCollection]) -> None: self.__reversed = func
         def updateCursorProvider(func: IFunction[IReadOnlyLinkedCursorProvider[TItem]]) -> None: self.__cursorProvider = func
 
@@ -674,7 +674,7 @@ class ImmutableTupleBase[TItem, TCollection](_SequenceAbstract[TItem], IReadOnly
     def _GetCursorProvider(self) -> IFunction[IReadOnlyLinkedCursorProvider[TItem]]: return self.__cursorProvider
 
     @final
-    def _GetItem(self, index: SupportsIndex|slice) -> TItem|SequenceBase[TItem]: return self._GetItems()[index]
+    def _GetItem(self, index: SupportsIndex|slice) -> TItem|_Sequence[TItem]: return self._GetItems()[index]
 
     @final
     def TryGetCollectionMonitors(self) -> ICollectionMonitors|None: return None
@@ -721,11 +721,11 @@ class ImmutableTupleBase[TItem, TCollection](_SequenceAbstract[TItem], IReadOnly
     def _AsReversed(self) -> TCollection: return self.__reversed.GetValue()
 
     @final
-    def AsSequence(self) -> SequenceBase[TItem]: return self._GetItems()
+    def AsSequence(self) -> _Sequence[TItem]: return self._GetItems()
 
 @final
 class _ImmutableTuple[T](ImmutableTupleBase[T, "_ImmutableTuple[T]"]):
-    def __init__(self, items: ReadOnlyArray[T]|SequenceBase[T]|Iterable[T], reversed: ImmutableTuple[T]|None = None) -> None: super().__init__(items, reversed)
+    def __init__(self, items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T], reversed: ImmutableTuple[T]|None = None) -> None: super().__init__(items, reversed)
 
     def _ToReversed(self, items: ReadOnlyArray[T]) -> ImmutableTuple[T]: return _ImmutableTuple[T](items, self)
 
@@ -742,7 +742,7 @@ class _ImmutableTuple[T](ImmutableTupleBase[T, "_ImmutableTuple[T]"]):
     def ToImmutable(self) -> ImmutableTuple[T]: return self
 @final
 class _ImmutableEquatableTuple[T: EquatableProtocol](ImmutableTupleBase[T, "_ImmutableEquatableTuple[T]"], IEquatableTuple[T]):
-    def __init__(self, items: ReadOnlyArray[T]|SequenceBase[T]|Iterable[T], reversed: ImmutableEquatableTuple[T]|None = None) -> None:
+    def __init__(self, items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T], reversed: ImmutableEquatableTuple[T]|None = None) -> None:
         def update(func: IFunction[ImmutableTuple[T]]) -> None: self.__immutable = func
 
         super().__init__(items, reversed)
@@ -771,7 +771,7 @@ class _ISortOrder(IInterface):
     def __init__(self) -> None: super().__init__()
 
     @abstractmethod
-    def TryBisect[T](self, items: ITuple[T], bisect: Callable[[SequenceBase[T], bool], DualValueBool[int]|None], right: bool) -> DualValueBool[int]|None:
+    def TryBisect[T](self, items: ITuple[T], bisect: Callable[[_Sequence[T], bool], DualValueBool[int]|None], right: bool) -> DualValueBool[int]|None:
         ...
 
     @abstractmethod
@@ -781,7 +781,7 @@ class _ISortOrder(IInterface):
 class __AscendingOrder(Abstract, _ISortOrder):
     def __init__(self) -> None: super().__init__()
 
-    def TryBisect[T](self, items: ITuple[T], bisect: Callable[[SequenceBase[T], bool], DualValueBool[int]|None], right: bool) -> DualValueBool[int]|None: return bisect(items.AsSequence(), right)
+    def TryBisect[T](self, items: ITuple[T], bisect: Callable[[_Sequence[T], bool], DualValueBool[int]|None], right: bool) -> DualValueBool[int]|None: return bisect(items.AsSequence(), right)
 
     def Reverse(self) -> _ISortOrder: return _GetDescendingOrder()
 @final
@@ -790,7 +790,7 @@ class __DescendingOrder(Abstract, _ISortOrder):
 
     # A descending tuple bisects its ascending reversed form, and answers in its own positions: its left
     # bound is the count minus the right bound of the ascending form, and the reverse.
-    def TryBisect[T](self, items: ITuple[T], bisect: Callable[[SequenceBase[T], bool], DualValueBool[int]|None], right: bool) -> DualValueBool[int]|None:
+    def TryBisect[T](self, items: ITuple[T], bisect: Callable[[_Sequence[T], bool], DualValueBool[int]|None], right: bool) -> DualValueBool[int]|None:
         result: DualValueBool[int]|None = bisect(items.AsReversed().AsSequence(), not right)
 
         return None if result is None else CreateDualValueBool(items.GetCount() - result.GetKey(), result.GetValue())
@@ -805,7 +805,7 @@ def _GetDescendingOrder() -> _ISortOrder: return __descendingOrder
 
 @final
 class _ImmutableSortedTuple[T: SupportsEqualityAndRichComparison](ImmutableTupleBase[T, "_ImmutableSortedTuple[T]"], ISortedTupleCollectionBase[T]):
-    def __init__(self, items: ReadOnlyArray[T]|SequenceBase[T], reversed: _ImmutableSortedTuple[T]|None = None, order: _ISortOrder|None = None) -> None:
+    def __init__(self, items: ReadOnlyArray[T]|_Sequence[T], reversed: _ImmutableSortedTuple[T]|None = None, order: _ISortOrder|None = None) -> None:
         def update(func: IFunction[ImmutableTuple[T]]) -> None: self.__immutable = func
 
         super().__init__(items, reversed)
@@ -816,7 +816,7 @@ class _ImmutableSortedTuple[T: SupportsEqualityAndRichComparison](ImmutableTuple
     def _ToReversed(self, items: ReadOnlyArray[T]) -> _ImmutableSortedTuple[T]: return _ImmutableSortedTuple[T](items, self, self.__order.Reverse())
 
     @final
-    def __TryBisect(self, bisect: Callable[[SequenceBase[T], bool], DualValueBool[int]|None], right: bool) -> DualValueBool[int]: return self._Bisect(self.__order.TryBisect(self, bisect, right))
+    def __TryBisect(self, bisect: Callable[[_Sequence[T], bool], DualValueBool[int]|None], right: bool) -> DualValueBool[int]: return self._Bisect(self.__order.TryBisect(self, bisect, right))
     
     def FindFirstIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return self._FindIndex(self.TryBisect(item), False) if predicate is None else self._FindFirstIndex(item, predicate)
     def FindLastIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return self._FindIndex(self.TryBisect(item, True), True) if predicate is None else self._FindLastIndex(item, predicate)
@@ -840,9 +840,9 @@ type ImmutableEquatableTuple[T: EquatableProtocol] = _ImmutableEquatableTuple[T]
 
 type ImmutableSortedTuple[T: SupportsEqualityAndRichComparison] = _ImmutableSortedTuple[T]
 
-def CreateImmutableTuple[T](items: ReadOnlyArray[T]|SequenceBase[T]|Iterable[T]) -> ImmutableTuple[T]:
+def CreateImmutableTuple[T](items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T]) -> ImmutableTuple[T]:
     return _ImmutableTuple[T](items)
-def CreateImmutableEquatableTuple[T: EquatableProtocol](items: ReadOnlyArray[T]|SequenceBase[T]|Iterable[T]) -> ImmutableEquatableTuple[T]:
+def CreateImmutableEquatableTuple[T: EquatableProtocol](items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T]) -> ImmutableEquatableTuple[T]:
     return _ImmutableEquatableTuple[T](items)
 
 def GetCount(items: ICountable|Sized) -> int:
@@ -852,7 +852,7 @@ def GetCount(items: ICountable|Sized) -> int:
 def TryGetCount(items: ICountable|Sized|None) -> int|None:
     return None if items is None else GetCount(items)
 
-def __GetItems[T](items: CollectionBase[T]) -> tuple[CollectionBase[T], int]: return (items, len(items))
+def __GetItems[T](items: _Collection[T]) -> tuple[_Collection[T], int]: return (items, len(items))
 
 @overload
 def TryCountFromContainer[TItem, TList](items: ICountableEnumerable[TItem], asIterable: Literal[True], selector: Converter[Iterable[TItem], tuple[TList, int]]|None = None) -> tuple[Iterable[TItem], int]: ...
@@ -865,39 +865,39 @@ def TryCountFromContainer[TItem, TList](items: Iterable[TItem], asIterable: bool
 @overload
 def TryCountFromContainer[TItem, TList](items: None, asIterable: bool = False, selector: Converter[Iterable[TItem], tuple[TList, int]]|None = None) -> None: ...
 @overload
-def TryCountFromContainer[TItem, TList](items: CollectionBase[TItem], asIterable: Literal[False] = False, selector: Converter[Iterable[TItem], tuple[TList, int]]|None = None) -> tuple[CollectionBase[TItem]|TList, int]|None: ...
+def TryCountFromContainer[TItem, TList](items: _Collection[TItem], asIterable: Literal[False] = False, selector: Converter[Iterable[TItem], tuple[TList, int]]|None = None) -> tuple[_Collection[TItem]|TList, int]|None: ...
 
-def TryCountFromContainer[TItem, TList](items: ICountableEnumerable[TItem]|CollectionBase[TItem]|Iterable[TItem]|None, asIterable: bool = False, selector: Converter[Iterable[TItem], tuple[TList, int]]|None = None) -> tuple[ICountableEnumerable[TItem]|CollectionBase[TItem]|Iterable[TItem]|TList, int]|None:
+def TryCountFromContainer[TItem, TList](items: ICountableEnumerable[TItem]|_Collection[TItem]|Iterable[TItem]|None, asIterable: bool = False, selector: Converter[Iterable[TItem], tuple[TList, int]]|None = None) -> tuple[ICountableEnumerable[TItem]|_Collection[TItem]|Iterable[TItem]|TList, int]|None:
     match items:
         case None: return None
 
         case ICountableEnumerable(): return (items.AsIterable() if asIterable else items, items.GetCount())
-        case CollectionBase(): return __GetItems(items)
+        case _Collection(): return __GetItems(items)
         
         case _: return None if selector is None else selector(items)
 
 @overload
 def Count[T](items: ICountableEnumerable[T]) -> tuple[ICountableEnumerable[T], int]: ...
 @overload
-def Count[T](items: CollectionBase[T]|Iterable[T]) -> tuple[CollectionBase[T], int]: ...
+def Count[T](items: _Collection[T]|Iterable[T]) -> tuple[_Collection[T], int]: ...
 @overload
 def Count(items: None) -> None: ...
 @overload
-def Count[T](items: ICountableEnumerable[T]|CollectionBase[T]|Iterable[T]|None) -> tuple[ICountableEnumerable[T]|CollectionBase[T], int]|None: ...
+def Count[T](items: ICountableEnumerable[T]|_Collection[T]|Iterable[T]|None) -> tuple[ICountableEnumerable[T]|_Collection[T], int]|None: ...
 
-def Count[T](items: ICountableEnumerable[T]|CollectionBase[T]|Iterable[T]|None) -> tuple[ICountableEnumerable[T]|CollectionBase[T], int]|None:
+def Count[T](items: ICountableEnumerable[T]|_Collection[T]|Iterable[T]|None) -> tuple[ICountableEnumerable[T]|_Collection[T], int]|None:
     return TryCountFromContainer(items, False, lambda items: __GetItems(CreateSequence(items)))
 
 @overload
 def CountAsIterable[T](items: ICountableEnumerable[T]) -> tuple[Iterable[T], int]: ...
 @overload
-def CountAsIterable[T](items: CollectionBase[T]|Iterable[T]) -> tuple[CollectionBase[T], int]: ...
+def CountAsIterable[T](items: _Collection[T]|Iterable[T]) -> tuple[_Collection[T], int]: ...
 @overload
 def CountAsIterable(items: None) -> None: ...
 @overload
-def CountAsIterable[T](items: ICountableEnumerable[T]|CollectionBase[T]|Iterable[T]|None) -> tuple[CollectionBase[T]|Iterable[T], int]|None: ...
+def CountAsIterable[T](items: ICountableEnumerable[T]|_Collection[T]|Iterable[T]|None) -> tuple[_Collection[T]|Iterable[T], int]|None: ...
 
-def CountAsIterable[T](items: ICountableEnumerable[T]|CollectionBase[T]|Iterable[T]|None) -> tuple[CollectionBase[T]|Iterable[T], int]|None:
+def CountAsIterable[T](items: ICountableEnumerable[T]|_Collection[T]|Iterable[T]|None) -> tuple[_Collection[T]|Iterable[T], int]|None:
     return TryCountFromContainer(items, True, lambda items: __GetItems(CreateSequence(items)))
 
 @overload

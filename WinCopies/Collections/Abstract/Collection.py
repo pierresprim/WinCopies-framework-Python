@@ -24,7 +24,7 @@ from WinCopies.Collections.Extensions import (ICollectionViewMonitor, IEquatable
                                               Sequence, MutableSequence,
                                               GetViewString, AreTuplesEqual, GetTupleHash,
                                               CreateImmutableTuple, CreateImmutableEquatableTuple)
-from WinCopies.Collections.Extensions.Collection import CollectionBase, ITupleBase, TupleAbstract as _TupleAbstract, TupleCollectionBase, EquatableTupleCollectionBase, HashableTupleCollectionBase, ArrayList
+from WinCopies.Collections.Extensions.Collection import ITupleBase, IArrayBase, CollectionBase, TupleAbstract as _TupleAbstract, TupleCollectionBase, EquatableTupleCollectionBase, HashableTupleCollectionBase, ArrayList
 from WinCopies.Collections.Iteration import Select
 from WinCopies.Collections.Iteration.Enumeration import AnyItem
 from WinCopies.Collections.Linked.Singly import (IReadOnlyCountableEnumerableList, ICountableEnumerableList,
@@ -33,7 +33,7 @@ from WinCopies.Collections.Linked.Singly import (IReadOnlyCountableEnumerableLis
 from WinCopies.Collections.Range import SetItems
 from WinCopies.Collections.Util import GetSequenceIndex, GetDuplicateItemError, GetDuplicateRangeError
 
-from WinCopies.Typing import INullable, GetNullable, GetNullValue
+from WinCopies.Typing import INullable, NotSupportedError, GetNullable, GetNullValue
 from WinCopies.Typing.Comparison import EquatableProtocol, HashableProtocol
 from WinCopies.Typing.Delegate import Method, Predicate, Converter, IndexedValueAction, IFunction, ValueFunctionUpdater
 from WinCopies.Typing.Generic import GenericSpecializedConstraint, IGenericConstraintImplementation, IGenericSpecializedConstraintImplementation
@@ -322,6 +322,9 @@ class TupleCollectionAbstractBase[TIn, TOut, TSequence: IStringable](StringableC
 class TupleCollectionAbstract[TIn, TOut, TSequence: IStringable](TupleCollectionAbstractBase[TIn, TOut, TSequence], ITupleBase[TOut]):
     def __init__(self) -> None: super().__init__()
 
+class ArrayCollectionAbstract[TIn, TOut, TSequence: IStringable](TupleCollectionAbstract[TIn, TOut, TSequence], IArrayBase[TOut]):
+    def __init__(self) -> None: super().__init__()
+
 class TupleAbstract[TIn, TOut, TSequence: IStringable](TupleCollectionAbstractBase[TIn, TOut, TSequence]):
     def __init__(self) -> None: super().__init__()
     
@@ -382,13 +385,13 @@ class Tuple[TIn, TOut](TupleCollectionBase[TOut], TupleBase[TIn, TOut, ITuple[TI
 
         self.__items: ITuple[TIn] = (items := GetTuple(items))
         self.__cursorProvider: IFunction[IReadOnlyLinkedCursorProvider[TOut]] = self._CreateCursorProvider(_ReadOnlyBufferSource[TIn, TOut](items, self, self._Convert), update) # type: ignore[no-redef]
-        self.__monitor: ICollectionViewMonitor[TOut] = CollectionViewMonitor[TIn, TOut](items, self)
+        self.__monitor: ICollectionViewMonitor[TOut]|None = None if items.IsImmutable() else CollectionViewMonitor[TIn, TOut](items, self)
 
     @final
     def _GetCursorProvider(self) -> IFunction[IReadOnlyLinkedCursorProvider[TOut]]: return self.__cursorProvider
 
     @final
-    def _GetCollectionViewMonitor(self) -> ICollectionViewMonitor[TOut]: return self.__monitor
+    def _GetCollectionViewMonitor(self) -> ICollectionViewMonitor[TOut]|None: return self.__monitor
     @final
     def TryGetCollectionMonitors(self) -> ICollectionMonitors|None: return self._GetContainer().TryGetCollectionMonitors()
     
@@ -414,13 +417,13 @@ class EquatableTuple[TIn: EquatableProtocol, TOut: EquatableProtocol](EquatableT
 
         self.__items: IEquatableTuple[TIn] = (items := GetEquatableTuple(items))
         self.__cursorProvider: IFunction[IReadOnlyLinkedCursorProvider[TOut]] = self._CreateCursorProvider(_ReadOnlyBufferSource[TIn, TOut](items, self, self._Convert), update) # type: ignore[no-redef]
-        self.__monitor: IEquatableCollectionViewMonitor[TOut] = EquatableCollectionViewMonitor[TIn, TOut](items, self)
+        self.__monitor: IEquatableCollectionViewMonitor[TOut]|None = None if items.IsImmutable() else EquatableCollectionViewMonitor[TIn, TOut](items, self)
 
     @final
     def _GetCursorProvider(self) -> IFunction[IReadOnlyLinkedCursorProvider[TOut]]: return self.__cursorProvider
 
     @final
-    def _GetCollectionViewMonitor(self) -> IEquatableCollectionViewMonitor[TOut]: return self.__monitor
+    def _GetCollectionViewMonitor(self) -> IEquatableCollectionViewMonitor[TOut]|None: return self.__monitor
     @final
     def TryGetCollectionMonitors(self) -> ICollectionMonitors|None: return self._GetContainer().TryGetCollectionMonitors()
     
@@ -436,7 +439,15 @@ class EquatableTuple[TIn: EquatableProtocol, TOut: EquatableProtocol](EquatableT
     def SliceAt(self, key: slice) -> IEquatableTuple[TOut]: return self._Clone(self._GetContainer().SliceAt(key))
 
     @final
-    def AsImmutable(self) -> IEquatableTuple[TOut]: return self._GetCollectionViewMonitor().GetImmutableView()
+    def AsImmutable(self) -> IEquatableTuple[TOut]:
+        collectionViewMonitor: IEquatableCollectionViewMonitor[TOut]|None = self._GetCollectionViewMonitor()
+
+        if collectionViewMonitor is None:
+            if self.IsImmutable(): return self
+
+            raise NotSupportedError()
+
+        return collectionViewMonitor.GetImmutableView()
     
     @final
     def ToImmutable(self) -> ImmutableTuple[TOut]: return CreateImmutableTuple(self)
@@ -474,7 +485,7 @@ class HashableTuple[TIn: HashableProtocol, TOut: HashableProtocol](HashableTuple
     @final
     def ToImmutableEquatable(self) -> ImmutableEquatableTuple[TOut]: return CreateImmutableEquatableTuple(self)
 
-class ArrayAbstract[TIn, TOut, TSequence: IStringable](TupleCollectionAbstract[TIn, TOut, TSequence], StringableTwoWayConverter[TIn, TOut, TSequence, ITuple[TIn]], GenericSpecializedConstraint[TSequence, ITuple[TIn], IArray[TIn]]):
+class ArrayAbstract[TIn, TOut, TSequence: IStringable](ArrayCollectionAbstract[TIn, TOut, TSequence], StringableTwoWayConverter[TIn, TOut, TSequence, ITuple[TIn]], GenericSpecializedConstraint[TSequence, ITuple[TIn], IArray[TIn]]):
     def __init__(self) -> None: super().__init__()
 
     # A converting layer hands the container the converted value, and the container refuses a value it

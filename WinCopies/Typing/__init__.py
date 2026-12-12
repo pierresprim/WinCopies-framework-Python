@@ -36,6 +36,9 @@ def GetGenericError() -> InvalidOperationError:
 def GetUnexpectedError() -> InvalidOperationError:
     return InvalidOperationError("An unexpected error occurred.")
 
+class NotSupportedError(Error):
+    def __init__(self, *args: object) -> None: super().__init__("The requested operation is not supported.", *args)
+
 class INullable[T]:
     __slots__ = ()
 

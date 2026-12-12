@@ -64,25 +64,51 @@ class IViewProvider(IInterface):
     def _InvalidateViews(self) -> None:
         ...
 
-class IManagedEnumerableBase(IInterface):
+class IManagedEnumerableAbstract(IInterface):
+    def __init__(self) -> None: super().__init__()
+
+    @abstractmethod
+    def _GetCollectionRegistries(self) -> ICollectionRegistries|None:
+        ...
+class IManagedEnumerableBase(IManagedEnumerableAbstract):
     def __init__(self) -> None: super().__init__()
 
     @abstractmethod
     def _GetCollectionRegistries(self) -> ICollectionRegistries:
         ...
-class IManagedEnumerable[T: ICollectionRegistries](IManagedEnumerableBase):
+class IManagedTupleBase[T: ICollectionRegistries](IManagedEnumerableAbstract):
+    def __init__(self) -> None: super().__init__()
+
+    @abstractmethod
+    def _GetCollectionRegistries(self) -> T|None:
+        ...
+class IManagedEnumerable[T: ICollectionRegistries](IManagedTupleBase[T], IManagedEnumerableBase):
     def __init__(self) -> None: super().__init__()
 
     @abstractmethod
     def _GetCollectionRegistries(self) -> T:
         ...
 
+class ICollectionBase(IManagedEnumerableAbstract, IViewProvider):
+    def __init__(self) -> None: super().__init__()
+class ICollection[T: ICollectionRegistries](IManagedTupleBase[T], ICollectionBase):
+    def __init__(self) -> None: super().__init__()
+class IManagedCollectionAbstract(ICollectionBase):
+    def __init__(self) -> None: super().__init__()
+
+    @final
+    def _InvalidateViews(self) -> None:
+        collectionRegistries: ICollectionRegistries|None = self._GetCollectionRegistries()
+
+        if collectionRegistries is not None: collectionRegistries.InvalidateObjects()
 class IManagedCollectionBase(IManagedEnumerableBase, IViewProvider):
     def __init__(self) -> None: super().__init__()
 
     @final
     def _InvalidateViews(self) -> None: self._GetCollectionRegistries().InvalidateObjects()
-class IManagedCollection[T: ICollectionRegistries](IManagedCollectionBase, IManagedEnumerable[T]):
+class IManagedTuple[T: ICollectionRegistries](IManagedCollectionAbstract, ICollection[T]):
+    def __init__(self) -> None: super().__init__()
+class IManagedCollection[T: ICollectionRegistries](IManagedCollectionBase, IManagedEnumerable[T], ICollection[T]):
     def __init__(self) -> None: super().__init__()
 
 class MonitorsBase[T: ICollectionRegistries](Abstract, ICollectionRegistrar[IActivatableMonitor]):

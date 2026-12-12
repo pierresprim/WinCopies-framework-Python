@@ -24,7 +24,7 @@ from WinCopies.Collections.Extensions import (IDefaultMutableSequence,
 from WinCopies.Collections.Extensions.Collection import (IManagedCollection,
                                                          TupleAbstractBase as _TupleAbstractBase, TupleAbstract as _TupleAbstract, TupleBase as _TupleBase,
                                                          Tuple as _Tuple, EquatableTuple as _EquatableTuple, HashableTuple as _HashableTuple,
-                                                         ArrayAbstractBase as _ArrayAbstractBase, ArrayAbstract as _ArrayAbstract, ArrayBase as _ArrayBase,
+                                                         ArrayAbstractBase as _ArrayAbstractBase, ArrayAbstract as _ArrayAbstract, ArrayBase as _ArrayBase, ArrayAbstractAbstract as _ArrayAbstractAbstract,
                                                          Array as _Array, ArrayCollection as _ArrayCollection,
                                                          List as _List, SortedList as _SortedList)
 from WinCopies.Collections.Registry import IObjectMonitor
@@ -79,6 +79,25 @@ class TupleBase[TItem, TSequence](TupleAbstract[TItem, TSequence], _TupleBase[TI
     @final
     def __getitem__(self, index: SupportsIndex|slice) -> TItem|_Sequence[TItem]: return self._GetInnerContainer()[int(index) if isinstance(index, SupportsIndex) else index]
 
+class MutableTupleBase[TItem, TSequence](TupleAbstract[TItem, TSequence], _ArrayAbstractAbstract[TItem]):
+    def __init__(self, items: TSequence) -> None:
+        super().__init__()
+
+        self.__items: TSequence = items
+    
+    @final
+    def _GetContainer(self) -> TSequence: return self.__items
+    
+    @overload
+    def __getitem__(self, index: SupportsIndex) -> TItem: ...
+    @overload
+    def __getitem__(self, index: slice) -> _Sequence[TItem]: ...
+    @overload
+    def __getitem__(self, index: SupportsIndex|slice) -> TItem|_Sequence[TItem]: ...
+    
+    @final
+    def __getitem__(self, index: SupportsIndex|slice) -> TItem|_Sequence[TItem]: return self._GetInnerContainer()[int(index) if isinstance(index, SupportsIndex) else index]
+
 class _IEquatableTuple[T: EquatableProtocol](IEquatableTuple[T]):
     def __init__(self) -> None: super().__init__()
 
@@ -100,9 +119,9 @@ class Tuple[T](TupleBase[T, _Sequence[T]], _Tuple[T], _IStringableTuple[T], IGen
 
         items, mutability = getItems()
 
-        super().__init__(items)
-
         self.__mutability: Mutability|None = mutability
+
+        super().__init__(items)
     
     @final
     def GetMutability(self) -> Mutability: return Mutability.ReadOnly
@@ -178,7 +197,7 @@ class ArrayBaseAbstract[TItem, TSequence, TCollection](ArrayAbstractAbstract[TIt
 class ArrayAbstract[TItem, TSequence](ArrayBaseAbstract[TItem, TSequence, IArray[TItem]]):
     def __init__(self) -> None: super().__init__()
 
-class ArrayBase[TItem, TSequence](TupleBase[TItem, TSequence], ArrayAbstract[TItem, TSequence], _ArrayBase[TItem, IArray[TItem]], GenericSpecializedConstraint[TSequence, _Sequence[TItem], _MutableSequence[TItem]]):
+class ArrayBase[TItem, TSequence](MutableTupleBase[TItem, TSequence], ArrayAbstract[TItem, TSequence], _ArrayBase[TItem, IArray[TItem]], GenericSpecializedConstraint[TSequence, _Sequence[TItem], _MutableSequence[TItem]]):
     def __init__(self, items: TSequence) -> None:
         def updateReversed(func: IFunction[IArray[TItem]]) -> None: self.__reversed = func
         def updateReadOnly(func: IFunction[ITuple[TItem]]) -> None: self.__readOnly = func
@@ -200,9 +219,9 @@ class Array[T](ArrayBase[T, _MutableSequence[T]], _Array[T], _IStringableTuple[T
 
         items, mutability = getItems()
 
-        super().__init__(items)
-
         self.__mutability: Mutability|None = mutability
+
+        super().__init__(items)
     
     @final
     def GetMutability(self) -> Mutability: return Mutability.FixedSize
@@ -413,10 +432,10 @@ def _Throw(succeeded: bool) -> None:
 
 class SizedList[T](ListBase[T], ISizedList[T]):
     def __init__(self, initializer: _ISizedListInitializer[T]) -> None:
-        super().__init__(initializer.GetItems())
-
         self.__maxLength: int = initializer.GetMaxLength()
         self.__mutability: Mutability|None = initializer.GetMutability()
+
+        super().__init__(initializer.GetItems())
 
     @final
     def __GetAdder(self) -> Callable[[int, T], None]:
