@@ -28,15 +28,43 @@ class Error(ErrorBase):
     def GetMessage(self) -> str: return self.__message
 
 class InvalidOperationError(Error):
+    """
+    Raised when an operation is invalid in concept in the context of its call, such as MoveNext on an enumerator that its consumer stopped through Stop.
+
+    The context of a call includes the state of the object that receives it. An operation that is invalid in a given context is so each time that this context occurs, since in concept it could not be otherwise, whatever the implementation or the architecture. This error is the mirror of InvalidOperationException in .NET.
+
+    It differs from NotSupportedError, raised for an operation that is valid in concept, but that an implementation error or an architectural impossibility prevents in practice. An object that its disposal or the invalidation mechanism made unusable raises DisposedError or InvalidatedError instead, from WinCopies.Typing.Discard.
+
+    GetUnexpectedError returns one too, in the broad sense of the term, for an error that cannot occur.
+    """
     def __init__(self, message: str, *args: object) -> None: super().__init__(message, *args)
 
 def GetGenericError() -> InvalidOperationError:
     return InvalidOperationError("Could not perform the requested action.")
 
 def GetUnexpectedError() -> InvalidOperationError:
+    """
+    Returns the error to raise where the code reaches a state that cannot occur, whatever the circumstances.
+
+    A consumer is never meant to receive it, so nothing is meant to catch it or to work around it, unlike an error that reports a missing directory, for example. It therefore has no type of its own, which would be dead code in theory. If it is raised all the same, it reveals a situation that was not anticipated, and debugging the reproduced failure traces it back to its source. Its message states its nature, which sets it apart from the other uses of InvalidOperationError. It is one in the broad sense of the term, since an unexpected error makes the operation invalid in fact.
+
+    An error that a layer built on the framework can cause, by breaking a contract that the framework cannot enforce, is not unexpected in this sense. Such an error has its own type, such as the NotSupportedError that AsImmutable raises when the contract of ITupleBase._GetCollectionViewMonitor is broken.
+
+    Returns:
+        An InvalidOperationError whose message states that an unexpected error occurred.
+    """
     return InvalidOperationError("An unexpected error occurred.")
 
 class NotSupportedError(Error):
+    """
+    Raised when an operation that is valid in concept cannot be performed in practice in the context of its call, because of an implementation error or of an architectural impossibility.
+
+    Another architecture could make the error disappear, in a context of call otherwise identical. This is what sets it apart from InvalidOperationError, raised for an operation that is invalid in concept in the context of its call, whatever the architecture. NotImplementedError, from Python, is for an implementation still to come.
+
+    An implementation error that it reveals may lie in a layer built on the framework, which breaks a contract that the framework cannot enforce, such as the one of ITupleBase._GetCollectionViewMonitor. The error then reaches a consumer who made none.
+
+    Its message is fixed, and the arguments given to its constructor follow it in args.
+    """
     def __init__(self, *args: object) -> None: super().__init__("The requested operation is not supported.", *args)
 
 class INullable[T]:

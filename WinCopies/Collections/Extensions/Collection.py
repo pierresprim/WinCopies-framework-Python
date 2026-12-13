@@ -326,12 +326,27 @@ class ITupleBase[T](ITupleAbstract[T]):
 
     @abstractmethod
     def _GetCollectionViewMonitor(self) -> ICollectionViewMonitor[T]|None:
+        """
+        Returns the view monitor through which AsImmutable gets the immutable view of this tuple, or None for a tuple that is its own immutable view.
+
+        A tuple whose IsImmutable returns True has nothing to revoke, and can be its own immutable view. An implementation returns None only for such a tuple, which must then stay immutable for its whole lifetime. Otherwise AsImmutable can neither return the tuple, since what it reads can change, nor get a view without a monitor, and raises NotSupportedError. This is an implementation error, which the framework cannot prevent, since this method and the mutabilities that IsImmutable reads are left to the implementation. ManagedTupleBase implements this method, and decides once, at construction, whether the tuple has a view monitor.
+
+        Returns:
+            - The view monitor of this tuple, which returns its immutable view.
+            - None: this tuple is immutable, and is its own immutable view."""
         ...
 class IArrayBase[T](ITupleBase[T]):
     def __init__(self) -> None: super().__init__()
 
     @abstractmethod
     def _GetCollectionViewMonitor(self) -> ICollectionViewMonitor[T]:
+        """
+        Returns the view monitor through which AsImmutable gets the immutable view of this array.
+
+        An array, or a list, can be written through its own methods, so it always has a view monitor, unlike a tuple, for which ITupleBase allows None.
+
+        Returns:
+            The view monitor of this array, which returns its immutable view."""
         ...
 
 class ICollectionRegistries(_ICollectionRegistries):
@@ -645,6 +660,8 @@ class ManagedTupleBase[TItem, TRegistryProvider, TMonitor](GenericManagedTuple[T
     A tuple is immutable when IsImmutable returns True at its construction. Nothing can then change what it reads, so it has nothing to invalidate or revoke. It gets no registry provider, hence neither registries nor a view monitor, TryGetCollectionMonitors returns None, its enumerators are not registered, and the tuples of the framework built on this class are their own immutable view.
 
     The decision is made in the constructor of this class, through IsImmutable. A derived type whose mutability depends on its own state, such as the container that it reads or a mutability given to its constructor, sets that state before calling the constructor of its base. Otherwise IsImmutable reads an attribute that is not set yet, and raises AttributeError.
+
+    The decision holds for the whole lifetime of the tuple, which must therefore stay immutable if it was so at its construction. Otherwise its AsImmutable raises NotSupportedError, as ITupleBase._GetCollectionViewMonitor describes.
     """
     def __init__(self) -> None:
         super().__init__()
