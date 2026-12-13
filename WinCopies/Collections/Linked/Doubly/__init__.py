@@ -10,6 +10,9 @@ from WinCopies.Collections.Linked.Node import IReadWriteTwoWayLinkedNode
 from WinCopies.Typing import INullable, GetNullable, GetNullValue
 from WinCopies.Typing.Delegate import Converter
 
+def _TryGetValue[TValue, TDefault](default: TDefault, item: INullable[TValue]) -> TValue|TDefault:
+    return item.GetValue() if item.HasValue() else default
+
 class IReadOnlyList[T](IReadOnlyCollection):
     def __init__(self) -> None: super().__init__()
     
@@ -19,17 +22,13 @@ class IReadOnlyList[T](IReadOnlyCollection):
     @abstractmethod
     def TryGetLast(self) -> INullable[T]:
         ...
-
-    @final
-    def __TryGetValue[TDefault](self, default: TDefault, item: INullable[T]) -> T|TDefault:
-        return item.GetValue() if item.HasValue() else default
     
     @final
     def TryGetFirstValue[TDefault](self, default: TDefault) -> T|TDefault:
-        return self.__TryGetValue(default, self.TryGetFirst())
+        return _TryGetValue(default, self.TryGetFirst())
     @final
     def TryGetLastValue[TDefault](self, default: TDefault) -> T|TDefault:
-        return self.__TryGetValue(default, self.TryGetLast())
+        return _TryGetValue(default, self.TryGetLast())
     
     @final
     def TryGetFirstValueOrNone(self) -> T|None:

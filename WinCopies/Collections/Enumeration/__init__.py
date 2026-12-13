@@ -4,7 +4,7 @@ from abc import abstractmethod
 from collections.abc import Iterable, Iterator, Generator as _Generator
 from enum import Flag, auto
 from types import TracebackType
-from typing import final, Any
+from typing import final, Any, NoReturn
 
 from WinCopies import IInterface, IContextManager, Abstract
 from WinCopies.Collections import Generator
@@ -16,6 +16,8 @@ from WinCopies.Typing.Enum import IntEnum
 
 def GetIterationInactiveError() -> InvalidOperationError:
     return InvalidOperationError("Iteration is not active.")
+def ThrowIterationInactiveError() -> NoReturn:
+    raise GetIterationInactiveError()
 
 class IterationState(IntEnum):
     Idle = 0

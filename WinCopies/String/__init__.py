@@ -3,7 +3,7 @@ from enum import Flag, auto
 from typing import final, Callable
 
 from WinCopies import Abstract
-from WinCopies.Typing.Delegate import EqualityComparison
+from WinCopies.Typing.Delegate import Converter, EqualityComparison
 from WinCopies.Typing.Protocols import SupportsStringization
 
 class StringizationSurrounding(Flag):
@@ -426,7 +426,7 @@ def TrySplitAt(value: str, i: int) -> list[str]|None:
         None if the index is invalid, a list with the original string if index is 0,
         otherwise a list with two parts.
     """
-    return None if i < 0 or len(value) <= i else ([value] if i == 0 else [value[:i - 1], value[i:]])
+    return None if i < 0 or len(value) <= i else ([value] if i == 0 else [value[:i], value[i:]])
 def SplitAt(value: str, i: int) -> list[str]:
     """
     Splits a string at a specific index.
@@ -452,6 +452,11 @@ def __Split(value: str, find: str, func: Callable[[str, str], list[str]|None]) -
 
     return [value] if result is None else result
 
+def __TrySplit(value: str, find: str, selector: Converter[str, int]) -> list[str]|None:
+    result: list[str]|None = TrySplitAt(value, selector(find))
+
+    return None if result is None else (result if len(result) < 2 else [result[0], result[1][len(find):]])
+
 def TrySplit(value: str, find: str) -> list[str]|None:
     """
     Tries to split a string at the first occurrence of a substring.
@@ -463,7 +468,7 @@ def TrySplit(value: str, find: str) -> list[str]|None:
     Returns:
         None if the substring is not found, otherwise a list with the split parts.
     """
-    return TrySplitAt(value, value.find(find))
+    return __TrySplit(value, find, value.find)
 def TrySplitFromLast(value: str, find: str) -> list[str]|None:
     """
     Tries to split a string at the last occurrence of a substring.
@@ -475,7 +480,7 @@ def TrySplitFromLast(value: str, find: str) -> list[str]|None:
     Returns:
         None if the substring is not found, otherwise a list with the split parts.
     """
-    return TrySplitAt(value, value.rfind(find))
+    return __TrySplit(value, find, value.rfind)
 
 def Split(value: str, find: str) -> list[str]:
     """
