@@ -459,6 +459,20 @@ class ITuple[T](IReadOnlyCountableIndexableList[T]):
     
     @abstractmethod
     def AsImmutable(self) -> ITuple[T]:
+        """
+        Returns an immutable view of this collection, which reads it as long as it does not change.
+
+        A collection whose IsImmutable returns True returns itself. Any other collection returns the same view until it changes. A change revokes the view, and the next call returns a new one. A revoked view raises InvalidatedError when it is read, and its enumerators are invalidated.
+
+        Returns:
+            - This collection, if it is immutable.
+            - Otherwise, a view of this collection, which its next change revokes.
+
+        Raises:
+            NotSupportedError: this collection is not immutable, but its implementation provides no view monitor to get a view from. This reveals an implementation error, described in ITupleBase._GetCollectionViewMonitor.
+
+        Remarks:
+            The changes that revoke the view are those that this collection sees, whether they are made through its methods or through its Python protocol. A collection that subscribes to the collection that it reads, such as a circular tuple, sees the changes of the latter, whereas an abstractor that only encapsulates a sequence, such as Tuple, sees only its own. A change made directly to an encapsulated Python sequence is not seen, which is an assumed limitation."""
         ...
     
     @abstractmethod
