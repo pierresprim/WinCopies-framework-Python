@@ -1,3 +1,13 @@
+"""
+Circular collections, of the indexable family.
+
+A circular collection is a view that reads a collection from a start, and wraps around to its beginning. Over (2, 0, 1), from the start 1, it reads (0, 1, 2). It never reorders the collection that it reads, and follows its changes.
+
+The types come in two families. A circular type does not expose its start, which only the changes of a circular list move, so that the list keeps the contract of IList. A rotatable type exposes SetStart, through which its holder rotates what it reads, and AsCircular gives it as a circular type, which follows its rotations without exposing SetStart. A rotation changes what a rotatable type reads, so that none is immutable, and a hashable tuple exists among the circular types alone.
+
+Remarks:
+    Unlike collections.deque.rotate, neither family reorders the items that it reads. Rotating the items themselves belongs to the buffered cursors, of the family of the linked lists.
+"""
 from abc import abstractmethod
 from collections.abc import Iterable, Sequence as SequenceBase, MutableSequence as MutableSequenceBase
 from typing import Self, final, overload, SupportsIndex
