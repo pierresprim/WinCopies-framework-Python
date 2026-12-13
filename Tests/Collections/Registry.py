@@ -54,7 +54,7 @@ from WinCopies.Collections.Abstraction.Selection import Converters
 from WinCopies.Collections.Abstraction.Selection.Collection import (Tuple as SelectionTuple, EquatableTuple as SelectionEquatableTuple, HashableTuple as SelectionHashableTuple,
                                                                     List as SelectionList, Set as SelectionSet, Dictionary as SelectionDictionary)
 from WinCopies.Collections.Circular import (IRotatableTuple, CircularList, CircularTuple, CircularEquatableTuple, CircularHashableTuple,
-                                            RotatableAbstract, RotatableTuple, RotatableEquatableTuple)
+                                            RotatableAbstract, RotatableTuple, RotatableEquatableTuple, RotatableList)
 from WinCopies.Collections.Core import Mutability, ICountable, ICollection, IWriteOnlyIndexable, ITuple, IArray, IList, ISortedList
 from WinCopies.Collections.Enumeration import IterationResult
 from WinCopies.Collections.Enumeration.Core import IEnumerator
@@ -1251,6 +1251,9 @@ def _renderedSequences() -> ReadOnlyArray[tuple[str, str, Function[Any], str]]:
         ("circular",    "CircularList",                      lambda: CircularList[int](List[int]([2, 0, 1]), 1),                   "[0, 1, 2]"),
         ("circular",    "CircularList.AsReversed()",         lambda: CircularList[int](List[int]([2, 0, 1]), 1).AsReversed(),      "[2, 1, 0]"),
         ("circular",    "CircularTuple",                     lambda: CircularTuple[int](Tuple[int]([2, 0, 1]), 1),                 "(0, 1, 2)"),
+        ("circular",    "RotatableTuple",                    lambda: RotatableTuple[int](Tuple[int]([2, 0, 1]), 1),                "[0, 1, 2]"),
+        ("circular",    "RotatableTuple.AsCircular()",       lambda: RotatableTuple[int](Tuple[int]([2, 0, 1]), 1).AsCircular(),   "(0, 1, 2)"),
+        ("circular",    "RotatableList.AsReadOnly()",        lambda: RotatableList[int](List[int]([2, 0, 1]), 1).AsReadOnly(),     "(0, 1, 2)"),
         ("circular",    "CircularList of 'a' and None",      lambda: CircularList[object](List[object](["a", None]), 0),           "['a', None]"))
 
 # The sequences of the rendering bench that a bench can build on any items, read-only and mutable.

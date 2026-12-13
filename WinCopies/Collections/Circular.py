@@ -152,7 +152,7 @@ class _CircularTupleAbstract[TItem, TList, TSource](Abstract, _ICircularTuple[TI
     def TryGetResumableEnumerator(self) -> IResumableEnumerator[TItem]|None: return self._GetInnerContainer().TryGetResumableEnumerator()
 
     @final
-    def ToString(self) -> str: return self._GetInnerContainer().ToString()
+    def ToString(self) -> str: return GetViewString(self, self._GetInnerContainer())
 
 class _Sequence[TItem, TList](Sequence[TItem], _ICircularTuple[TItem, ITuple[TItem]], GenericConstraint[TList, ICircularTuple[TItem]]):
     def __init__(self) -> None: super().__init__()
