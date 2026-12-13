@@ -35,10 +35,15 @@ grid's container refuses nothing, so it could not see what a view does with a re
 list asked its container about its own positions, untranslated, and the container judged other
 items than those leaving.
 
-The last benches cover D-75: a circular type's immutable view is revoked by whatever changes what
-the list reads, and by nothing else.
+The revocation benches cover D-75: a circular type's immutable view is revoked by whatever changes
+what the list reads, and by nothing else.
+
+The last benches cover D-116: the circular tuples said they were immutable while SetStart rotated
+them. The circular types now come in two families, the rotatable types alone exposing SetStart, and
+each declares what can change it (Circular 1 §3).
 """
 
+import contextlib
 import gc
 import unittest
 import weakref
@@ -48,11 +53,13 @@ from typing import Any
 from unittest import mock
 
 from WinCopies.Collections import ReadOnlyArray
-from WinCopies.Collections.Abstraction.Collection import SizedList, CreateArray, CreateList, TryCreateSizedList
+from WinCopies.Collections.Abstraction.Collection import SizedList, CreateTuple, CreateEquatableTuple, CreateHashableTuple, CreateArray, CreateList, TryCreateSizedList
 from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateOrderedSet
 from WinCopies.Collections.Abstraction.Selection import Converters
 from WinCopies.Collections.Abstraction.Selection.Collection import List as SelectionList
-from WinCopies.Collections.Circular import CircularAbstract, CircularList, RotatableAbstract, RotatableArray, RotatableList, RotatableTuple
+from WinCopies.Collections.Circular import (CircularAbstract, CircularTuple, CircularEquatableTuple, CircularHashableTuple, CircularArray, CircularList,
+                                            RotatableAbstract, RotatableTuple, RotatableEquatableTuple, RotatableArray, RotatableList)
+from WinCopies.Collections.Core import Mutability, IArray
 from WinCopies.Collections.Iteration import Select
 from WinCopies.Collections.ObjectModel.Collection import ObservableCollection
 from WinCopies.Collections.Generation import IRemovable
@@ -689,9 +696,81 @@ class TestADroppedCircularListLeavesItsSource(unittest.TestCase):
 
         self.assertIsNone(registries(), "the source kept the registries of a dropped circular list")
 
+def _circularTypes() -> ReadOnlyArray[tuple[str, Function[Any], Mutability, Mutability, Mutability|None]]:
+    """Every circular type over each kind of source that it takes, with what Circular 1 §3 decided: the
+    mutability that its class fixes, ReadOnly for a tuple, FixedSize for a rotatable tuple and an array,
+    Mutable for a list; its source mutability, that of its container, which a rotatable type raises to
+    FixedSize since its start can change; and, for a rotatable type alone, the mutability of its
+    circular family, which its AsCircular view declares."""
+
+    def orderedSetTuple() -> Any: return CreateOrderedSet((0, 1, 2, 3)).AsTuple()
+
+    return (
+        ("CircularTuple(Tuple)",                          lambda: CircularTuple[int](CreateTuple((0, 1, 2, 3)), 1),                                              Mutability.ReadOnly,  Mutability.ReadOnly,  None),
+        ("CircularTuple(List)",                           lambda: CircularTuple[int](CreateList([0, 1, 2, 3]), 1),                                               Mutability.ReadOnly,  Mutability.Mutable,   None),
+        ("RotatableTuple(Tuple)",                         lambda: RotatableTuple[int](CreateTuple((0, 1, 2, 3)), 1),                                             Mutability.FixedSize, Mutability.FixedSize, Mutability.ReadOnly),
+        ("RotatableTuple(List)",                          lambda: RotatableTuple[int](CreateList([0, 1, 2, 3]), 1),                                              Mutability.FixedSize, Mutability.Mutable,   Mutability.ReadOnly),
+        ("CircularEquatableTuple(EquatableTuple)",        lambda: CircularEquatableTuple[int](CreateEquatableTuple((0, 1, 2, 3)), 1),                            Mutability.ReadOnly,  Mutability.ReadOnly,  None),
+        ("CircularEquatableTuple(OrderedSet.AsTuple())",  lambda: CircularEquatableTuple[int](orderedSetTuple(), 1),                                             Mutability.ReadOnly,  Mutability.Mutable,   None),
+        ("CircularHashableTuple(HashableTuple)",          lambda: CircularHashableTuple[int](CreateHashableTuple((0, 1, 2, 3)), 1),                              Mutability.ReadOnly,  Mutability.ReadOnly,  None),
+        ("RotatableEquatableTuple(EquatableTuple)",       lambda: RotatableEquatableTuple[int](CircularEquatableTuple[int](CreateEquatableTuple((0, 1, 2, 3)), 0), 1), Mutability.FixedSize, Mutability.FixedSize, Mutability.ReadOnly),
+        ("RotatableEquatableTuple(OrderedSet.AsTuple())", lambda: RotatableEquatableTuple[int](CircularEquatableTuple[int](orderedSetTuple(), 0), 1),            Mutability.FixedSize, Mutability.Mutable,   Mutability.ReadOnly),
+        ("CircularArray(Array)",                          lambda: CircularArray[int](CreateArray([0, 1, 2, 3]), 1),                                              Mutability.FixedSize, Mutability.Mutable,   None),
+        ("RotatableArray(Array)",                         lambda: RotatableArray[int](CreateArray([0, 1, 2, 3]), 1),                                             Mutability.FixedSize, Mutability.Mutable,   Mutability.FixedSize),
+        ("CircularList(List)",                            lambda: CircularList[int](CreateList([0, 1, 2, 3]), 1),                                                Mutability.Mutable,   Mutability.Mutable,   None),
+        ("RotatableList(List)",                           lambda: RotatableList[int](CreateList([0, 1, 2, 3]), 1),                                               Mutability.Mutable,   Mutability.Mutable,   Mutability.Mutable))
+
+class TestACircularTypeDeclaresWhatCanChangeIt(unittest.TestCase):
+    """D-116: the circular tuples said they were immutable while SetStart rotated them, so that their
+    reversed forms, which trusted that, and the hashable one read or hashed differently after a
+    rotation, and AsReadOnly gave back the tuple itself, SetStart included (Circular 1 §2). The
+    circular types now come in two families, and the rotatable one alone exposes SetStart (§3)."""
+
+    def test_its_mutabilities_follow_its_family(self) -> None:
+        """What its class fixes, what can change under it, whether it says it is immutable, and whether
+        it rotates: a rotatable type never says it is immutable, since its start can change what it
+        reads."""
+
+        for name, create, mutability, source, family in _circularTypes():
+            with self.subTest(type = name):
+                circular: Any = create()
+
+                self.assertEqual(circular.GetMutability(), mutability)
+                self.assertEqual(circular.GetSourceMutability(), source)
+                self.assertEqual(circular.IsImmutable(), source == Mutability.ReadOnly)
+                self.assertEqual(hasattr(circular, "SetStart"), family is not None)
+
+    def test_the_views_of_a_rotatable_type_do_not_rotate(self) -> None:
+        """AsCircular gives the rotatable type as its circular family, and AsReadOnly gives that same
+        view for a tuple, and a view without writes for an array or a list (§3). Neither exposes
+        SetStart, and both follow the rotations of the type, which they keep reading."""
+
+        for name, create, _, _, family in _circularTypes():
+            if family is None: continue
+
+            with self.subTest(type = name):
+                rotatable: Any = create()
+                circular: Any = rotatable.AsCircular()
+                readOnly: Any = rotatable.AsReadOnly()
+
+                self.assertFalse(hasattr(circular, "SetStart"), "AsCircular exposes SetStart")
+                self.assertFalse(hasattr(readOnly, "SetStart"), "AsReadOnly exposes SetStart")
+                self.assertEqual(circular.GetMutability(), family)
+                self.assertEqual(readOnly.GetMutability(), Mutability.ReadOnly)
+
+                if family == Mutability.ReadOnly:
+                    self.assertIs(readOnly, circular, "AsReadOnly of a rotatable tuple is not its AsCircular view")
+                else:
+                    self.assertNotIsInstance(readOnly, IArray, "AsReadOnly of a rotatable array or list writes")
+
+                rotatable.SetStart(2)
+
+                for view in (circular, readOnly): self.assertEqual(list(view.AsIterable()), list(rotatable.AsIterable()))
+
 class TestTheRevocationBenchesCanFail(unittest.TestCase):
-    """The D-75 benches are run against a circular list rebuilt without its subscription: green on
-    the intact tree, red on the rebuilt one."""
+    """The D-75 benches are run against a circular list rebuilt without its subscription, and the D-116
+    benches against circular types rebuilt as they stood before their correction: green on the intact
+    tree, red on the rebuilt one."""
 
     def test_the_revocation_bench_falls_without_the_subscription(self) -> None:
         """Unsubscribing at once and invalidating nothing when the start moves rebuilds D-75. Since D-116
@@ -739,5 +818,47 @@ class TestTheRevocationBenchesCanFail(unittest.TestCase):
         with mock.patch.object(CollectionRegistry, "RegisterMonitor", kept): broken: unittest.TestResult = _run(bench, failfast = True)
 
         self.assertGreater(_fell(broken), 0, "the lifetime bench did not fall with the list never unsubscribing")
+
+    def __assertFallsByAssertion(self, name: str, *patches: Any) -> None:
+        """Runs a bench of D-116 on the intact tree, then with the patches that rebuild a state before its
+        correction, where it must fall by a failed assertion and not by an error."""
+
+        bench: unittest.TestCase = TestACircularTypeDeclaresWhatCanChangeIt(name)
+
+        self.assertEqual(_fell(_run(bench)), 0, f"{name} is expected to pass on the intact tree")
+
+        with contextlib.ExitStack() as stack:
+            for patch in patches: stack.enter_context(patch)
+
+            broken: unittest.TestResult = _run(bench)
+
+        self.assertEqual(len(broken.errors), 0, f"{name} raised on the rebuilt defect")
+        self.assertGreater(len(broken.failures), 0, f"{name} did not fall on the rebuilt defect")
+
+    def test_the_mutability_bench_falls_when_a_rotatable_type_reads_its_source_alone(self) -> None:
+        """As at 74b1c87: a circular tuple answered the source mutability of its container, and said it
+        was immutable over an immutable one while SetStart rotated it. The rotatable types are given that
+        answer back."""
+
+        def fromTheContainer(self: Any) -> Any: return self._GetInnerContainer().GetSourceMutability()
+
+        self.__assertFallsByAssertion("test_its_mutabilities_follow_its_family", mock.patch.object(RotatableAbstract, "TryGetSourceMutability", fromTheContainer))
+
+    def test_the_mutability_bench_falls_when_a_circular_tuple_rotates(self) -> None:
+        """As at 74b1c87 too: the circular tuples exposed SetStart, which the rotatable types alone do
+        since D-116. The circular tuple is given it back."""
+
+        def setStart(self: Any, start: int = 0) -> None: self._SetStart(start)
+
+        self.__assertFallsByAssertion("test_its_mutabilities_follow_its_family", mock.patch.object(CircularTuple, "SetStart", setStart, create = True))
+
+    def test_the_views_bench_falls_when_a_rotatable_array_reads_only_through_its_circular_view(self) -> None:
+        """As at a20dcf79, where the bench falls as well: AsReadOnly of a rotatable array or list gave its
+        AsCircular view, which writes."""
+
+        def circular(self: Any) -> Any: return self.AsCircular()
+
+        self.__assertFallsByAssertion("test_the_views_of_a_rotatable_type_do_not_rotate",
+                                      mock.patch.object(RotatableArray, "AsReadOnly", circular), mock.patch.object(RotatableList, "AsReadOnly", circular))
 
 if __name__ == '__main__': unittest.main()

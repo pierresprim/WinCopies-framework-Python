@@ -53,7 +53,8 @@ from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateOrderedSe
 from WinCopies.Collections.Abstraction.Selection import Converters
 from WinCopies.Collections.Abstraction.Selection.Collection import (Tuple as SelectionTuple, EquatableTuple as SelectionEquatableTuple, HashableTuple as SelectionHashableTuple,
                                                                     List as SelectionList, Set as SelectionSet, Dictionary as SelectionDictionary)
-from WinCopies.Collections.Circular import CircularList, CircularTuple, CircularEquatableTuple, CircularHashableTuple, RotatableTuple, RotatableEquatableTuple
+from WinCopies.Collections.Circular import (IRotatableTuple, CircularList, CircularTuple, CircularEquatableTuple, CircularHashableTuple,
+                                            RotatableAbstract, RotatableTuple, RotatableEquatableTuple)
 from WinCopies.Collections.Core import Mutability, ICountable, ICollection, IWriteOnlyIndexable, ITuple, IArray, IList, ISortedList
 from WinCopies.Collections.Enumeration import IterationResult
 from WinCopies.Collections.Enumeration.Core import IEnumerator
@@ -360,24 +361,36 @@ def _writableSlices() -> ReadOnlyArray[_MutableCaseBase]:
 # representative: of the five equatable paths it was written for, three missed it and two kept
 # it, and no single representative would have shown both.
 def _equatableSubjects() -> ReadOnlyArray[_CaseBase]:
-    """Every constructible IEquatableTuple."""
+    """Every constructible IEquatableTuple, the circular ones over an immutable source and over a mutable
+    one included."""
+
+    def orderedSetTuple() -> IEquatableTuple[int]: return CreateOrderedSet(_createTuple()).AsTuple()
+    def rotatable(source: IEquatableTuple[int]) -> RotatableEquatableTuple[int]: return RotatableEquatableTuple[int](CircularEquatableTuple[int](source, 0), 1)
 
     return (
-        _Case("EquatableTuple",                     _equatableSource),
-        _Case("EquatableTuple.AsReversed",          lambda: _equatableSource().AsReversed()),
-        _Case("SelectionEquatableTuple",            lambda: SelectionEquatableTuple[int, str](_equatableSource(), str)),
-        _Case("SelectionEquatableTuple.AsReversed", lambda: SelectionEquatableTuple[int, str](_equatableSource(), str).AsReversed()),
-        _Case("OrderedSetTuple",                    lambda: CreateOrderedSet(_createTuple()).AsTuple()),
-        _Case("OrderedSetTuple.AsReversed",         lambda: CreateOrderedSet(_createTuple()).AsTuple().AsReversed()))
+        _Case("EquatableTuple",                           _equatableSource),
+        _Case("EquatableTuple.AsReversed",                lambda: _equatableSource().AsReversed()),
+        _Case("SelectionEquatableTuple",                  lambda: SelectionEquatableTuple[int, str](_equatableSource(), str)),
+        _Case("SelectionEquatableTuple.AsReversed",       lambda: SelectionEquatableTuple[int, str](_equatableSource(), str).AsReversed()),
+        _Case("OrderedSetTuple",                          lambda: CreateOrderedSet(_createTuple()).AsTuple()),
+        _Case("OrderedSetTuple.AsReversed",               lambda: CreateOrderedSet(_createTuple()).AsTuple().AsReversed()),
+        _Case("CircularEquatableTuple",                   lambda: CircularEquatableTuple[int](_equatableSource(), 1)),
+        _Case("CircularEquatableTuple(OrderedSetTuple)",  lambda: CircularEquatableTuple[int](orderedSetTuple(), 1)),
+        _Case("RotatableEquatableTuple",                  lambda: rotatable(_equatableSource())),
+        _Case("RotatableEquatableTuple(OrderedSetTuple)", lambda: rotatable(orderedSetTuple())),
+        _Case("RotatableEquatableTuple.AsCircular",       lambda: rotatable(_equatableSource()).AsCircular()),
+        _Case("RotatableEquatableTuple.AsReversed",       lambda: rotatable(_equatableSource()).AsReversed()))
 
 def _hashableSubjects() -> ReadOnlyArray[_CaseBase]:
-    """Every constructible IHashableTuple, reversed and converting forms included."""
+    """Every constructible IHashableTuple, reversed, converting and circular forms included."""
 
     return (
         _Case("HashableTuple",                     _hashableSource),
         _Case("HashableTuple.AsReversed",          lambda: _hashableSource().AsReversed()),
         _Case("SelectionHashableTuple",            lambda: SelectionHashableTuple[int, str](_hashableSource(), str)),
-        _Case("SelectionHashableTuple.AsReversed", lambda: SelectionHashableTuple[int, str](_hashableSource(), str).AsReversed()))
+        _Case("SelectionHashableTuple.AsReversed", lambda: SelectionHashableTuple[int, str](_hashableSource(), str).AsReversed()),
+        _Case("CircularHashableTuple",             lambda: CircularHashableTuple[int](_hashableSource(), 1)),
+        _Case("CircularHashableTuple.AsReversed",  lambda: CircularHashableTuple[int](_hashableSource(), 1).AsReversed()))
 
 def _allocatesAView(subject: _ITuple[Any]) -> bool:
     """Whether AsImmutable() went through the revocable registry, read as a flow of cookie
@@ -1092,18 +1105,43 @@ class TestImmutableViewTyping(unittest.TestCase):
                 self.assertEqual(subject.TryGetCollectionMonitors() is None, immutable)
                 self.assertEqual(_allocatesAView(case.Create()), not immutable)
 
+    def test_a_subject_that_rotates_is_not_immutable(self) -> None:
+        """D-116: the circular tuples said they were immutable while SetStart rotated them. The benches
+        above never rotate a tuple, so the circular family passed them whatever it declared: a rotatable
+        tuple said to be immutable is its own immutable view, consistently (Circular 1 §2). This one
+        rotates every equatable and hashable subject that can rotate, and asserts that the rotation
+        revokes the immutable view that the subject gave before it."""
+
+        rotating: int = 0
+
+        for case in (*_equatableSubjects(), *_hashableSubjects()):
+            subject: _ITuple[Any] = case.Create()
+
+            if not isinstance(subject, IRotatableTuple): continue
+
+            rotating += 1
+
+            with self.subTest(type = case.GetName()):
+                rotatable: IRotatableTuple[Any] = subject
+                view: _ITuple[Any] = rotatable.AsImmutable()
+
+                self.assertFalse(rotatable.IsImmutable())
+
+                rotatable.SetStart(2)
+
+                self.assertTrue(_revoked(view))
+
+        self.assertGreater(rotating, 0, "no subject rotates")
+
 def _immutabilitySubjects() -> ReadOnlyArray[_CaseBase]:
-    """Every case of the harness, every equatable and hashable subject, and the circular types over an
-    immutable source and over a mutable one, each with its reversed form."""
+    """Every case of the harness, every equatable and hashable subject, the circular ones included, and
+    the other circular tuples over an immutable source and over a mutable one, each with its reversed
+    form."""
 
     circular: ReadOnlyArray[_CaseBase] = (
-        _Case("CircularTuple(Tuple)",                         lambda: CircularTuple[int](Tuple[int](_createTuple()), 1)),
-        _Case("CircularTuple(List)",                          lambda: CircularTuple[int](_source(), 1)),
-        _Case("CircularEquatableTuple(EquatableTuple)",       lambda: CircularEquatableTuple[int](_equatableSource(), 1)),
-        _Case("CircularEquatableTuple(OrderedSet.AsTuple())", lambda: CircularEquatableTuple[int](CreateOrderedSet(_createTuple()).AsTuple(), 1)),
-        _Case("CircularHashableTuple(HashableTuple)",         lambda: CircularHashableTuple[int](_hashableSource(), 1)),
-        _Case("RotatableTuple(Tuple)",                        lambda: RotatableTuple[int](Tuple[int](_createTuple()), 1)),
-        _Case("RotatableEquatableTuple",                      lambda: RotatableEquatableTuple[int](CircularEquatableTuple[int](_equatableSource(), 0), 1)))
+        _Case("CircularTuple(Tuple)",  lambda: CircularTuple[int](Tuple[int](_createTuple()), 1)),
+        _Case("CircularTuple(List)",   lambda: CircularTuple[int](_source(), 1)),
+        _Case("RotatableTuple(Tuple)", lambda: RotatableTuple[int](Tuple[int](_createTuple()), 1)))
     cases: ReadOnlyArray[_CaseBase] = (*_ALL, *_equatableSubjects(), *_hashableSubjects(), *circular)
 
     def reversedForm(case: _CaseBase) -> _CaseBase: return _Case(f"{case.GetName()}.AsReversed()", lambda: case.Create().AsReversed())
@@ -2684,6 +2722,23 @@ class TestHarnessNonVacuity(unittest.TestCase):
         self.assertEqual(_fallen(_runBenches(bench)), 0, f"{name} is expected to pass on the intact tree")
 
         with mock.patch.object(collection.ManagedTupleBase, "__init__", rebuilt): broken: unittest.TestResult = _runBenches(bench)
+
+        self.assertEqual(len(broken.errors), 0, f"{name} raised on the rebuilt defect")
+        self.assertTrue(_fellIn(broken, name), f"{name} did not fall on the rebuilt defect")
+
+    def test_the_rotation_bench_falls_when_a_rotatable_type_reads_its_source_alone(self) -> None:
+        """As at 74b1c87: a circular tuple answered the source mutability of its container, and said it was
+        immutable over an immutable one while SetStart rotated it. The rotatable types are given that
+        answer back."""
+
+        def fromTheContainer(self: Any) -> Any: return self._GetInnerContainer().GetSourceMutability()
+
+        name: str = "test_a_subject_that_rotates_is_not_immutable"
+        bench: ReadOnlyArray[tuple[type[unittest.TestCase], str]] = ((TestImmutableViewTyping, name),)
+
+        self.assertEqual(_fallen(_runBenches(bench)), 0, f"{name} is expected to pass on the intact tree")
+
+        with mock.patch.object(RotatableAbstract, "TryGetSourceMutability", fromTheContainer): broken: unittest.TestResult = _runBenches(bench)
 
         self.assertEqual(len(broken.errors), 0, f"{name} raised on the rebuilt defect")
         self.assertTrue(_fellIn(broken, name), f"{name} did not fall on the rebuilt defect")
