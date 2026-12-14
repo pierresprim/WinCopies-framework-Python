@@ -27,7 +27,7 @@ from WinCopies.Collections.Util import CreateSequence, CreateTuple, GetSequenceI
 
 from WinCopies.IO.Stream import IMemoryTextStream, MemoryTextStream
 
-from WinCopies.Typing import INullable, GetNullable, GetNullValue
+from WinCopies.Typing import INullable, NotSupportedError, GetNullable, GetNullValue
 from WinCopies.Typing.Comparison import EquatableProtocol, HashableProtocol
 from WinCopies.Typing.Delegate import EqualityComparison, Method, Function, Converter, IFunction, ValueFunction, ValueFunctionUpdater
 from WinCopies.Typing.Discard import DiscardReason, DiscardedError
@@ -287,6 +287,35 @@ def GetTupleString[T](items: Iterable[T], mutability: Mutability) -> str:
 def GetViewString[T](view: ITuple[T], source: IStringable) -> str:
     try: return GetTupleString(view.AsIterable(), view.GetMutability())
     except DiscardedError: return source.ToString()
+
+@overload
+def GetImmutableView[T](items: IEquatableTuple[T], monitor: IEquatableCollectionViewMonitor[T]|None) -> IEquatableTuple[T]: ...
+@overload
+def GetImmutableView[T](items: ITuple[T], monitor: ICollectionViewMonitor[T]|None) -> ITuple[T]: ...
+
+def GetImmutableView[T](items: ITuple[T], monitor: ICollectionViewMonitor[T]|None) -> ITuple[T]:
+    """
+    Returns the immutable view of a tuple through its view monitor, as AsImmutable does.
+
+    A tuple without a view monitor is its own immutable view, provided that it is immutable.
+
+    Args:
+        items: The tuple whose immutable view is requested.
+        monitor: The view monitor of the tuple, or None if it has none.
+
+    Returns:
+        - The immutable view that the monitor returns.
+        - items: it has no view monitor, and is immutable.
+
+    Raises:
+        NotSupportedError: If the tuple has no view monitor but is not immutable, which reveals an implementation error, described in ITupleBase._GetCollectionViewMonitor.
+    """
+    if monitor is None:
+        if items.IsImmutable(): return items
+
+        raise NotSupportedError()
+
+    return monitor.GetImmutableView()
 
 # Equality in the order a tuple renders, the rule of equatable and hashable tuples alike: a view
 # compares what it reads, not what its source holds.

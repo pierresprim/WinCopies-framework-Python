@@ -22,7 +22,7 @@ from WinCopies.Collections.Extensions import (ICollectionViewMonitor, IEquatable
                                               IArray, IList,
                                               ImmutableTuple, ImmutableEquatableTuple,
                                               Sequence, MutableSequence,
-                                              GetViewString, AreTuplesEqual, GetTupleHash,
+                                              GetViewString, GetImmutableView, AreTuplesEqual, GetTupleHash,
                                               CreateImmutableTuple, CreateImmutableEquatableTuple)
 from WinCopies.Collections.Extensions.Collection import ITupleBase, IArrayBase, CollectionBase, TupleAbstract as _TupleAbstract, TupleCollectionBase, EquatableTupleCollectionBase, HashableTupleCollectionBase, ArrayList
 from WinCopies.Collections.Iteration import Select
@@ -33,7 +33,7 @@ from WinCopies.Collections.Linked.Singly import (IReadOnlyCountableEnumerableLis
 from WinCopies.Collections.Range import SetItems
 from WinCopies.Collections.Util import GetSequenceIndex, GetDuplicateItemError, GetDuplicateRangeError
 
-from WinCopies.Typing import INullable, NotSupportedError, GetNullable, GetNullValue
+from WinCopies.Typing import INullable, GetNullable, GetNullValue
 from WinCopies.Typing.Comparison import EquatableProtocol, HashableProtocol
 from WinCopies.Typing.Delegate import Method, Predicate, Converter, IndexedValueAction, IFunction, ValueFunctionUpdater
 from WinCopies.Typing.Generic import GenericSpecializedConstraint, IGenericConstraintImplementation, IGenericSpecializedConstraintImplementation
@@ -439,15 +439,7 @@ class EquatableTuple[TIn: EquatableProtocol, TOut: EquatableProtocol](EquatableT
     def SliceAt(self, key: slice) -> IEquatableTuple[TOut]: return self._Clone(self._GetContainer().SliceAt(key))
 
     @final
-    def AsImmutable(self) -> IEquatableTuple[TOut]:
-        collectionViewMonitor: IEquatableCollectionViewMonitor[TOut]|None = self._GetCollectionViewMonitor()
-
-        if collectionViewMonitor is None:
-            if self.IsImmutable(): return self
-
-            raise NotSupportedError()
-
-        return collectionViewMonitor.GetImmutableView()
+    def AsImmutable(self) -> IEquatableTuple[TOut]: return GetImmutableView(self, self._GetCollectionViewMonitor())
     
     @final
     def ToImmutable(self) -> ImmutableTuple[TOut]: return CreateImmutableTuple(self)

@@ -25,7 +25,7 @@ from WinCopies.Collections.Extensions import (ICollectionViewMonitor, IEquatable
                                               CollectionViewMonitor, EquatableCollectionViewMonitor, SortedCollectionViewMonitor,
                                               ImmutableTuple, ImmutableEquatableTuple, ImmutableSortedTuple,
                                               SequenceAbstract, MutableSequenceAbstract, Sequence, MutableSequence,
-                                              GetViewString, AreTuplesEqual, GetTupleHash,
+                                              GetViewString, GetImmutableView, AreTuplesEqual, GetTupleHash,
                                               GetEnumerator, GetResumableEnumerator)
 from WinCopies.Collections.Extensions.Revocable import IRevocableViewRegistry, RevocableViewRegistry
 from WinCopies.Collections.Generation import IRemovable
@@ -36,7 +36,7 @@ from WinCopies.Collections.Iteration.Extensions import Reverse
 from WinCopies.Collections.ObjectModel import ReadOnlyCollection, ReadOnlyEquatableCollection, SortedCollection as SortedCollectionBase, FixedSizeCollection
 from WinCopies.Collections.Util import FindIndex, FindLastIndex, ReverseIndexFromLast, ReverseFoundIndex, GetSequenceIndex, GetSequenceInsertionIndex
 
-from WinCopies.Typing import INullable, NotSupportedError, GetNullable, GetNullValue
+from WinCopies.Typing import INullable, GetNullable, GetNullValue
 from WinCopies.Typing.Comparison import INotHashableValue, EquatableProtocol, HashableProtocol
 from WinCopies.Typing.Delegate import Method, Function, Converter, NullableConverter, EqualityComparison, IndexedValueFunction, IFunction, ValueFunctionUpdater
 from WinCopies.Typing.Generic import IGenericConstraint, GenericConstraint, GenericSpecializedConstraint, IGenericConstraintImplementation, IGenericSpecializedConstraintImplementation
@@ -732,15 +732,7 @@ class TupleCollectionBase[T](_TupleCollectionBase[T]):
     def AsReversed(self) -> ITuple[T]: return self.__reversed.GetValue()
 
     @final
-    def AsImmutable(self) -> ITuple[T]:
-        monitor: ICollectionViewMonitor[T]|None = self._GetCollectionViewMonitor()
-
-        if monitor is None:
-            if self.IsImmutable(): return self
-            
-            raise NotSupportedError()
-        
-        return monitor.GetImmutableView()
+    def AsImmutable(self) -> ITuple[T]: return GetImmutableView(self, self._GetCollectionViewMonitor())
 class EquatableTupleCollectionBase[T: EquatableProtocol](_TupleCollectionBase[T], IEquatableTuple[T], INotHashableValue):
     def __init__(self) -> None:
         def update(func: IFunction[IEquatableTuple[T]]) -> None: self.__reversed = func
@@ -815,15 +807,7 @@ class MutableTupleBase[T](TupleCollection[T], TupleBase[T]):
     def __init__(self) -> None: super().__init__()
 
     @final
-    def AsImmutable(self) -> ITuple[T]:
-        collectionViewMonitor: ICollectionViewMonitor[T]|None = self._GetCollectionViewMonitor()
-
-        if collectionViewMonitor is None:
-            if self.IsImmutable(): return self
-
-            raise NotSupportedError()
-
-        return collectionViewMonitor.GetImmutableView()
+    def AsImmutable(self) -> ITuple[T]: return GetImmutableView(self, self._GetCollectionViewMonitor())
 
 class _IMutableTuple[TItem, TList](ITuple[TItem]):
     def __init__(self) -> None: super().__init__()
@@ -904,15 +888,7 @@ class EquatableTupleBase[T: EquatableProtocol](_EquatableTupleCollection[T], Tup
     def __init__(self) -> None: super().__init__()
 
     @final
-    def AsImmutable(self) -> IEquatableTuple[T]:
-        collectionViewMonitor: IEquatableCollectionViewMonitor[T]|None = self._GetInnerCollectionViewMonitor()
-
-        if collectionViewMonitor is None:
-            if self.IsImmutable(): return self
-
-            raise NotSupportedError()
-
-        return collectionViewMonitor.GetImmutableView()
+    def AsImmutable(self) -> IEquatableTuple[T]: return GetImmutableView(self, self._GetInnerCollectionViewMonitor())
 
 class EquatableTuple[T: EquatableProtocol](EquatableTupleBase[T], EquatableTupleCollection[T]):
     def __init__(self) -> None: super().__init__()
