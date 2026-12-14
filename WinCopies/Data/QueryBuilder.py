@@ -324,7 +324,7 @@ class SelectionQueryBuilder(ConditionalQueryBuilder, ISelectionQueryBuilder):
         if joins is None: return
         
         with GetIterationContext(joins) as context:
-            for join in context.AsIterator():
+            for join in context:
                 self.Write(f" {join.GetType()} JOIN {self.AddTable(join.GetTableName(), join.GetTableParameter())}") # No name formating: can be routines.
 
                 self._RenderConditions(" ON ", join.GetConditions(), GetPrefixedSelectionQueryWriter)

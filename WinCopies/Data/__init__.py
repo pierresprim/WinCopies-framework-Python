@@ -286,7 +286,7 @@ class SetOperand[T: HashableProtocol](_OperandBase[IReadOnlySet[T]], ISetOperand
         action = process
 
         with args.GetIterationContext() as arguments:
-            for arg in arguments.AsIterator(): action(arg)
+            for arg in arguments: action(arg)
 
         result.Write(')')
 

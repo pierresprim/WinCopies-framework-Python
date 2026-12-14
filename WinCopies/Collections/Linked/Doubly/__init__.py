@@ -92,7 +92,7 @@ class IReadWriteList[T](IReadOnlyList[T], IClearable):
         adder = add
 
         with GetIterationContext(items) as context:
-            for item in context.AsIterator(): node = adder(item)
+            for item in context: node = adder(item)
         
         return True
 

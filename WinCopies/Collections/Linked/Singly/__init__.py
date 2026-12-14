@@ -212,7 +212,7 @@ class _CountableCollectionAbstractBase[TItems, TList](CollectionAbstract[TItems,
             nonlocal i
 
             with GetIterationContext(items) as context:
-                for item in context.AsIterator():
+                for item in context:
                     yield item
                     
                     i += 1
@@ -696,7 +696,7 @@ class _IAdder[T](_IAdderBase[T]):
         action = addCookie
 
         with GetIterationContext(items) as context:
-            for item in context.AsIterator(): action(item)
+            for item in context: action(item)
 
         return _weld()
 

@@ -7,19 +7,19 @@ from WinCopies.Typing.Delegate import Action, Method
 
 def __DoForEach[T](items: Iterable[T], action: Action) -> Generator[T]:
     with GetIterationContext(items) as context:
-        for item in context.AsIterator():
+        for item in context:
             action()
 
             yield item
 def __ForEach[T](items: Iterable[T], action: Action) -> Generator[T]:
     with GetIterationContext(items) as context:
-        for item in context.AsIterator():
+        for item in context:
             yield item
 
             action()
 def __DoActionForEach[T](items: Iterable[T], pre: Action, post: Action) -> Generator[T]:
     with GetIterationContext(items) as context:
-        for item in context.AsIterator():
+        for item in context:
             pre()
 
             yield item
@@ -51,19 +51,19 @@ def DoActionForEachValue[T](pre: Action, post: Action, *values: T) -> Generator[
 
 def __DoForEachItem[T](items: Iterable[T], action: Method[T]) -> Generator[T]:
     with GetIterationContext(items) as context:
-        for item in context.AsIterator():
+        for item in context:
             action(item)
 
             yield item
 def __ForEachItem[T](items: Iterable[T], action: Method[T]) -> Generator[T]:
     with GetIterationContext(items) as context:
-        for item in context.AsIterator():
+        for item in context:
             yield item
 
             action(item)
 def __DoActionForEachItem[T](items: Iterable[T], pre: Method[T], post: Method[T]) -> Generator[T]:
     with GetIterationContext(items) as context:
-        for item in context.AsIterator():
+        for item in context:
             pre(item)
 
             yield item

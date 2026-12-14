@@ -10,7 +10,7 @@ from WinCopies.Collections.Abstraction.Collection import Tuple
 from WinCopies.Collections.Abstraction.Mapping import Dictionary
 from WinCopies.Collections.Enumeration import GetIterationInactiveError
 from WinCopies.Collections.Enumeration.Abstraction import AbstractionEnumerator
-from WinCopies.Collections.Enumeration.Core import IEnumerable, ICountableEnumerable, IEnumerator, EnumeratorProvider, IteratorProvider, AsEnumerator
+from WinCopies.Collections.Enumeration.Core import IEnumerable, ICountableEnumerable, IEnumerator, EnumeratorProvider, IteratorProvider, IterationContext, AsEnumerator
 from WinCopies.Collections.Enumeration.Recursive import IRecursivelyScannable
 from WinCopies.Collections.Enumeration.Recursive.Scannable import Events, IGeneratorProvider, RecursivelyIteratorProvider, ObjectGeneratorProvider
 from WinCopies.Collections.Extensions import ITuple
@@ -656,7 +656,7 @@ def _Enumerate(stream: IStreamReader[bytes]) -> Generator[Item]:
     for item in parse(stream.AsReader()):
         if (event := EventNames.TryConvertToEvent(item[1])) is not None: yield Item(str(item[0]), item[2], event)
 
-def GetNodeEnumerator(stream: IStreamReader[bytes]) -> IEnumerator[DualResult[INode|None, Event]]:
+def GetNodeEnumerator(stream: IStreamReader[bytes]) -> IterationContext[DualResult[INode|None, Event]]:
     return Enumerator(AsEnumerator(_Enumerate(stream)))
 def Enumerate(stream: IStreamReader[bytes]) -> IEnumerable[DualResult[INode|None, Event]]:
     return EnumeratorProvider[DualResult[INode|None, Event]](lambda: GetNodeEnumerator(stream))
@@ -673,7 +673,7 @@ def GetGenerator(stream: IStreamReader[bytes], events: Events) -> Generator[IKey
     event: Events|None = None
 
     with GetNodeEnumerator(stream) as nodes:
-        for item in nodes.AsIterator():
+        for item in nodes:
             if (event := tryGetEvent(item.GetValue())) is not None and (node := item.GetKey()) is not None and event in events: yield CreateDualResult(node, event)
 def GetEnumerator(stream: IStreamReader[bytes], events: Events) -> IEnumerator[IKeyValuePair[INode, Events]]:
     return AsEnumerator(GetGenerator(stream, events))

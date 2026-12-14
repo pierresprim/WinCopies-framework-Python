@@ -690,7 +690,7 @@ class ForeignKeyParameter[TEntity: Entity, TValue: Entity](Abstract, IForeignKey
             columnName: str|None = None
 
             with config.GetNames().GetIterationContext() as columns:
-                for column in columns.AsIterator(): yield column.GetKey().GetValue().GetColumnName() if (columnName := column.GetValue()) is None else columnName
+                for column in columns: yield column.GetKey().GetValue().GetColumnName() if (columnName := column.GetValue()) is None else columnName
 
         def update(converter: IInitializableConverter[str, ITuple[ITableColumn]]) -> None: self.__columns = converter
         
@@ -1456,7 +1456,7 @@ class Entity(Abstract, IDisposable):
 
         def _CommitChanges(self) -> None:
             with self.__dirty.GetKeys().GetIterationContext() as keys:
-                for key in keys.AsIterator(): self.__values.AddOrUpdate(key, self.__dirty.TryGetValue(key).GetValue())
+                for key in keys: self.__values.AddOrUpdate(key, self.__dirty.TryGetValue(key).GetValue())
 
             self.__dirty.Clear()
         def _RevertChanges(self) -> None:
@@ -1616,7 +1616,7 @@ class _Hydrator[T: Entity](Abstract):
         _ProcessColumnsCore(obj, data.GetEntityColumns(), row, lambda args: __getEntity(args[0].GetColumnParameter().GetType(), MakeTuple(args[1])))
 
         with GetIterationContext(data.GetForeignKeys()) as context:
-            for fk in context.AsIterator(): _SetEntityValue(obj, fk, getEntity(fk.GetColumnParameter().GetType()))
+            for fk in context: _SetEntityValue(obj, fk, getEntity(fk.GetColumnParameter().GetType()))
 
         obj._Initialize() # pyright: ignore[reportPrivateUsage]
 
@@ -1643,7 +1643,7 @@ def __InitializeStubs(items: Iterable[Entity], context: DataContextBase) -> Iter
     seen: ISet[IReference[Entity]] = Set[IReference[Entity]]()
 
     with GetIterationContext(items) as parents:
-        for parent in parents.AsIterator():
+        for parent in parents:
             cols: _Columns = _GetColumns(parent)
 
             for col in ConcatenateEnumerables(cols.GetEntityColumns(), cols.GetForeignKeys()):
@@ -1656,7 +1656,7 @@ def __InitializeStubs(items: Iterable[Entity], context: DataContextBase) -> Iter
     fresh: ICountableEnumerableList[Entity] = CountableEnumerableQueue[Entity]()
 
     with keyedSetsByType.GetIterationContext() as keyedSets:
-        for item in keyedSets.AsIterator():
+        for item in keyedSets:
             hydrator: _Hydrator[Entity] = _Hydrator[Entity](item.GetKey().GetValue(), context)
             results: Generator[ISelectionQueryExecutionResult]|None = _GetTable(context, item.GetKey().GetValue()).SelectByKeys(hydrator.GetSelectionColumnSet(), item.GetValue())
 
@@ -1945,7 +1945,7 @@ class _WriterBase(Abstract):
 
         def addColumns(columns: Iterable[IDefaultColumn]) -> None:
             with GetIterationContext(columnSelector.SelectColumns(columns)) as context:
-                for column in context.AsIterator(): _add(column, _GetEntityValue(e, column))
+                for column in context: _add(column, _GetEntityValue(e, column))
 
         def addColumn(columns: ITuple[ITableColumn], index: int, value: object) -> None:
             __add(columns.GetAt(index), value)
@@ -1960,13 +1960,13 @@ class _WriterBase(Abstract):
         target: Entity|None = None
 
         with GetIterationContext(columnSelector.SelectColumns(cols.GetEntityColumns().AsIterable())) as entityColumns:
-            for entityColumn in entityColumns.AsIterator():
+            for entityColumn in entityColumns:
                 target = cast(Entity|None, _GetEntityValue(e, entityColumn))
 
                 _add(entityColumn, None if target is None else _GetEntityValue(target, _GetPrimaryKeys(target).GetAt(0)))
 
         with GetIterationContext(columnSelector.SelectColumns(cols.GetForeignKeys().AsIterable())) as foreignKeys:
-            for foreignKey in foreignKeys.AsIterator():
+            for foreignKey in foreignKeys:
                 target = cast(Entity|None, _GetEntityValue(e, foreignKey))
                 columns: ITuple[ITableColumn] = foreignKey.GetColumnParameter()._AsColumns(GetTypeName(e)) # pyright: ignore[reportPrivateUsage]
 
@@ -2548,7 +2548,7 @@ class DataContextBase(Abstract):
         # Resolution exit: abandon the pending in-memory mutations of every diverging entity by
         # restoring its baseline, then clear the block.
         with unresolved.GetIterationContext() as references:
-            for reference in references.AsIterator(): _GetCookie(reference.GetValue())._RevertChanges() # pyright: ignore[reportPrivateUsage]
+            for reference in references: _GetCookie(reference.GetValue())._RevertChanges() # pyright: ignore[reportPrivateUsage]
 
         self.__unresolved = None
     @final
@@ -2569,7 +2569,7 @@ class DataContextBase(Abstract):
 
         try:
             with GetIterationContext(entities) as context:
-                for entity in context.AsIterator(): transaction.TryUpdate(entity)
+                for entity in context: transaction.TryUpdate(entity)
 
             transaction.Dispose()
 

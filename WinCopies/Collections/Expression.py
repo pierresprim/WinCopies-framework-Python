@@ -563,7 +563,7 @@ def CreateCompositeExpressionRoot[TRoot, TValue, TConnector](constructor: Conver
     action = add
 
     with GetIterationContext(values) as context:
-        for value in context.AsIterator(): action(value)
+        for value in context: action(value)
     
     return set
 def MakeCompositeExpressionRoot[TRoot, TValue, TConnector](constructor: Converter[TValue, TRoot], converter: Converter[TRoot, ICompositeExpressionRoot[TValue, TConnector]], connector: TConnector, *values: TValue) -> TRoot|None:

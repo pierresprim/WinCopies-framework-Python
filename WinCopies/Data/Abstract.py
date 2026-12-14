@@ -506,7 +506,7 @@ class DataBase(Abstract, IDataBase, _ITransactionCheckable):
         table: ITable|None = None
         
         with GetIterationContext(self.GetTableNames()) as context:
-            for name in context.AsIterator():
+            for name in context:
                 if (table := self.__TryGetTable(name)) is None: table = self.__AddTable(name)
                 
                 yield table

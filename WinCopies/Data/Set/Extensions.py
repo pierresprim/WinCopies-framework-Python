@@ -470,7 +470,7 @@ class ConditionSet[TKey: HashableProtocol, TValue](ConditionalSet[TKey, IParamet
             func = getArgument
 
             with GetIterationContext(arguments) as context:
-                for argument in context.AsIterator(): yield func(argument)
+                for argument in context: yield func(argument)
         
         writer.Write(value.Format(self.GetColumn().ToString(writer.FormatTableName), writer.JoinOperands(getArgument(value.AsIterable()))))
 class IfSet[T: HashableProtocol](ConditionalSet[T, IConditionParameterSet], IIfSet[T]):

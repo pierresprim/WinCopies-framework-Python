@@ -505,7 +505,7 @@ def IsSubclass[T](cls: Type[T], types: Iterable[Type[T]]) -> bool:
         True if the class is a subclass of at least one type, False otherwise.
     """
     with GetIterationContext(types) as context:
-        for type in context.AsIterator():
+        for type in context:
             if issubclass(cls, type): return True
 
     return False
@@ -559,7 +559,7 @@ def Implements[T](cls: Type[T], types: Iterable[Type[T]]) -> bool:
         True if the class is a subclass of all types, False otherwise.
     """
     with GetIterationContext(types) as context:
-        for type in context.AsIterator():
+        for type in context:
             if not issubclass(cls, type): return False
 
     return True

@@ -222,7 +222,7 @@ class _Table(Table):
             result: DualValueNullableInfo[FieldType, Enum]|None = None
 
             with columns.GetIterationContext() as rows:
-                for row in rows.AsIterator():
+                for row in rows:
                     result = getFieldType(str(row[1]))
 
                     attributes = _Table.FieldAttributes.Null
@@ -360,7 +360,7 @@ class _Table(Table):
                 func = getParser()
 
                 with indices.GetIterationContext() as rows:
-                    for row in rows.AsIterator():
+                    for row in rows:
                         if (result := func(factory, oldIndexName, newIndexName := str(row[0]), indexKind := IndexKind(row[6]), str(row[2]), columns)) is None: oldIndexName = newIndexName
 
                         else:
@@ -397,7 +397,7 @@ class _Table(Table):
                 factory: IIndexFactory = self.__factoryProvider.GetIndexFactory()
 
                 with foreignKeys.GetIterationContext() as rows:
-                    for row in rows.AsIterator(): yield factory.GetForeignKey(str(row[0]), str(row[2]), CreateDualResult(str(row[3]), str(row[4])))
+                    for row in rows: yield factory.GetForeignKey(str(row[0]), str(row[2]), CreateDualResult(str(row[3]), str(row[4])))
 
             return Append(getIndices(), getForeignKeys())
 
@@ -440,7 +440,7 @@ class _DataBase(DataBaseAbstract):
         if queryExecutionResult is None: return
 
         with queryExecutionResult.GetIterationContext() as rows:
-            for row in rows.AsIterator(): yield str(row[0])
+            for row in rows: yield str(row[0])
     
     def _TryCreateTableOverride(self, name: str, fields: Iterable[IField], indices: Iterable[IIndex]|None) -> INullable[ITable]|None:
         _DataBase.__EnsureFields(fields)

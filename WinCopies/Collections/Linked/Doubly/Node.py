@@ -310,7 +310,7 @@ class DoublyLinkedNodeAbstract[TItem, TNode, TList, TListInterface: IClearable](
         node: IDoublyLinkedNodeBase[TItem, TNode] = self
         
         with GetIterationContext(items) as context:
-            for item in context.AsIterator(): node = self._AsLinkedNode(adder(node, item))
+            for item in context: node = self._AsLinkedNode(adder(node, item))
 
         return True
     @final
@@ -322,7 +322,7 @@ class DoublyLinkedNodeAbstract[TItem, TNode, TList, TListInterface: IClearable](
         node: DoublyLinkedNodeAbstract[TItem, TNode, TList, TListInterface] = self
         
         with GetIterationContext(items) as context:
-            for item in context.AsIterator(): node = node.SetNext(item)
+            for item in context: node = node.SetNext(item)
 
         return True
     @final

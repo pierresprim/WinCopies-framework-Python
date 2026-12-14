@@ -35,22 +35,22 @@ def Concatenate[T](collection: Iterable[Iterable[T]|None]|None) -> Generator[T]:
         Items from all iterables in the collection.
     """
     with GetIterationContext(collection) as context:
-        for iterable in context.AsIterator():
+        for iterable in context:
             with GetIterationContext(iterable) as _context:
-                for item in _context.AsIterator(): yield item
+                for item in _context: yield item
 def ConcatenateValues[T](*collection: Iterable[T]|None) -> Generator[T]:
     return Concatenate(collection)
 
 def Expand[T](items: Iterable[Iterable[T]]) -> Generator[T]:
     with GetIterationContext(items) as context:
-        for item in context.AsIterator():
+        for item in context:
             with GetIterationContext(item) as _context:
-                for _item in _context.AsIterator(): yield _item
+                for _item in _context: yield _item
 def ExpandItems[TIn, TOut](items: Iterable[TIn], converter: Converter[TIn, Iterable[TOut]]) -> Generator[TOut]:
     with GetIterationContext(items) as context:
-        for item in context.AsIterator():
+        for item in context:
             with GetIterationContext(converter(item)) as _context:
-                for _item in _context.AsIterator(): yield _item
+                for _item in _context: yield _item
 
 def Append[T](items: Iterable[T]|None, values: Iterable[T]|None) -> Generator[T]:
     """
@@ -64,10 +64,10 @@ def Append[T](items: Iterable[T]|None, values: Iterable[T]|None) -> Generator[T]
         All items followed by all values.
     """
     with GetIterationContext(items) as context:
-        for item in context.AsIterator(): yield item
+        for item in context: yield item
 
     with GetIterationContext(values) as context:
-        for value in context.AsIterator(): yield value
+        for value in context: yield value
 def AppendItem[T](items: Iterable[T]|None, value: T) -> Generator[T]:
     """
     Appends a single item to the end of items.
@@ -80,7 +80,7 @@ def AppendItem[T](items: Iterable[T]|None, value: T) -> Generator[T]:
         All items followed by the value.
     """
     with GetIterationContext(items) as context:
-        for item in context.AsIterator(): yield item
+        for item in context: yield item
 
     yield value
 def AppendValues[T](items: Iterable[T]|None, *values: T) -> Generator[T]:
@@ -122,7 +122,7 @@ def PrependItem[T](items: Iterable[T]|None, value: T) -> Generator[T]:
     yield value
 
     with GetIterationContext(items) as context:
-        for item in context.AsIterator(): yield item
+        for item in context: yield item
 def PrependValues[T](items: Iterable[T]|None, *values: T) -> Generator[T]:
     """
     Prepends variadic values to the beginning of items.
@@ -148,11 +148,11 @@ def AppendTo[T](items: Iterable[T]|None, values: Iterable[T]|None) -> Generator[
         Each item followed by all values.
     """
     with GetIterationContext(items) as context:
-        for item in context.AsIterator():
+        for item in context:
             yield item
 
             with GetIterationContext(values) as _context:
-                for value in _context.AsIterator(): yield value
+                for value in _context: yield value
 def AppendValuesTo[T](items: Iterable[T]|None, *values: T) -> Generator[T]:
     """
     Appends variadic values after each item.
@@ -178,9 +178,9 @@ def PrependTo[T](items: Iterable[T]|None, values: Iterable[T]|None) -> Generator
         All values followed by each item.
     """
     with GetIterationContext(items) as context:
-        for item in context.AsIterator():
+        for item in context:
             with GetIterationContext(values) as _context:
-                for value in _context.AsIterator(): yield value
+                for value in _context: yield value
 
             yield item
 def PrependValuesTo[T](items: Iterable[T]|None, *values: T) -> Generator[T]:
@@ -208,7 +208,7 @@ def AppendItemTo[T](items: Iterable[T]|None, value: T) -> Generator[T]:
         Each item followed by the value.
     """
     with GetIterationContext(items) as context:
-        for item in context.AsIterator():
+        for item in context:
             yield item
 
             yield value
@@ -224,7 +224,7 @@ def PrependItemTo[T](items: Iterable[T]|None, value: T) -> Generator[T]:
         The value followed by each item.
     """
     with GetIterationContext(items) as context:
-        for item in context.AsIterator():
+        for item in context:
             yield value
 
             yield item
@@ -344,14 +344,14 @@ def Select[TIn, TOut](items: Iterable[TIn]|None, converter: Converter[TIn, TOut]
 
 def SelectMany[TIn1, TIn2, TOut](items: Iterable[TIn1], converter: Converter[TIn1, Iterable[TIn2]], selector: Converter[TIn2, TOut]) -> Generator[TOut]:
     with GetIterationContext(items) as context:
-        for item in context.AsIterator():
+        for item in context:
             with GetIterationContext(converter(item)) as _context:
-                for _item in _context.AsIterator(): yield selector(_item)
+                for _item in _context: yield selector(_item)
 def SelectManyItems[TIn1, TIn2, TOut](items: Iterable[TIn1], converter: Converter[TIn1, Iterable[TIn2]], selector: Callable[[TIn1, TIn2], TOut]) -> Generator[TOut]:
     with GetIterationContext(items) as context:
-        for item in context.AsIterator():
+        for item in context:
             with GetIterationContext(converter(item)) as _context:
-                for _item in _context.AsIterator(): yield selector(item, _item)
+                for _item in _context: yield selector(item, _item)
 
 def WhereSelect[TIn, TOut](items: Iterable[TIn]|None, predicate: Predicate[TIn], converter: Converter[TIn, TOut]) -> Generator[TOut]:
     """
@@ -440,7 +440,7 @@ def IncludeWhile[T](items: Iterable[T]|None, predicate: Predicate[T]) -> Generat
         Items until the first one that doesn't match the predicate.
     """
     with GetIterationContext(items) as context:
-        for item in context.AsIterator():
+        for item in context:
             if predicate(item): yield item
             else: break
 def IncludeUntil[T](items: Iterable[T]|None, predicate: Predicate[T]) -> Generator[T]:
@@ -455,7 +455,7 @@ def IncludeUntil[T](items: Iterable[T]|None, predicate: Predicate[T]) -> Generat
         Items until the first one that matches the predicate.
     """
     with GetIterationContext(items) as context:
-        for item in context.AsIterator():
+        for item in context:
             if predicate(item): break
 
             yield item
@@ -472,7 +472,7 @@ def DoIncludeUntil[T](items: Iterable[T]|None, predicate: Predicate[T]) -> Gener
         Items until and including the first one that matches the predicate.
     """
     with GetIterationContext(items) as context:
-        for item in context.AsIterator():
+        for item in context:
             yield item
 
             if predicate(item): break
@@ -491,19 +491,19 @@ def DoIncludeWhile[T](items: Iterable[T]|None, predicate: Predicate[T]) -> Gener
 
 def IncludeWhileTrue[T](items: Iterable[T]|None, func: Function[bool]) -> Generator[T]:
     with GetIterationContext(items) as context:
-        for item in context.AsIterator():
+        for item in context:
             if func(): yield item
             else: break
 def IncludeUntilTrue[T](items: Iterable[T]|None, func: Function[bool]) -> Generator[T]:
     with GetIterationContext(items) as context:
-        for item in context.AsIterator():
+        for item in context:
             if func(): break
 
             yield item
 
 def DoIncludeUntilTrue[T](items: Iterable[T]|None, func: Function[bool]) -> Generator[T]:
     with GetIterationContext(items) as context:
-        for item in context.AsIterator():
+        for item in context:
             yield item
 
             if func(): break
@@ -521,7 +521,7 @@ def GetFirst[T](items: Iterable[T]) -> INullable[T]:
         INullable with first item if found or null value if empty.
     """
     with GetIterationContext(items) as context:
-        for item in context.AsIterator(): return GetNullable(item)
+        for item in context: return GetNullable(item)
 
     return GetNullValue()
 def TryGetFirst[T](items: Iterable[T]|None) -> INullable[T]|None:

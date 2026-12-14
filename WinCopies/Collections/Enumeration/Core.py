@@ -1,13 +1,13 @@
 from abc import abstractmethod
 from collections.abc import Iterable as SystemIterable, Iterator as SystemIterator, Sized, Collection, Sequence, Mapping
 from types import TracebackType
-from typing import overload, final, Any, NoReturn, Self
+from typing import overload, final, Any, NoReturn
 
 from WinCopies import IInterface, IContextManager, Abstract
 from WinCopies.Collections import Generator as _Generator
 from WinCopies.Collections.Abstraction import CreateCountable
 from WinCopies.Collections.Core import ICountable
-from WinCopies.Collections.Enumeration import IterationState, IterationResult, IterationData, EnumerationAbortReason, IIterationStatus, IEnumerable as _IEnumerable, IIterationContext, IterationStatus, GetIterationInactiveError, GetNoDataEnumerationStatus, GetIterationContext
+from WinCopies.Collections.Enumeration import IterationState, IterationResult, IterationData, EnumerationAbortReason, IIterationStatus, IEnumerable as _IEnumerable, IStepMover, IIterationContext, IterationContext as _IterationContext, IterationStatus, EnumerationContext, GetIterationInactiveError, GetNoDataEnumerationStatus, GetIterationContext
 from WinCopies.Collections.Enumeration.Notification import INotifyCallback, IInvalidationNotifier, IInvalidationNotifierProvider, InvalidationNotifier
 from WinCopies.Collections.Generation import IRemovable
 from WinCopies.Collections.Registry import IObjectRegistrar
@@ -120,7 +120,7 @@ class IInvalidatableEnumeratorBase(IEnumeratorBase):
     def Register(self, registry: IObjectRegistrar[IInvalidatable]) -> None:
         ...
 
-class IEnumerator[T](IEnumeratorBase, IIterationContext[T]):
+class IEnumerator[T](IEnumeratorBase, IIterationContext[T], IStepMover[T]):
     def __init__(self) -> None: super().__init__()
 
     @final
@@ -145,18 +145,11 @@ class IEnumerator[T](IEnumeratorBase, IIterationContext[T]):
 class IInvalidatableEnumerator[T](IEnumerator[T], IInvalidatableEnumeratorBase):
     def __init__(self) -> None: super().__init__()
 
-class IteratorBase[T](SystemIterator[T], IEnumerator[T]):
+class IterationContext[T](SystemIterator[T], IEnumerator[T]):
     def __init__(self) -> None: super().__init__()
-    
-    @final
-    def __next__(self) -> T:
-        return self.GetNext()
-    
-    @final
-    def AsIterator(self) -> SystemIterator[T]: return self
-    
-    @final
-    def __iter__(self) -> Self: return self
+
+class IteratorBase[T](EnumerationContext[T], IterationContext[T]):
+    def __init__(self) -> None: super().__init__()
 
 class IEnumerableAbstract(IInterface):
     def __init__(self) -> None: super().__init__()
@@ -176,14 +169,14 @@ class IEnumerableBase[T](_IEnumerable[T], IEnumerableAbstract):
 class IEnumerable[T](IEnumerableBase[T]):
     def __init__(self) -> None: super().__init__()
 
-    def GetIterationContext(self) -> IIterationContext[T]:
+    def GetIterationContext(self) -> _IterationContext[T]:
         """
         Gets the enumerator of this object as its iteration context. A collection backed by a Python container or generator overrides this method to give a context over it, without building an enumerator.
 
         Returns:
             The enumerator of this object, which the exit of the with statement stops.
         """
-        return self.GetEnumerator()
+        return self.GetEnumerator().AsIterationContext()
     
     @abstractmethod
     def AsIterable(self) -> SystemIterable[T]:
@@ -222,8 +215,7 @@ class _IterableBase[T](IInterface):
 class Enumerable[T](_SystemIterable[T], _IterableBase[T]):
     def __init__(self) -> None: super().__init__()
     
-    def _TryGetIterator(self) -> SystemIterator[T]|None:
-        return self.GetEnumerator().AsIterator()
+    def _TryGetIterator(self) -> SystemIterator[T]|None: return self.GetEnumerator().AsIterator()
     
     @final
     def __iter__(self) -> SystemIterator[T]: return GetIterator(self._TryGetIterator())
@@ -272,7 +264,7 @@ class _EmptyEnumerable[T](_SystemIterable[T]):
     
     def TryGetEnumerator(self) -> None: return None
 
-    def GetIterationContext(self) -> IIterationContext[T]: return GetIterationContext(None)
+    def GetIterationContext(self) -> _IterationContext[T]: return GetIterationContext(None)
     
     def __iter__(self) -> SystemIterator[T]: return GetEmptyEnumerator().AsIterator() # pyright: ignore[reportUnknownVariableType]
 
@@ -875,7 +867,7 @@ class _Iterable[T](_IterableBase[T]):
     def _TryGetIterator(self) -> SystemIterator[T]: return iter(self._GetIterable())
 
     @final
-    def GetIterationContext(self) -> IIterationContext[T]: return GetIterationContext(self._GetIterable())
+    def GetIterationContext(self) -> _IterationContext[T]: return GetIterationContext(self._GetIterable())
 
 class IterableAbstract[TItem, TIterable](Enumerable[TItem], _IterableBase[TItem]):
     def __init__(self) -> None: super().__init__()
@@ -938,7 +930,7 @@ class GeneratorBase[T](Abstract, IterableBase[T]):
     def _TryGetIterator(self) -> _Generator[T]|None: ...
 
     @final
-    def GetIterationContext(self) -> IIterationContext[T]: return GetIterationContext(self._TryGetIterator(), True)
+    def GetIterationContext(self) -> _IterationContext[T]: return GetIterationContext(self._TryGetIterator(), True)
 class Generator[T](GeneratorBase[T]):
     """Provides the items of a generator that _TryGetIterator creates for each iteration, as GeneratorBase does, except that _TryGetIterator never returns None."""
 
@@ -965,7 +957,7 @@ class IteratorProvider[T](IteratorProviderBase[T]):
     def TryGetEnumerator(self) -> IEnumerator[T]|None: return AsEnumerator(self._TryGetIterator())
 
     @final
-    def GetIterationContext(self) -> IIterationContext[T]: return GetIterationContext(self._TryGetIterator(), True)
+    def GetIterationContext(self) -> _IterationContext[T]: return GetIterationContext(self._TryGetIterator(), True)
 class EnumeratorProvider[T](IteratorProviderBase[T]):
     def __init__(self, enumeratorProvider: Function[IEnumerator[T]|None]) -> None:
         super().__init__()

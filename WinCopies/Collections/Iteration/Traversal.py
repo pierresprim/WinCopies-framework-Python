@@ -26,7 +26,7 @@ def Loop[T](items: Iterable[T]|None, action: Method[T]) -> bool|None:
     item: object = _NONE
 
     with GetIterationContext(items) as context:
-        for item in context.AsIterator(): action(item)
+        for item in context: action(item)
 
     return item is not _NONE
 
@@ -46,7 +46,7 @@ def Enumerate[T](items: Iterable[T]|None) -> DualResult[Iterator[T], Function[bo
         nonlocal item
 
         with GetIterationContext(items) as context:
-            for item in context.AsIterator(): yield item
+            for item in context: yield item
 
     return CreateDualResult(loop(), lambda: item is not _NONE)
 
@@ -66,7 +66,7 @@ def Iterate[T](items: Iterable[T]|None, action: Method[Iterable[T]], firstAction
                 nonlocal item
 
                 with GetIterationContext(items) as context:
-                    for item in context.AsIterator(): yield item
+                    for item in context: yield item
 
             action(loop())
 
@@ -160,7 +160,7 @@ def ForEachItemUntil[T](items: Iterable[T]|None, predicate: Predicate[T], safe: 
         item: object = _NONE
 
         with GetIterationContext(items) as context:
-            for item in context.AsIterator():
+            for item in context:
                 if predicate(item): return True
         
         return None if item is _NONE else False

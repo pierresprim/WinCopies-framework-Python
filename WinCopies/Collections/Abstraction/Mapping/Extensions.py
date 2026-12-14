@@ -101,7 +101,7 @@ class _OrderedSetList[T: HashableProtocol](Abstract, MutableList[T], CollectionA
         seen: MutableSet[T] = MakeSet()
 
         with items.GetIterationContext() as context:
-            for item in context.AsIterator():
+            for item in context:
                 if cannotSetRange(item in seen, ThrowRepeatedItemError): return False
 
                 seen.add(item)
@@ -357,7 +357,7 @@ class OrderedSet[T: HashableProtocol](CountableEnumerable[T], IOrderedSet[T]):
         # caller gives twice, which is not an item the set already held.
         if items is not None:
             with GetIterationContext(items) as context:
-                for item in context.AsIterator():
+                for item in context:
                     if not self.TryAdd(item): ThrowRepeatedItemError(item)
     
     @final

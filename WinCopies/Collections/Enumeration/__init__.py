@@ -4,15 +4,17 @@ from abc import abstractmethod
 from collections.abc import Iterable, Iterator, Generator as _Generator
 from enum import Flag, auto
 from types import TracebackType
-from typing import final, Any, NoReturn
+from typing import final, Any, NoReturn, Self
 
 from WinCopies import IInterface, IContextManager, Abstract
 from WinCopies.Collections import Generator
 from WinCopies.Collections.Util import _Outside # pyright: ignore[reportPrivateUsage]
 from WinCopies.Enum import AddFlag, HasFlag
 from WinCopies.Typing import InvalidOperationError
+from WinCopies.Typing.Delegate import Method, IFunction, ValueFunctionUpdater
 from WinCopies.Typing.Discard import InvalidatedError, BrokenObjectError
 from WinCopies.Typing.Enum import IntEnum
+from WinCopies.Typing.Generic import GenericConstraint, IGenericConstraintImplementation
 
 def GetIterationInactiveError() -> InvalidOperationError:
     return InvalidOperationError("Iteration is not active.")
@@ -237,6 +239,13 @@ __noData: IIterationStatus = _NoData()
 def GetNoDataEnumerationStatus() -> IIterationStatus:
     return __noData
 
+class IStepMover[T](IInterface):
+    def __init__(self) -> None: super().__init__()
+
+    @abstractmethod
+    def GetNext(self) -> T:
+        ...
+
 class IIterationContext[T](IContextManager):
     """Provides an iterator over items, within a with statement whose exit ends what the context started."""
 
@@ -250,38 +259,84 @@ class IIterationContext[T](IContextManager):
         Returns:
             An iterator over the items."""
         ...
+    @abstractmethod
+    def AsIterationContext(self) -> IterationContext[T]:
+        ...
+class IterationContext[T](Abstract, Iterator[T], IIterationContext[T]):
+    def __init__(self) -> None: super().__init__()
+
+    @final
+    def AsIterator(self) -> Iterator[T]: return self
+    @final
+    def AsIterationContext(self) -> IterationContext[T]: return self
+class EnumerationContext[T](IterationContext[T], IStepMover[T]):
+    def __init__(self) -> None: super().__init__()
+    
+    @final
+    def __next__(self) -> T: return self.GetNext()
+    @final
+    def __iter__(self) -> Self: return self
+
+class _IterationContextUpdater[T](ValueFunctionUpdater[Iterator[T]]):
+    def __init__(self, items: Iterable[T], updater: Method[IFunction[Iterator[T]]]) -> None:
+        super().__init__(updater)
+
+        self.__items: Iterable[T] = items
+
+    def _GetValue(self) -> Iterator[T]: return iter(self.__items)
+class _GenerationContextUpdater[T](ValueFunctionUpdater[Generator[T]]):
+    def __init__(self, items: Generator[T], updater: Method[IFunction[Generator[T]]]) -> None:
+        super().__init__(updater)
+
+        self.__items: Generator[T] = items
+
+    def _GetValue(self) -> Generator[T]: return iter(self.__items)
+
+class _IterationContextBase[TItem, TIterable, TIterator](IterationContext[TItem], GenericConstraint[TIterator, Iterator[TItem]]):
+    def __init__(self, items: TIterable) -> None:
+        def update(func: IFunction[TIterator]) -> None: self.__items = func
+        
+        super().__init__()
+
+        self.__items: IFunction[TIterator] = self._CreateUpdater(items, update) # type: ignore[no-redef]
+
+    @abstractmethod
+    def _CreateUpdater(self, items: TIterable, updater: Method[IFunction[TIterator]]) -> IFunction[TIterator]:
+        ...
+
+    @final
+    def _GetContainer(self) -> TIterator: return self.__items()
+
+    @final
+    def __iter__(self) -> Iterator[TItem]: return self._GetInnerContainer()
+    @final
+    def __next__(self) -> TItem: return next(self._GetInnerContainer())
 
 @final
-class _IterationContext[T](Abstract, IIterationContext[T]):
+class _IterationContext[T](_IterationContextBase[T, Iterable[T], Iterator[T]], IGenericConstraintImplementation[Iterator[T]]):
     """
     Provides an iterator over a Python iterable. The exit of a with statement does nothing to it, so that an iterator that the caller passed is neither closed nor stopped, and stays to the caller.
 
     Args:
         items: The iterable to iterate over.
     """
-    def __init__(self, items: Iterable[T]) -> None:
-        super().__init__()
+    def __init__(self, items: Iterable[T]) -> None: super().__init__(items)
 
-        self.__items: Iterable[T] = items
-
-    def AsIterator(self) -> Iterator[T]: return iter(self.__items)
+    def _CreateUpdater(self, items: Iterable[T], updater: Method[IFunction[Iterator[T]]]) -> IFunction[Iterator[T]]: return _IterationContextUpdater[T](items, updater)
 @final
-class _GenerationContext[T](Abstract, IIterationContext[T]):
+class _GenerationContext[T](_IterationContextBase[T, Generator[T], Generator[T]], IGenericConstraintImplementation[Generator[T]]):
     """
     Provides the iterator of a generator that the caller created for this iteration. The exit of a with statement closes the generator, which runs its finally clauses and the exits of its own with statements, so that an enumerator that it holds is stopped at once.
 
     Args:
         items: The generator to iterate over.
     """
-    def __init__(self, items: Generator[T]) -> None:
-        super().__init__()
+    def __init__(self, items: Generator[T]) -> None: super().__init__(items)
 
-        self.__items: Generator[T] = items
-
-    def AsIterator(self) -> Iterator[T]: return iter(self.__items)
+    def _CreateUpdater(self, items: Generator[T], updater: Method[IFunction[Generator[T]]]) -> IFunction[Generator[T]]: return _GenerationContextUpdater[T](items, updater)
 
     def _OnExiting(self, excType: type[Exception]|None, exc: Exception|None, traceback: TracebackType|None) -> bool|None:
-        self.__items.close()
+        self._GetContainer().close()
 
         return super()._OnExiting(excType, exc, traceback)
 
@@ -291,7 +346,7 @@ class IEnumerable[T](IInterface):
     def __init__(self) -> None: super().__init__()
 
     @abstractmethod
-    def GetIterationContext(self) -> IIterationContext[T]:
+    def GetIterationContext(self) -> IterationContext[T]:
         """
         Gets an iteration context over the items of this object.
 
@@ -300,28 +355,28 @@ class IEnumerable[T](IInterface):
         ...
 
 @final
-class _EmptyIterationContext[T](Abstract, Iterator[T], IIterationContext[T]):
+class _EmptyIterationContext[T](IterationContext[T]):
     """Provides an iterator over no items. It is its own iterator and has no state, so that a single instance serves every with statement, nested ones included."""
 
     def __init__(self) -> None: super().__init__()
 
-    def AsIterator(self) -> Iterator[T]: return self
+    def __iter__(self) -> Iterator[T]: return self
 
     def __next__(self) -> T: raise StopIteration()
 
 __emptyIterationContext: _EmptyIterationContext[Any] = _EmptyIterationContext[Any]()
 
-def _GetEmptyIterationContext[T]() -> IIterationContext[T]: # pyright: ignore[reportInvalidTypeVarUse]
+def _GetEmptyIterationContext[T]() -> IterationContext[T]: # pyright: ignore[reportInvalidTypeVarUse]
     return __emptyIterationContext
 
-def _GetIterationContext[T](items: IEnumerable[T]|Iterable[T], disposeGenerator: bool = False) -> IIterationContext[T]:
+def _GetIterationContext[T](items: IEnumerable[T]|Iterable[T], disposeGenerator: bool = False) -> IterationContext[T]:
     match items:
         case IEnumerable(): return items.GetIterationContext()
         case _Generator() if disposeGenerator: return _GenerationContext[T](items)
         
         case _: return _IterationContext[T](items)
 
-def TryGetIterationContext[T](items: IEnumerable[T]|Iterable[T]|None, disposeGenerator: bool = False) -> IIterationContext[T]|None:
+def TryGetIterationContext[T](items: IEnumerable[T]|Iterable[T]|None, disposeGenerator: bool = False) -> IterationContext[T]|None:
     """
     Gets an iteration context over the given items, as GetIterationContext does, or None for None.
 
@@ -333,7 +388,7 @@ def TryGetIterationContext[T](items: IEnumerable[T]|Iterable[T]|None, disposeGen
         An iteration context over the items, or None if items is None.
     """
     return None if items is None else _GetIterationContext(items, disposeGenerator)
-def GetIterationContext[T](items: IEnumerable[T]|Iterable[T]|None, disposeGenerator: bool = False) -> IIterationContext[T]:
+def GetIterationContext[T](items: IEnumerable[T]|Iterable[T]|None, disposeGenerator: bool = False) -> IterationContext[T]:
     """
     Gets an iteration context over the given items, to iterate over them within a with statement.
 

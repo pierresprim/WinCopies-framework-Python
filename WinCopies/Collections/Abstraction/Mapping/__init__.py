@@ -5,7 +5,7 @@ from collections.abc import Iterable, Iterator as _Iterator, Collection, Mutable
 from typing import overload, final, Callable
 
 from WinCopies import Abstract
-from WinCopies.Collections.Enumeration import IIterationContext, GetIterationContext
+from WinCopies.Collections.Enumeration import IterationContext, GetIterationContext
 from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumerator, CountableEnumerable, EnumeratorBase, Iterator, AsEnumerator
 from WinCopies.Collections.Extensions.Mapping import ISet, IDictionary, Set as _Set, Dictionary as _Dictionary
 from WinCopies.Collections.Iteration import GetFirstItemExclusive
@@ -59,11 +59,7 @@ class Set[T: HashableProtocol](_Set[T]):
 
         if not _items.HasItems(): return False
 
-        if HasDuplicate(_items.AsIterable()): return None
-
-        with _items.GetIterationContext() as enumerator:
-            for item in enumerator.AsIterator():
-                if self.Contains(item): return None
+        if HasDuplicate(_items.AsIterable()) or Any(_items, self.Contains): return None
         
         self._GetItems().update(_items.AsGenerator())
     
@@ -187,7 +183,7 @@ class Dictionary[TKey: HashableProtocol, TValue](_Dictionary[TKey, TValue]):
         def _GetInnerDictionary(self) -> MutableMapping[_TKey, _TValue]: return self._GetDictionary()._GetDictionary()
 
         @final
-        def GetIterationContext(self) -> IIterationContext[_TItem]: return GetIterationContext(self._TryGetIterator())
+        def GetIterationContext(self) -> IterationContext[_TItem]: return GetIterationContext(self._TryGetIterator())
     
     @final
     class _KeyEnumerable[_TKey: HashableProtocol, _TValue](_Enumerable[_TKey, _TValue, _TKey]):

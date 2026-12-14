@@ -172,7 +172,7 @@ def SetValues[T](lst: IList[T], key: slice, values: Iterable[T]|ICountableEnumer
         validateSpan(indices, items, _length)
 
         with GetIterationContext(_items) as context:
-            for item in context.AsIterator():
+            for item in context:
                 lst.SetAt(i, item)
                 
                 i += s
@@ -211,7 +211,7 @@ def RemoveValues[T](lst: IListBase[T], key: slice) -> None:
 
     else:
         with CreateEnumerableStack(range(i, l, s)).GetIterationContext() as indices:
-            for index in indices.AsIterator(): lst.RemoveAt(index)
+            for index in indices: lst.RemoveAt(index)
 def RemoveItems[T](lst: IListBase[T], index: SupportsIndex|slice) -> None:
     if isinstance(index, SupportsIndex): lst.RemoveAt(GetSequenceIndex(index, lst.GetCount()))
     else: RemoveValues(lst, index)

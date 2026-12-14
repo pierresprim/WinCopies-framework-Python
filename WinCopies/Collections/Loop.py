@@ -176,7 +176,7 @@ def ForEachUntilTrue[T](items: Iterable[T]|None, action: IndexedValueComparison[
     i: int = -1
 
     with GetIterationContext(items) as context:
-        for item in context.AsIterator():
+        for item in context:
             i += 1
 
             if action(i, item): return CreateDualValueBool(i, False)
@@ -242,7 +242,7 @@ def TryDoForEach[T](items: Iterable[T]|None, action: IndexedValueAction[T]) -> i
     i: int = -1
 
     with GetIterationContext(items) as context:
-        for item in context.AsIterator():
+        for item in context:
             i += 1
 
             action(i, item)
@@ -521,7 +521,7 @@ def ScanItems[T](items: Iterable[T]|None, predicate: Predicate[T], action: Metho
     func = init
 
     with GetIterationContext(items) as context:
-        for entry in context.AsIterator(): func(entry)
+        for entry in context: func(entry)
     
     return result
 

@@ -83,7 +83,7 @@ def SetOrderedValues[T: HashableProtocol](lst: IList[T], s: set[T], key: slice, 
     # Two causes, so two messages: one refusal that cannot say which of the two it is would
     # be no better than no message at all.
     with GetIterationContext(items) as context:
-        for item in context.AsIterator():
+        for item in context:
             if not seen.TryAdd(item): ThrowRepeatedItemError(item)
             if __Conflicts(s, item, oldSet): ThrowDuplicateItemError(item)
 
@@ -112,7 +112,7 @@ def SetOrderedValues[T: HashableProtocol](lst: IList[T], s: set[T], key: slice, 
         j: int = start
 
         with GetIterationContext(items) as context:
-            for item in context.AsIterator():
+            for item in context:
                 lst.SetAt(j, item)
 
                 j += step

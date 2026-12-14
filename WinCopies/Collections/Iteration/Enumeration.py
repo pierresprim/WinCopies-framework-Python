@@ -9,7 +9,7 @@ from WinCopies import IInterface, Abstract
 from WinCopies.Bool import BooleanableEnum, NullableBoolean
 from WinCopies.Collections import Generator
 from WinCopies.Collections.Core import IReadOnlyIndexable
-from WinCopies.Collections.Enumeration import IIterationContext, GetIterationContext
+from WinCopies.Collections.Enumeration import IterationContext, GetIterationContext
 from WinCopies.Collections.Enumeration.Core import IEnumerable, IEnumerator, ICountableEnumerable, AsIterable, AsEnumerable, AsEnumerator
 from WinCopies.Collections.Iteration import Concatenate, Select, Include, IterateWith
 from WinCopies.Collections.Util import MakeGenerator
@@ -68,7 +68,7 @@ def ExcludeUntil[T](items: Iterable[T]|None, predicate: Predicate[T]) -> Generat
         Items starting from the first one that matches the predicate.
     """
     with GetIterationContext(items) as context:
-        for item in (items := context.AsIterator()):
+        for item in (items := context):
             if predicate(item):
                 yield item
 
@@ -94,11 +94,11 @@ def _AnyValue[T](items: ICountableEnumerable[T]) -> bool: return _Any(items.GetC
 def _AnyItem[T](items: Collection[T]) -> bool: return _Any(len(items))
 
 @overload
-def _Parse[TIn, TOut](items: ICountableEnumerable[TIn]|Collection[TIn]|Iterable[TIn], predicate: Predicate[TOut], selector: Converter[Iterable[TIn], Iterable[TOut]], itemSelector: None) -> bool: ...
+def _Parse[TIn, TOut](items: ICountableEnumerable[TIn]|IEnumerable[TIn]|Collection[TIn]|Iterable[TIn], predicate: Predicate[TOut], selector: Converter[Iterable[TIn], Iterable[TOut]], itemSelector: None) -> bool: ...
 @overload
-def _Parse[TIn, TOut](items: ICountableEnumerable[TIn]|Collection[TIn]|Iterable[TIn], predicate: Predicate[TOut], selector: Converter[Iterable[TIn], Iterable[TOut]], itemSelector: Converter[TIn, TOut]) -> int: ...
+def _Parse[TIn, TOut](items: ICountableEnumerable[TIn]|IEnumerable[TIn]|Collection[TIn]|Iterable[TIn], predicate: Predicate[TOut], selector: Converter[Iterable[TIn], Iterable[TOut]], itemSelector: Converter[TIn, TOut]) -> int: ...
 
-def _Parse[TIn, TOut](items: ICountableEnumerable[TIn]|Collection[TIn]|Iterable[TIn], predicate: Predicate[TOut], selector: Converter[Iterable[TIn], Iterable[TOut]], itemSelector: Converter[TIn, TOut]|None) -> bool|int:
+def _Parse[TIn, TOut](items: ICountableEnumerable[TIn]|IEnumerable[TIn]|Collection[TIn]|Iterable[TIn], predicate: Predicate[TOut], selector: Converter[Iterable[TIn], Iterable[TOut]], itemSelector: Converter[TIn, TOut]|None) -> bool|int:
     def parse() -> bool:
         def parse(items: Iterable[TIn], predicate: Predicate[TOut]) -> bool:
             for _ in Include(selector(items), predicate): return True
@@ -109,6 +109,7 @@ def _Parse[TIn, TOut](items: ICountableEnumerable[TIn]|Collection[TIn]|Iterable[
             case ICountableEnumerable(): return _AnyValue(items) and parse(items.AsIterable(), predicate)
             case Collection(): return _AnyItem(items) and parse(items, predicate)
             
+            case IEnumerable(): return parse(items.AsIterable(), predicate)
             case Iterable(): return parse(items, predicate)
     def _count(itemSelector: Converter[TIn, TOut]) -> int:
         def getFirst(items: IReadOnlyIndexable[TIn]) -> TIn: return items.GetAt(0)
@@ -126,18 +127,19 @@ def _Parse[TIn, TOut](items: ICountableEnumerable[TIn]|Collection[TIn]|Iterable[
             case ICountableEnumerable(): return (check(getFirst(items)) if items.GetCount() == 1 and isinstance(items, IReadOnlyIndexable) else count(items.AsIterable(), predicate)) if _AnyValue(items) else 0
             case Collection(): return (check(items[0]) if len(items) == 1 and isinstance(items, Sequence) else count(items, predicate)) if _AnyItem(items) else 0
             
+            case IEnumerable(): return count(items.AsIterable(), predicate)
             case Iterable(): return count(items, predicate)
 
     return parse() if itemSelector is None else _count(itemSelector)
 
 @overload
-def Any[T](items: ICountableEnumerable[T]|Collection[T]|Iterable[T], predicate: Predicate[T]|None = None) -> bool: ...
+def Any[T](items: ICountableEnumerable[T]|IEnumerable[T]|Collection[T]|Iterable[T], predicate: Predicate[T]|None = None) -> bool: ...
 @overload
 def Any[T](items: None, predicate: Predicate[T]|None = None) -> None: ...
 @overload
-def Any[T](items: ICountableEnumerable[T]|Collection[T]|Iterable[T]|None, predicate: Predicate[T]|None = None) -> bool|None: ...
+def Any[T](items: ICountableEnumerable[T]|IEnumerable[T]|Collection[T]|Iterable[T]|None, predicate: Predicate[T]|None = None) -> bool|None: ...
 
-def Any[T](items: ICountableEnumerable[T]|Collection[T]|Iterable[T]|None, predicate: Predicate[T]|None = None) -> bool|None:
+def Any[T](items: ICountableEnumerable[T]|IEnumerable[T]|Collection[T]|Iterable[T]|None, predicate: Predicate[T]|None = None) -> bool|None:
     """
     Checks if an iterable contains any items.
 
@@ -149,6 +151,12 @@ def Any[T](items: ICountableEnumerable[T]|Collection[T]|Iterable[T]|None, predic
         - True: any items exist,
         - False: otherwise.
     """
+    def iterate(iterationContext: IterationContext[T]) -> bool:
+        with iterationContext as context:
+            for _ in context: return True
+
+        return False
+    
     if items is None: return None
 
     if predicate is None:
@@ -156,104 +164,101 @@ def Any[T](items: ICountableEnumerable[T]|Collection[T]|Iterable[T]|None, predic
             case ICountableEnumerable(): return _AnyValue(items)
             case Collection(): return _AnyItem(items)
             
-            case Iterable():
-                with GetIterationContext(items) as context:
-                    for _ in context.AsIterator(): return True
-
-                return False
+            case IEnumerable(): return iterate(items.GetIterationContext())
+            case Iterable(): return iterate(GetIterationContext(items))
     
     return _Parse(items, predicate, Self, None)
-def CheckIfAny[T](items: ICountableEnumerable[T]|Collection[T]|Iterable[T]|None, predicate: Predicate[T]|None = None) -> bool:
+def CheckIfAny[T](items: ICountableEnumerable[T]|IEnumerable[T]|Collection[T]|Iterable[T]|None, predicate: Predicate[T]|None = None) -> bool:
     return Any(items, predicate) is True
 
 @overload
-def AnyItem[T](items: ICountableEnumerable[T]|Collection[T]|Iterable[T], item: T, predicate: EqualityComparison[T]|None = None) -> bool: ...
+def AnyItem[T](items: ICountableEnumerable[T]|IEnumerable[T]|Collection[T]|Iterable[T], item: T, predicate: EqualityComparison[T]|None = None) -> bool: ...
 @overload
 def AnyItem[T](items: None, item: T, predicate: EqualityComparison[T]|None = None) -> None: ...
 @overload
-def AnyItem[T](items: ICountableEnumerable[T]|Collection[T]|Iterable[T]|None, item: T, predicate: EqualityComparison[T]|None = None) -> bool|None: ...
+def AnyItem[T](items: ICountableEnumerable[T]|IEnumerable[T]|Collection[T]|Iterable[T]|None, item: T, predicate: EqualityComparison[T]|None = None) -> bool|None: ...
 
-def AnyItem[T](items: ICountableEnumerable[T]|Collection[T]|Iterable[T]|None, item: T, predicate: EqualityComparison[T]|None = None) -> bool|None:
+def AnyItem[T](items: ICountableEnumerable[T]|IEnumerable[T]|Collection[T]|Iterable[T]|None, item: T, predicate: EqualityComparison[T]|None = None) -> bool|None:
     return None if items is None else Any(items, GetComparisonPredicate(item, predicate))
-def CheckIfAnyItem[T](items: ICountableEnumerable[T]|Collection[T]|Iterable[T]|None, item: T, predicate: EqualityComparison[T]|None = None) -> bool:
+def CheckIfAnyItem[T](items: ICountableEnumerable[T]|IEnumerable[T]|Collection[T]|Iterable[T]|None, item: T, predicate: EqualityComparison[T]|None = None) -> bool:
     return AnyItem(items, item, predicate) is True
 
 @overload
-def Contains[TIn, TOut](items: ICountableEnumerable[TIn]|Collection[TIn]|Iterable[TIn], selector: Converter[TIn, TOut], predicate: Predicate[TOut]) -> bool: ...
+def Contains[TIn, TOut](items: ICountableEnumerable[TIn]|IEnumerable[TIn]|Collection[TIn]|Iterable[TIn], selector: Converter[TIn, TOut], predicate: Predicate[TOut]) -> bool: ...
 @overload
 def Contains[TIn, TOut](items: None, selector: Converter[TIn, TOut], predicate: Predicate[TOut]) -> None: ...
 @overload
-def Contains[TIn, TOut](items: ICountableEnumerable[TIn]|Collection[TIn]|Iterable[TIn]|None, selector: Converter[TIn, TOut], predicate: Predicate[TOut]) -> bool|None: ...
+def Contains[TIn, TOut](items: ICountableEnumerable[TIn]|IEnumerable[TIn]|Collection[TIn]|Iterable[TIn]|None, selector: Converter[TIn, TOut], predicate: Predicate[TOut]) -> bool|None: ...
 
-def Contains[TIn, TOut](items: ICountableEnumerable[TIn]|Collection[TIn]|Iterable[TIn]|None, selector: Converter[TIn, TOut], predicate: Predicate[TOut]) -> bool|None:
+def Contains[TIn, TOut](items: ICountableEnumerable[TIn]|IEnumerable[TIn]|Collection[TIn]|Iterable[TIn]|None, selector: Converter[TIn, TOut], predicate: Predicate[TOut]) -> bool|None:
     return None if items is None else _Parse(items, predicate, lambda items: Select(items, selector), None)
 def CheckIfContains[TIn, TOut](items: ICountableEnumerable[TIn]|Collection[TIn]|Iterable[TIn]|None, selector: Converter[TIn, TOut], predicate: Predicate[TOut]) -> bool:
     return Contains(items, selector, predicate) is True
 
 @overload
-def ContainsItem[TIn, TOut](items: ICountableEnumerable[TIn]|Collection[TIn]|Iterable[TIn], item: TOut, selector: Converter[TIn, TOut], predicate: EqualityComparison[TOut]|None = None) -> bool: ...
+def ContainsItem[TIn, TOut](items: ICountableEnumerable[TIn]|IEnumerable[TIn]|Collection[TIn]|Iterable[TIn], item: TOut, selector: Converter[TIn, TOut], predicate: EqualityComparison[TOut]|None = None) -> bool: ...
 @overload
 def ContainsItem[TIn, TOut](items: None, item: TOut, selector: Converter[TIn, TOut], predicate: EqualityComparison[TOut]|None = None) -> None: ...
 @overload
-def ContainsItem[TIn, TOut](items: ICountableEnumerable[TIn]|Collection[TIn]|Iterable[TIn]|None, item: TOut, selector: Converter[TIn, TOut], predicate: EqualityComparison[TOut]|None = None) -> bool|None: ...
+def ContainsItem[TIn, TOut](items: ICountableEnumerable[TIn]|IEnumerable[TIn]|Collection[TIn]|Iterable[TIn]|None, item: TOut, selector: Converter[TIn, TOut], predicate: EqualityComparison[TOut]|None = None) -> bool|None: ...
 
-def ContainsItem[TIn, TOut](items: ICountableEnumerable[TIn]|Collection[TIn]|Iterable[TIn]|None, item: TOut, selector: Converter[TIn, TOut], predicate: EqualityComparison[TOut]|None = None) -> bool|None:
+def ContainsItem[TIn, TOut](items: ICountableEnumerable[TIn]|IEnumerable[TIn]|Collection[TIn]|Iterable[TIn]|None, item: TOut, selector: Converter[TIn, TOut], predicate: EqualityComparison[TOut]|None = None) -> bool|None:
     return None if items is None else Contains(items, selector, GetComparisonPredicate(item, predicate))
-def CheckIfContainsItem[TIn, TOut](items: ICountableEnumerable[TIn]|Collection[TIn]|Iterable[TIn]|None, item: TOut, selector: Converter[TIn, TOut], predicate: EqualityComparison[TOut]|None = None) -> bool:
+def CheckIfContainsItem[TIn, TOut](items: ICountableEnumerable[TIn]|IEnumerable[TIn]|Collection[TIn]|Iterable[TIn]|None, item: TOut, selector: Converter[TIn, TOut], predicate: EqualityComparison[TOut]|None = None) -> bool:
     return ContainsItem(items, item, selector, predicate) is True
 
 @overload
-def TryCount[T](items: ICountableEnumerable[T]|Collection[T]|Iterable[T], predicate: Predicate[T]) -> int: ...
+def TryCount[T](items: ICountableEnumerable[T]|IEnumerable[T]|Collection[T]|Iterable[T], predicate: Predicate[T]) -> int: ...
 @overload
 def TryCount[T](items: None, predicate: Predicate[T]) -> None: ...
 @overload
-def TryCount[T](items: ICountableEnumerable[T]|Collection[T]|Iterable[T]|None, predicate: Predicate[T]) -> int|None: ...
+def TryCount[T](items: ICountableEnumerable[T]|IEnumerable[T]|Collection[T]|Iterable[T]|None, predicate: Predicate[T]) -> int|None: ...
 
-def TryCount[T](items: ICountableEnumerable[T]|Collection[T]|Iterable[T]|None, predicate: Predicate[T]) -> int|None:
+def TryCount[T](items: ICountableEnumerable[T]|IEnumerable[T]|Collection[T]|Iterable[T]|None, predicate: Predicate[T]) -> int|None:
     return None if items is None else _Parse(items, predicate, Self, cast(Selector[T], Self))
-def Count[T](items: ICountableEnumerable[T]|Collection[T]|Iterable[T]|None, predicate: Predicate[T]) -> int:
+def Count[T](items: ICountableEnumerable[T]|IEnumerable[T]|Collection[T]|Iterable[T]|None, predicate: Predicate[T]) -> int:
     result: int|None = TryCount(items, predicate)
 
     return 0 if result is None else result
 
 @overload
-def TryCountItems[T](items: ICountableEnumerable[T]|Collection[T]|Iterable[T], item: T, predicate: EqualityComparison[T]|None = None) -> int: ...
+def TryCountItems[T](items: ICountableEnumerable[T]|IEnumerable[T]|Collection[T]|Iterable[T], item: T, predicate: EqualityComparison[T]|None = None) -> int: ...
 @overload
 def TryCountItems[T](items: None, item: T, predicate: EqualityComparison[T]|None = None) -> None: ...
 @overload
-def TryCountItems[T](items: ICountableEnumerable[T]|Collection[T]|Iterable[T]|None, item: T, predicate: EqualityComparison[T]|None = None) -> int|None: ...
+def TryCountItems[T](items: ICountableEnumerable[T]|IEnumerable[T]|Collection[T]|Iterable[T]|None, item: T, predicate: EqualityComparison[T]|None = None) -> int|None: ...
 
-def TryCountItems[T](items: ICountableEnumerable[T]|Collection[T]|Iterable[T]|None, item: T, predicate: EqualityComparison[T]|None = None) -> int|None:
+def TryCountItems[T](items: ICountableEnumerable[T]|IEnumerable[T]|Collection[T]|Iterable[T]|None, item: T, predicate: EqualityComparison[T]|None = None) -> int|None:
     return None if items is None else TryCount(items, GetComparisonPredicate(item, predicate))
-def CountItems[T](items: ICountableEnumerable[T]|Collection[T]|Iterable[T]|None, item: T, predicate: EqualityComparison[T]|None = None) -> int:
+def CountItems[T](items: ICountableEnumerable[T]|IEnumerable[T]|Collection[T]|Iterable[T]|None, item: T, predicate: EqualityComparison[T]|None = None) -> int:
     result: int|None = TryCountItems(items, item, predicate)
 
     return 0 if result is None else result
 
 @overload
-def TrySelectAndCount[TIn, TOut](items: ICountableEnumerable[TIn]|Collection[TIn]|Iterable[TIn], selector: Converter[TIn, TOut], predicate: Predicate[TOut]) -> int: ...
+def TrySelectAndCount[TIn, TOut](items: ICountableEnumerable[TIn]|IEnumerable[TIn]|Collection[TIn]|Iterable[TIn], selector: Converter[TIn, TOut], predicate: Predicate[TOut]) -> int: ...
 @overload
 def TrySelectAndCount[TIn, TOut](items: None, selector: Converter[TIn, TOut], predicate: Predicate[TOut]) -> None: ...
 @overload
-def TrySelectAndCount[TIn, TOut](items: ICountableEnumerable[TIn]|Collection[TIn]|Iterable[TIn]|None, selector: Converter[TIn, TOut], predicate: Predicate[TOut]) -> int|None: ...
+def TrySelectAndCount[TIn, TOut](items: ICountableEnumerable[TIn]|IEnumerable[TIn]|Collection[TIn]|Iterable[TIn]|None, selector: Converter[TIn, TOut], predicate: Predicate[TOut]) -> int|None: ...
 
-def TrySelectAndCount[TIn, TOut](items: ICountableEnumerable[TIn]|Collection[TIn]|Iterable[TIn]|None, selector: Converter[TIn, TOut], predicate: Predicate[TOut]) -> int|None:
+def TrySelectAndCount[TIn, TOut](items: ICountableEnumerable[TIn]|IEnumerable[TIn]|Collection[TIn]|Iterable[TIn]|None, selector: Converter[TIn, TOut], predicate: Predicate[TOut]) -> int|None:
     return None if items is None else _Parse(items, predicate, lambda items: Select(items, selector), selector)
-def SelectAndCount[TIn, TOut](items: ICountableEnumerable[TIn]|Collection[TIn]|Iterable[TIn]|None, selector: Converter[TIn, TOut], predicate: Predicate[TOut]) -> int:
+def SelectAndCount[TIn, TOut](items: ICountableEnumerable[TIn]|IEnumerable[TIn]|Collection[TIn]|Iterable[TIn]|None, selector: Converter[TIn, TOut], predicate: Predicate[TOut]) -> int:
     result: int|None = TrySelectAndCount(items, selector, predicate)
 
     return 0 if result is None else result
 
 @overload
-def TrySelectAndCountItems[TIn, TOut](items: ICountableEnumerable[TIn]|Collection[TIn]|Iterable[TIn], item: TOut, selector: Converter[TIn, TOut], predicate: EqualityComparison[TOut]|None = None) -> int: ...
+def TrySelectAndCountItems[TIn, TOut](items: ICountableEnumerable[TIn]|IEnumerable[TIn]|Collection[TIn]|Iterable[TIn], item: TOut, selector: Converter[TIn, TOut], predicate: EqualityComparison[TOut]|None = None) -> int: ...
 @overload
 def TrySelectAndCountItems[TIn, TOut](items: None, item: TOut, selector: Converter[TIn, TOut], predicate: EqualityComparison[TOut]|None = None) -> None: ...
 @overload
-def TrySelectAndCountItems[TIn, TOut](items: ICountableEnumerable[TIn]|Collection[TIn]|Iterable[TIn]|None, item: TOut, selector: Converter[TIn, TOut], predicate: EqualityComparison[TOut]|None = None) -> int|None: ...
+def TrySelectAndCountItems[TIn, TOut](items: ICountableEnumerable[TIn]|IEnumerable[TIn]|Collection[TIn]|Iterable[TIn]|None, item: TOut, selector: Converter[TIn, TOut], predicate: EqualityComparison[TOut]|None = None) -> int|None: ...
 
-def TrySelectAndCountItems[TIn, TOut](items: ICountableEnumerable[TIn]|Collection[TIn]|Iterable[TIn]|None, item: TOut, selector: Converter[TIn, TOut], predicate: EqualityComparison[TOut]|None = None) -> int|None:
+def TrySelectAndCountItems[TIn, TOut](items: ICountableEnumerable[TIn]|IEnumerable[TIn]|Collection[TIn]|Iterable[TIn]|None, item: TOut, selector: Converter[TIn, TOut], predicate: EqualityComparison[TOut]|None = None) -> int|None:
     return None if items is None else TrySelectAndCount(items, selector, GetComparisonPredicate(item, predicate))
-def SelectAndCountItems[TIn, TOut](items: ICountableEnumerable[TIn]|Collection[TIn]|Iterable[TIn]|None, item: TOut, selector: Converter[TIn, TOut], predicate: EqualityComparison[TOut]|None = None) -> int:
+def SelectAndCountItems[TIn, TOut](items: ICountableEnumerable[TIn]|IEnumerable[TIn]|Collection[TIn]|Iterable[TIn]|None, item: TOut, selector: Converter[TIn, TOut], predicate: EqualityComparison[TOut]|None = None) -> int:
     result: int|None = TrySelectAndCountItems(items, item, selector, predicate)
 
     return 0 if result is None else result
@@ -296,14 +301,14 @@ class _ZipInfo(Abstract, IInterface):
 
 def TryZip[T1, T2](x: Iterable[T1]|IEnumerable[T1]|None, y: Iterable[T2]|IEnumerable[T2]|None, info: Method[IZipInfo]|None = None) -> Generator[IKeyValuePair[T1, T2]]|None:
     def tryZip(x: Iterable[T1]|None, y: Iterable[T2]|IEnumerable[T2]) -> Generator[IKeyValuePair[T1, T2]]|None:
-        def _zip(context: IIterationContext[T2], y: IEnumerator[T2]) -> Generator[IKeyValuePair[T1, T2]]:
+        def _zip(context: IterationContext[T2], y: IEnumerator[T2]) -> Generator[IKeyValuePair[T1, T2]]:
             def zip(info: _ZipInfo|None) -> Generator[IKeyValuePair[T1, T2]]:
                 def setValue(value: bool|None) -> None:
                     if info is not None: info.SetValue(value)
 
                 with context:
                     with GetIterationContext(x) as _x:
-                        for item in _x.AsIterator():
+                        for item in _x:
                             if y.MoveNext(): yield CreateDualResult(item, y.GetCurrent())
                             
                             else:
@@ -321,7 +326,7 @@ def TryZip[T1, T2](x: Iterable[T1]|IEnumerable[T1]|None, y: Iterable[T2]|IEnumer
 
             return zip(_info)
         def zip(y: IEnumerator[T2]) -> Generator[IKeyValuePair[T1, T2]]:
-            return _zip(y, y)
+            return _zip(y.AsIterationContext(), y)
         
         match y:
             case Iterator(): return _zip(GetIterationContext(y), AsEnumerator(y))

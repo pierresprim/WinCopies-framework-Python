@@ -382,7 +382,7 @@ class SelectionQuery(SelectionQueryBase, NullableQuery[ISelectionQueryExecutionR
                 column: IKeyValuePair[IColumn, IFormattable]|None = None
                 
                 with _Enumerable(subqueries, queryBuilder).GetIterationContext() as queries:
-                    for query in queries.AsIterator():
+                    for query in queries:
                         if not self._PrevalidateQuery(query): return True # A subquery failed to validate; cancel query building.
                         
                         column = query.GetColumn()
@@ -393,7 +393,7 @@ class SelectionQuery(SelectionQueryBase, NullableQuery[ISelectionQueryExecutionR
             
             def addCases() -> None:
                 with self.GetCases().GetIterationContext() as cases:
-                    for case in cases.AsIterator(): case.Render(GetPrefixedSelectionQueryWriter(', ', queryBuilder))
+                    for case in cases: case.Render(GetPrefixedSelectionQueryWriter(', ', queryBuilder))
             
             queryBuilder.Write(f"SELECT {getColumns()}")
 

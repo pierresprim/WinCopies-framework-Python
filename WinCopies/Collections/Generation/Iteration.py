@@ -67,7 +67,7 @@ class IteratorBase[T](Abstract, IIterator[T]):
     @final
     def Include(self, predicate: Predicate[T]) -> GeneratorCollection[T]:
         with GetIterationContext(self._GetItems()) as context:
-            for item in context.AsIterator():
+            for item in context:
                 if predicate(item):
                     yield item
 
@@ -78,7 +78,7 @@ class IteratorBase[T](Abstract, IIterator[T]):
     @final
     def IncludeWhile(self, predicate: Predicate[T]) -> GeneratorCollection[T]:
         with GetIterationContext(self._GetItems()) as context:
-            for item in context.AsIterator():
+            for item in context:
                 if predicate(item):
                     yield item
 
@@ -88,7 +88,7 @@ class IteratorBase[T](Abstract, IIterator[T]):
     @final
     def IncludeUntil(self, predicate: Predicate[T]) -> GeneratorCollection[T]:
         with GetIterationContext(self._GetItems()) as context:
-            for item in context.AsIterator():
+            for item in context:
                 if predicate(item): break
 
                 yield item
@@ -98,7 +98,7 @@ class IteratorBase[T](Abstract, IIterator[T]):
     @final
     def DoIncludeUntil(self, predicate: Predicate[T]) -> GeneratorCollection[T]:
         with GetIterationContext(self._GetItems()) as context:
-            for item in context.AsIterator():
+            for item in context:
                 yield item
 
                 if self._ProcessItem(item) or predicate(item): break
@@ -146,7 +146,7 @@ class NullableIteratorBase[T](IteratorBase[T|None], INullableIterator[T]):
     @final
     def WhereNotNone(self) -> GeneratorCollection[T]:
         with GetIterationContext(self._GetItems()) as context:
-            for item in context.AsIterator():
+            for item in context:
                 if item is not None:
                     yield item
 
