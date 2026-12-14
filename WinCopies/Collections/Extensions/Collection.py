@@ -329,7 +329,7 @@ class ITupleBase[T](ITupleAbstract[T]):
         """
         Returns the view monitor through which AsImmutable gets the immutable view of this tuple, or None for a tuple that is its own immutable view.
 
-        An implementation returns None only for a tuple whose IsImmutable returns True, and which stays so for its whole lifetime. Otherwise AsImmutable raises NotSupportedError, which reveals an implementation error.
+        An implementation returns None only for a tuple whose IsImmutable returns True, and which stays so for its whole lifetime. Otherwise an AsImmutable that relies on this method, through GetImmutableView, raises NotSupportedError, which reveals an implementation error.
 
         Returns:
             - The view monitor of this tuple.
@@ -659,7 +659,7 @@ class ManagedTupleBase[TItem, TRegistryProvider, TMonitor](GenericManagedTuple[T
 
     Such a tuple has nothing to invalidate or revoke. It has no registries and no view monitor, TryGetCollectionMonitors returns None, its enumerators are not registered, and the tuples of the framework built on this class are then their own immutable view.
 
-    The decision is made once, in the constructor of this class, through IsImmutable. A derived type whose mutability depends on its own state sets that state before calling the constructor of its base, or IsImmutable raises AttributeError. A tuple immutable at its construction must stay so for its whole lifetime, or its AsImmutable raises NotSupportedError.
+    The decision is made once, in the constructor of this class, through IsImmutable. A derived type whose mutability depends on its own state sets that state before calling the constructor of its base, or IsImmutable raises AttributeError. A tuple immutable at its construction must stay so for its whole lifetime, or an AsImmutable that relies on its view monitor, through GetImmutableView, raises NotSupportedError.
     """
     def __init__(self) -> None:
         super().__init__()
