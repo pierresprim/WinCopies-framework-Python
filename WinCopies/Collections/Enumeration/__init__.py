@@ -11,7 +11,6 @@ from WinCopies.Collections import Generator
 from WinCopies.Collections.Util import _Outside # pyright: ignore[reportPrivateUsage]
 from WinCopies.Enum import AddFlag, HasFlag
 from WinCopies.Typing import InvalidOperationError
-from WinCopies.Typing.Delegate import Method, IFunction, ValueFunctionUpdater
 from WinCopies.Typing.Discard import InvalidatedError, BrokenObjectError
 from WinCopies.Typing.Enum import IntEnum
 from WinCopies.Typing.Generic import GenericConstraint, IGenericConstraintImplementation
@@ -277,35 +276,14 @@ class EnumerationContext[T](IterationContext[T], IStepMover[T]):
     @final
     def __iter__(self) -> Self: return self
 
-class _IterationContextUpdater[T](ValueFunctionUpdater[Iterator[T]]):
-    def __init__(self, items: Iterable[T], updater: Method[IFunction[Iterator[T]]]) -> None:
-        super().__init__(updater)
-
-        self.__items: Iterable[T] = items
-
-    def _GetValue(self) -> Iterator[T]: return iter(self.__items)
-class _GenerationContextUpdater[T](ValueFunctionUpdater[Generator[T]]):
-    def __init__(self, items: Generator[T], updater: Method[IFunction[Generator[T]]]) -> None:
-        super().__init__(updater)
-
-        self.__items: Generator[T] = items
-
-    def _GetValue(self) -> Generator[T]: return iter(self.__items)
-
-class _IterationContextBase[TItem, TIterable, TIterator](IterationContext[TItem], GenericConstraint[TIterator, Iterator[TItem]]):
-    def __init__(self, items: TIterable) -> None:
-        def update(func: IFunction[TIterator]) -> None: self.__items = func
-        
+class _IterationContextBase[TItem, TIterator](IterationContext[TItem], GenericConstraint[TIterator, Iterator[TItem]]):
+    def __init__(self, iterator: TIterator) -> None:
         super().__init__()
 
-        self.__items: IFunction[TIterator] = self._CreateUpdater(items, update) # type: ignore[no-redef]
-
-    @abstractmethod
-    def _CreateUpdater(self, items: TIterable, updater: Method[IFunction[TIterator]]) -> IFunction[TIterator]:
-        ...
+        self.__iterator: TIterator = iterator
 
     @final
-    def _GetContainer(self) -> TIterator: return self.__items()
+    def _GetContainer(self) -> TIterator: return self.__iterator
 
     @final
     def __iter__(self) -> Iterator[TItem]: return self._GetInnerContainer()
@@ -313,27 +291,23 @@ class _IterationContextBase[TItem, TIterable, TIterator](IterationContext[TItem]
     def __next__(self) -> TItem: return next(self._GetInnerContainer())
 
 @final
-class _IterationContext[T](_IterationContextBase[T, Iterable[T], Iterator[T]], IGenericConstraintImplementation[Iterator[T]]):
+class _IterationContext[T](_IterationContextBase[T, Iterator[T]], IGenericConstraintImplementation[Iterator[T]]):
     """
     Provides an iterator over a Python iterable. The exit of a with statement does nothing to it, so that an iterator that the caller passed is neither closed nor stopped, and stays to the caller.
 
     Args:
         items: The iterable to iterate over.
     """
-    def __init__(self, items: Iterable[T]) -> None: super().__init__(items)
-
-    def _CreateUpdater(self, items: Iterable[T], updater: Method[IFunction[Iterator[T]]]) -> IFunction[Iterator[T]]: return _IterationContextUpdater[T](items, updater)
+    def __init__(self, iterator: Iterator[T]) -> None: super().__init__(iterator)
 @final
-class _GenerationContext[T](_IterationContextBase[T, Generator[T], Generator[T]], IGenericConstraintImplementation[Generator[T]]):
+class _GenerationContext[T](_IterationContextBase[T, Generator[T]], IGenericConstraintImplementation[Generator[T]]):
     """
     Provides the iterator of a generator that the caller created for this iteration. The exit of a with statement closes the generator, which runs its finally clauses and the exits of its own with statements, so that an enumerator that it holds is stopped at once.
 
     Args:
         items: The generator to iterate over.
     """
-    def __init__(self, items: Generator[T]) -> None: super().__init__(items)
-
-    def _CreateUpdater(self, items: Generator[T], updater: Method[IFunction[Generator[T]]]) -> IFunction[Generator[T]]: return _GenerationContextUpdater[T](items, updater)
+    def __init__(self, generator: Generator[T]) -> None: super().__init__(generator)
 
     def _OnExiting(self, excType: type[Exception]|None, exc: Exception|None, traceback: TracebackType|None) -> bool|None:
         self._GetContainer().close()
@@ -374,7 +348,7 @@ def _GetIterationContext[T](items: IEnumerable[T]|Iterable[T], disposeGenerator:
         case IEnumerable(): return items.GetIterationContext()
         case _Generator() if disposeGenerator: return _GenerationContext[T](items)
         
-        case _: return _IterationContext[T](items)
+        case _: return _IterationContext[T](iter(items))
 
 def TryGetIterationContext[T](items: IEnumerable[T]|Iterable[T]|None, disposeGenerator: bool = False) -> IterationContext[T]|None:
     """
