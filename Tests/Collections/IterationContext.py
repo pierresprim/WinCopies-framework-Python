@@ -4,14 +4,16 @@ TryGetIterationContext, and the contexts that the enumerables of the framework g
 every loop of the framework over a collection of the framework runs (Enumeration 7.1 and
 Enumeration 7.2).
 
-A loop of the framework gets its context from GetIterationContext and iterates over AsIterator()
-within a with statement. The exit of that statement stops the enumerator of a collection of the
+A loop of the framework gets its context from GetIterationContext and iterates over it within a with
+statement: over the context itself since 11385947, which made the contexts iterable, and over
+AsIterator() before. The exit of that statement stops the enumerator of a collection of the
 framework, so that it leaves the registry of its collection at once, even when the loop is left early
 or by an exception. A collection backed by a Python container or generator gives a context over it,
 without building an enumerator. An iterator that the caller passes stays to the caller: its context
 neither closes nor stops it. Only a generator that its owner created for the iteration is closed, when
 the owner asks for it through disposeGenerator, as GeneratorBase and IteratorProvider do. None and an
-empty collection give an empty context.
+empty collection give an empty context. A context is iterated once: a second loop over it resumes
+where the first one stopped.
 
 The benches iterate over real collections, and read whether an enumerator is still started and
 whether a generator ran its finally clause. Every generator that a bench closes, or must not close,
@@ -21,7 +23,7 @@ collector. They count no call of an internal method.
 
 import unittest
 
-from collections.abc import Callable, Generator as SystemGenerator, Iterable
+from collections.abc import Callable, Generator as SystemGenerator, Iterable, Iterator
 from typing import Any, cast
 from unittest import mock
 
@@ -292,6 +294,34 @@ class TestAnAbandonedLazyFunctionStopsItsEnumerator(unittest.TestCase):
                 self.assertEqual(len(enumerators), 1)
                 self.assertFalse(enumerators[0].IsStarted(), "the enumerator is still started once the generator is closed")
 
+class TestAForStatementIteratesOverAContextOnce(unittest.TestCase):
+    """11385947. A for statement iterates over a context directly, without AsIterator, and a context
+    is iterated once: a second loop over it resumes where the first one stopped, and reads nothing
+    once the items are exhausted. ExcludeUntil relies on it, since it leaves a first loop and goes on
+    with a second one over the same context. The three kinds of context are covered: over a Python
+    iterable, over a generator that the context closes, and the enumerator of a collection of the
+    framework."""
+
+    def test_a_second_loop_resumes_where_the_first_one_stopped(self) -> None:
+        cases: tuple[tuple[str, Callable[[], Contexts.IterationContext[int]]], ...] = (
+            ("a Python list",                 lambda: Contexts.GetIterationContext([1, 2, 3])),
+            ("a generator that it closes",    lambda: Contexts.GetIterationContext(_Generation((1, 2, 3)).generator, True)),
+            ("a collection of the framework", lambda: Contexts.GetIterationContext(CreateList([1, 2, 3]))))
+
+        for label, create in cases:
+            with self.subTest(context = label):
+                with create() as context:
+                    first: list[int] = []
+
+                    for item in context:
+                        first.append(item)
+
+                        break
+
+                    self.assertEqual(first, [1])
+                    self.assertEqual(list(context), [2, 3], "a second loop did not resume where the first one stopped")
+                    self.assertEqual(list(context), [], "an exhausted context read its items again")
+
 def _run(bench: type[unittest.TestCase], name: str) -> unittest.TestResult:
     result: unittest.TestResult = unittest.TestResult()
 
@@ -304,14 +334,14 @@ def _contextAsBeforeD74b40c6(items: Any, disposeGenerator: bool = False) -> Any:
 
     if isinstance(items, IEnumerable): return items.GetEnumerator() # pyright: ignore[reportUnknownVariableType]
 
-    return getattr(Contexts, "_IterationContext")(items)
+    return getattr(Contexts, "_IterationContext")(iter(items))
 
 def _contextClosingEveryGenerator(items: Any, disposeGenerator: bool = False) -> Any:
     """The first draft of ae1d3cce: every generator, passed or created, was closed at the exit."""
 
     if isinstance(items, Contexts.IEnumerable): return items.GetIterationContext() # pyright: ignore[reportUnknownVariableType]
 
-    return getattr(Contexts, "_GenerationContext" if isinstance(items, SystemGenerator) else "_IterationContext")(items)
+    return getattr(Contexts, "_GenerationContext" if isinstance(items, SystemGenerator) else "_IterationContext")(iter(cast(Iterable[Any], items)))
 
 def _includeWhileAsAt22f4f550(items: Any, predicate: Any) -> Any:
     """IncludeWhile before daa87084, without a with statement."""
@@ -331,6 +361,26 @@ def _contextAsAtD74b40c6(self: Any) -> Any:
     return Contexts.GetIterationContext(iterator)
 
 def _exitThatDoesNothing(self: Any, excType: Any, exc: Any, traceback: Any) -> Any: return None
+
+class _RestartingContext(Contexts.IterationContext[Any]):
+    """The context of a Python iterable as it stood before 11385947, made iterable: its AsIterator
+    gave a new iterator over the iterable at each call, so that each loop started again."""
+
+    def __init__(self, items: Iterable[Any]) -> None:
+        super().__init__()
+
+        self.__items: Iterable[Any] = items
+
+    def __iter__(self) -> Iterator[Any]: return iter(self.__items)
+    def __next__(self) -> Any: return next(iter(self.__items))
+
+_getIterationContext: Callable[..., Any] = getattr(Contexts, "_GetIterationContext")
+
+def _contextRestartingAPythonIterable(items: Any, disposeGenerator: bool = False) -> Any:
+    """The dispatch, with a restarting context for a Python iterable that is neither an enumerable nor
+    a generator."""
+
+    return _getIterationContext(items, disposeGenerator) if isinstance(items, (Contexts.IEnumerable, SystemGenerator)) else _RestartingContext(items)
 
 class TestTheIterationContextBenchesCanFail(unittest.TestCase):
     """Each bench of this file run against the code as it stood before the commit that made it pass,
@@ -369,6 +419,19 @@ class TestTheIterationContextBenchesCanFail(unittest.TestCase):
     def test_the_benches_of_the_enumerables_fall_as_they_stood_at_d74b40c6(self) -> None:
         for name, target in (("test_an_iterator_provider_closes_its_generator", IteratorProvider), ("test_a_generator_enumerable_closes_its_generator", GeneratorBase)):
             with self.subTest(bench = name): self.__assertFalls(TestTheEnumerablesCloseTheGeneratorThatTheyCreate, name, target, {"GetIterationContext": _contextAsAtD74b40c6})
+
+    def test_the_resuming_bench_falls_when_a_context_restarts_its_iterable(self) -> None:
+        """As the context of a Python iterable stood before 11385947, once made iterable. The bench
+        must fall by a failed assertion, and not by an error of the rebuilt context."""
+
+        name: str = "test_a_second_loop_resumes_where_the_first_one_stopped"
+
+        self.assertTrue(_run(TestAForStatementIteratesOverAContextOnce, name).wasSuccessful(), f"{name} is expected to pass on the intact tree")
+
+        with mock.patch.multiple(Contexts, _GetIterationContext = _contextRestartingAPythonIterable): broken: unittest.TestResult = _run(TestAForStatementIteratesOverAContextOnce, name)
+
+        self.assertEqual(len(broken.errors), 0, f"{name} raised on the rebuilt defect")
+        self.assertGreater(len(broken.failures), 0, f"{name} did not fall on the rebuilt defect")
 
     def test_the_lazy_bench_falls_as_it_stood_before_daa87084(self) -> None:
         self.__assertFalls(TestAnAbandonedLazyFunctionStopsItsEnumerator, "test_closing_the_generator_stops_the_enumerator", Iteration, {"IncludeWhile": _includeWhileAsAt22f4f550})
