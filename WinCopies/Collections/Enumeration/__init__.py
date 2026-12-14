@@ -239,10 +239,20 @@ def GetNoDataEnumerationStatus() -> IIterationStatus:
     return __noData
 
 class IStepMover[T](IInterface):
+    """Provides items one at a time, each step moving to the next one."""
+
     def __init__(self) -> None: super().__init__()
 
     @abstractmethod
     def GetNext(self) -> T:
+        """
+        Moves to the next item and returns it.
+
+        Returns:
+            The next item.
+
+        Raises:
+            StopIteration: If there is no next item."""
         ...
 
 class IIterationContext[T](IContextManager):
@@ -260,8 +270,21 @@ class IIterationContext[T](IContextManager):
         ...
     @abstractmethod
     def AsIterationContext(self) -> IterationContext[T]:
+        """
+        Gets this object as an IterationContext, an iteration context that a for statement iterates over directly.
+
+        Returns:
+            An IterationContext over the same items, this object itself when it is one."""
         ...
 class IterationContext[T](Abstract, Iterator[T], IIterationContext[T]):
+    """
+    Provides an iteration context that is its own iterator, so that a for statement iterates over it directly, within the with statement that the context manages.
+
+    A context is iterated once. A second for statement over it resumes where the first one stopped, and reads nothing once the items are exhausted.
+
+    Remarks:
+        IterationContext of WinCopies.Collections.Enumeration.Core, an enumerator that is also a Python iterator, has the same name but another role, and neither type derives from the other. AsIterationContext gives an enumerator as this type.
+    """
     def __init__(self) -> None: super().__init__()
 
     @final
@@ -269,6 +292,8 @@ class IterationContext[T](Abstract, Iterator[T], IIterationContext[T]):
     @final
     def AsIterationContext(self) -> IterationContext[T]: return self
 class EnumerationContext[T](IterationContext[T], IStepMover[T]):
+    """Provides an iteration context whose items GetNext provides, such as an enumerator. Each step of a for statement calls GetNext, and the StopIteration that it raises after the last item ends the for statement."""
+
     def __init__(self) -> None: super().__init__()
     
     @final
@@ -277,6 +302,12 @@ class EnumerationContext[T](IterationContext[T], IStepMover[T]):
     def __iter__(self) -> Self: return self
 
 class _IterationContextBase[TItem, TIterator](IterationContext[TItem], GenericConstraint[TIterator, Iterator[TItem]]):
+    """
+    Provides an iteration context over an iterator that it holds, which a for statement iterates over directly.
+
+    Args:
+        iterator: The iterator to iterate over.
+    """
     def __init__(self, iterator: TIterator) -> None:
         super().__init__()
 
@@ -293,10 +324,10 @@ class _IterationContextBase[TItem, TIterator](IterationContext[TItem], GenericCo
 @final
 class _IterationContext[T](_IterationContextBase[T, Iterator[T]], IGenericConstraintImplementation[Iterator[T]]):
     """
-    Provides an iterator over a Python iterable. The exit of a with statement does nothing to it, so that an iterator that the caller passed is neither closed nor stopped, and stays to the caller.
+    Provides the iterator that GetIterationContext gets from a Python iterable. The exit of a with statement does nothing to it, so that an iterator that the caller passed is neither closed nor stopped, and stays to the caller.
 
     Args:
-        items: The iterable to iterate over.
+        iterator: The iterator to iterate over.
     """
     def __init__(self, iterator: Iterator[T]) -> None: super().__init__(iterator)
 @final
@@ -305,7 +336,7 @@ class _GenerationContext[T](_IterationContextBase[T, Generator[T]], IGenericCons
     Provides the iterator of a generator that the caller created for this iteration. The exit of a with statement closes the generator, which runs its finally clauses and the exits of its own with statements, so that an enumerator that it holds is stopped at once.
 
     Args:
-        items: The generator to iterate over.
+        generator: The generator to iterate over.
     """
     def __init__(self, generator: Generator[T]) -> None: super().__init__(generator)
 

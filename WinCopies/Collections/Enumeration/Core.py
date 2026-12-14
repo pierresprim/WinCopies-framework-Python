@@ -146,6 +146,12 @@ class IInvalidatableEnumerator[T](IEnumerator[T], IInvalidatableEnumeratorBase):
     def __init__(self) -> None: super().__init__()
 
 class IterationContext[T](SystemIterator[T], IEnumerator[T]):
+    """
+    Provides an enumerator that is also a Python iterator, so that a for statement iterates over it directly. A function that creates an enumerator for a with statement returns this type, as GetNodeEnumerator of WinCopies.Serialization.JSON does, so that its caller iterates over it without AsIterator.
+
+    Remarks:
+        IterationContext of WinCopies.Collections.Enumeration, the iteration context of any iterable, has the same name but another role, and neither type derives from the other. AsIterationContext gives this enumerator as that type.
+    """
     def __init__(self) -> None: super().__init__()
 
 class IteratorBase[T](EnumerationContext[T], IterationContext[T]):
