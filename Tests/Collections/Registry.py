@@ -68,7 +68,7 @@ from WinCopies.Collections.Linked.Singly import IReadOnlyCountableEnumerableList
 from WinCopies.Collections.Loop import DoForEachItem
 from WinCopies.Collections.ObjectModel.Collection import IObservableCollection, ObservableCollection
 from WinCopies.IO.Stream import IMemoryTextStream, MemoryTextStream
-from WinCopies.Typing import InvalidOperationError
+from WinCopies.Typing import InvalidOperationError, NotSupportedError
 from WinCopies.Typing.Delegate import Method, Function, Converter, Selector, IFunction
 from WinCopies.Typing.Discard import DiscardReason, InvalidatedError, DiscardedError
 
@@ -1132,6 +1132,36 @@ class TestImmutableViewTyping(unittest.TestCase):
                 self.assertTrue(_revoked(view))
 
         self.assertGreater(rotating, 0, "no subject rotates")
+
+    def test_a_tuple_that_stops_being_immutable_without_a_view_monitor_raises(self) -> None:
+        """The contract of ITupleBase._GetCollectionViewMonitor: a tuple without a view monitor is its
+        own immutable view only as long as it is immutable. An implementation whose tuple stops being
+        immutable after it gave no monitor breaks it, and AsImmutable, which can then neither return the
+        tuple nor get a view, raises NotSupportedError, through GetImmutableView since e125764b. The
+        break is simulated on every immutable subject that relies on its view monitor, by making
+        IsImmutable answer False once the subject is built. The hashable tuples are their own immutable
+        view whatever IsImmutable answers, and the reversed forms decide at their construction, so
+        neither relies on a view monitor."""
+
+        import WinCopies.Collections.Extensions.Collection as collection
+
+        def mutable(self: Any) -> bool: return False
+
+        relying: int = 0
+
+        for case in _immutabilitySubjects():
+            subject: _ITuple[Any] = case.Create()
+
+            if not subject.IsImmutable() or not isinstance(subject, collection.ITupleBase) or isinstance(subject, IHashableTuple): continue
+
+            relying += 1
+
+            with self.subTest(type = case.GetName()):
+                self.assertIsNone(getattr(subject, "_GetCollectionViewMonitor")())
+
+                with mock.patch.object(type(subject), "IsImmutable", mutable), self.assertRaises(NotSupportedError): subject.AsImmutable()
+
+        self.assertGreater(relying, 0, "no subject relies on its view monitor")
 
 def _immutabilitySubjects() -> ReadOnlyArray[_CaseBase]:
     """Every case of the harness, every equatable and hashable subject, the circular ones included, and
@@ -2742,6 +2772,26 @@ class TestHarnessNonVacuity(unittest.TestCase):
         self.assertEqual(_fallen(_runBenches(bench)), 0, f"{name} is expected to pass on the intact tree")
 
         with mock.patch.object(RotatableAbstract, "TryGetSourceMutability", fromTheContainer): broken: unittest.TestResult = _runBenches(bench)
+
+        self.assertEqual(len(broken.errors), 0, f"{name} raised on the rebuilt defect")
+        self.assertTrue(_fellIn(broken, name), f"{name} did not fall on the rebuilt defect")
+
+    def test_the_monitor_contract_bench_falls_when_a_tuple_without_a_monitor_returns_itself_regardless(self) -> None:
+        """As a GetImmutableView that would not read IsImmutable: a tuple without a view monitor would
+        return itself as its immutable view even once it stopped being immutable. The function is
+        replaced where the tuple bases import it."""
+
+        import WinCopies.Collections.Abstract.Collection as abstract
+        import WinCopies.Collections.Extensions.Collection as collection
+
+        def unchecked(items: Any, monitor: Any) -> Any: return items if monitor is None else monitor.GetImmutableView()
+
+        name: str = "test_a_tuple_that_stops_being_immutable_without_a_view_monitor_raises"
+        bench: ReadOnlyArray[tuple[type[unittest.TestCase], str]] = ((TestImmutableViewTyping, name),)
+
+        self.assertEqual(_fallen(_runBenches(bench)), 0, f"{name} is expected to pass on the intact tree")
+
+        with mock.patch.object(collection, "GetImmutableView", unchecked), mock.patch.object(abstract, "GetImmutableView", unchecked): broken: unittest.TestResult = _runBenches(bench)
 
         self.assertEqual(len(broken.errors), 0, f"{name} raised on the rebuilt defect")
         self.assertTrue(_fellIn(broken, name), f"{name} did not fall on the rebuilt defect")
