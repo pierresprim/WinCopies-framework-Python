@@ -415,7 +415,7 @@ class EquatableTuple[TIn: EquatableProtocol, TOut: EquatableProtocol](EquatableT
         
         super().__init__()
 
-        self.__items: IEquatableTuple[TIn] = (items := GetEquatableTuple(items))
+        self.__items: IEquatableTuple[TIn] = (items := GetEquatableTuple(items, True))
         self.__cursorProvider: IFunction[IReadOnlyLinkedCursorProvider[TOut]] = self._CreateCursorProvider(_ReadOnlyBufferSource[TIn, TOut](items, self, self._Convert), update) # type: ignore[no-redef]
         self.__monitor: IEquatableCollectionViewMonitor[TOut]|None = None if items.IsImmutable() else EquatableCollectionViewMonitor[TIn, TOut](items, self)
 

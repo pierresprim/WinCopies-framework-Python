@@ -27,6 +27,7 @@ from WinCopies.Collections.Extensions.Collection import (IManagedCollection,
                                                          ArrayAbstractBase as _ArrayAbstractBase, ArrayAbstract as _ArrayAbstract, ArrayBase as _ArrayBase, ArrayAbstractAbstract as _ArrayAbstractAbstract,
                                                          Array as _Array, ArrayCollection as _ArrayCollection,
                                                          List as _List, SortedList as _SortedList)
+from WinCopies.Collections.Loop import AreEquals
 from WinCopies.Collections.Registry import IObjectMonitor
 from WinCopies.Collections.Registry.Collection import IViewProvider
 from WinCopies.Collections.Registry.Collection.Indexable import IResumableEnumeratorMonitor
@@ -105,17 +106,21 @@ class _IEquatableTuple[T: EquatableProtocol](IEquatableTuple[T]):
     def _GetItems(self) -> _Sequence[T]:
         ...
     
-    def Equals(self, item: object) -> bool: return (self is item or self._GetItems() == item._GetItems()) if isinstance(item, _IEquatableTuple) else (self._GetItems() is item or AreTuplesEqual(self, item))
+    def Equals(self, item: object) -> bool:
+        def equals(x: _Sequence[T], y: _Sequence[T]) -> bool:
+            return x == y if isinstance(x, tuple) and isinstance(y, tuple) else AreEquals(x, y)
+        
+        return (self is item or equals(self._GetItems(), cast(_Sequence[T], item._GetItems()))) if isinstance(item, _IEquatableTuple) else (self._GetItems() is item or AreTuplesEqual(self, item))
 
 class _IStringableTuple[T](ITuple[T]):
     def __init__(self) -> None: super().__init__()
     
     def ToString(self) -> str: return GetTupleString(self.AsIterable(), self.GetMutability())
 
-class Tuple[T](TupleBase[T, _Sequence[T]], _Tuple[T], _IStringableTuple[T], IGenericConstraintImplementation[_Sequence[T]]):
-    def __init__(self, items: _Sequence[T]|Iterable[T]) -> None:
+class PolymorphTuple[T](TupleBase[T, _Sequence[T]]):
+    def __init__(self, items: _Sequence[T]|Iterable[T], copyIfNotTuple: bool = False) -> None:
         def getItems() -> tuple[_Sequence[T], Mutability|None]:
-            return (items, None if AreSameClass(type(items), tuple) else Mutability.Mutable) if isinstance(items, _Sequence) else (CreateImmutableSequence(items), None)
+            return (CreateImmutableSequence(items), None) if copyIfNotTuple else ((items, None if AreSameClass(type(items), tuple) else Mutability.Mutable) if isinstance(items, _Sequence) else (CreateImmutableSequence(items), None))
 
         items, mutability = getItems()
 
@@ -127,48 +132,46 @@ class Tuple[T](TupleBase[T, _Sequence[T]], _Tuple[T], _IStringableTuple[T], IGen
     def GetMutability(self) -> Mutability: return Mutability.ReadOnly
     @final
     def TryGetSourceMutability(self) -> Mutability|None: return self.__mutability
+
+class Tuple[T](PolymorphTuple[T], _Tuple[T], _IStringableTuple[T], IGenericConstraintImplementation[_Sequence[T]]):
+    def __init__(self, items: _Sequence[T]|Iterable[T]) -> None: super().__init__(items)
     
     @final
     def SliceAt(self, key: slice) -> ITuple[T]: return Tuple[T](self._GetContainer()[key])
 
     @final
     def ToImmutable(self) -> ImmutableTuple[T]: return CreateImmutableTuple(self._GetInnerContainer())
-class EquatableTuple[T: EquatableProtocol](TupleBase[T, _Sequence[T]], _EquatableTuple[T], _IEquatableTuple[T], _IStringableTuple[T], IGenericConstraintImplementation[_Sequence[T]]):
-    def __init__(self, items: _Sequence[T]|Iterable[T]) -> None: super().__init__(CreateImmutableSequence(items))
+class EquatableTuple[T: EquatableProtocol](PolymorphTuple[T], _EquatableTuple[T], _IEquatableTuple[T], _IStringableTuple[T], IGenericConstraintImplementation[_Sequence[T]]):
+    def __init__(self, items: _Sequence[T]|Iterable[T], copyIfNotTuple: bool = False) -> None: super().__init__(items, copyIfNotTuple)
 
     @final
     def _GetItems(self) -> _Sequence[T]: return self._GetContainer()
+    
+    @final
+    def SliceAt(self, key: slice) -> IEquatableTuple[T]: return EquatableTuple[T](self._GetContainer()[key])
 
     @final
     def ToImmutable(self) -> ImmutableTuple[T]: return CreateImmutableTuple(self._GetInnerContainer())
     @final
     def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return CreateImmutableEquatableTuple(self._GetInnerContainer())
-    
-    @final
-    def GetMutability(self) -> Mutability: return Mutability.ReadOnly
-    @final
-    def TryGetSourceMutability(self) -> None: return None
-    
-    @final
-    def SliceAt(self, key: slice) -> IEquatableTuple[T]: return EquatableTuple[T](self._GetContainer()[key])
 class HashableTuple[T: HashableProtocol](TupleBase[T, ReadOnlyArray[T]], _HashableTuple[T], _IEquatableTuple[T], _IStringableTuple[T], IGenericConstraintImplementation[ReadOnlyArray[T]]):
     def __init__(self, items: _Sequence[T]|Iterable[T]) -> None: super().__init__(CreateImmutableSequence(items))
 
     @final
     def _GetItems(self) -> _Sequence[T]: return self._GetContainer()
-
-    @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return CreateImmutableTuple(self._GetContainer())
-    @final
-    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return CreateImmutableEquatableTuple(self._GetContainer())
+    
+    def Hash(self) -> int: return hash(self._GetContainer())
     
     @final
     def TryGetSourceMutability(self) -> None: return None
     
     @final
     def SliceAt(self, key: slice) -> IHashableTuple[T]: return HashableTuple[T](self._GetContainer()[key])
-    
-    def Hash(self) -> int: return hash(self._GetContainer())
+
+    @final
+    def ToImmutable(self) -> ImmutableTuple[T]: return CreateImmutableTuple(self._GetContainer())
+    @final
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return CreateImmutableEquatableTuple(self._GetContainer())
 
 class ArrayAbstractAbstract[TItem, TSequence, TCollection](TupleAbstractBase[TItem, TSequence], _ArrayAbstractBase[TItem, TCollection], GenericSpecializedConstraint[TSequence, _Sequence[TItem], _MutableSequence[TItem]], IViewProvider):
     def __init__(self) -> None: super().__init__()
@@ -748,8 +751,8 @@ def CreateTuple[T](items: _Sequence[T]|Iterable[T]) -> ITuple[T]:
 def MakeTuple[T](*items: T) -> ITuple[T]:
     return CreateTuple(items)
 
-def CreateEquatableTuple[T: EquatableProtocol](items: _Sequence[T]|Iterable[T]) -> IEquatableTuple[T]:
-    return EquatableTuple[T](items)
+def CreateEquatableTuple[T: EquatableProtocol](items: _Sequence[T]|Iterable[T], copyIfNotTuple: bool = False) -> IEquatableTuple[T]:
+    return EquatableTuple[T](items, copyIfNotTuple)
 def MakeEquatableTuple[T: EquatableProtocol](*items: T) -> IEquatableTuple[T]:
     return CreateEquatableTuple(items)
 
@@ -785,8 +788,8 @@ def MakeSortedList[T: SupportsEqualityAndRichComparison](*items: T) -> ISortedLi
 
 def GetTuple[T](items: ITuple[T]|_Sequence[T]|Iterable[T]) -> ITuple[T]:
     return items if isinstance(items, ITuple) else CreateTuple(items)
-def GetEquatableTuple[T: EquatableProtocol](items: IEquatableTuple[T]|_Sequence[T]|Iterable[T]) -> IEquatableTuple[T]:
-    return items if isinstance(items, IEquatableTuple) else CreateEquatableTuple(items)
+def GetEquatableTuple[T: EquatableProtocol](items: IEquatableTuple[T]|_Sequence[T]|Iterable[T], copyIfNotTuple: bool = False) -> IEquatableTuple[T]:
+    return items if isinstance(items, IEquatableTuple) else CreateEquatableTuple(items, copyIfNotTuple)
 def GetHashableTuple[T: HashableProtocol](items: IHashableTuple[T]|_Sequence[T]|Iterable[T]) -> IHashableTuple[T]:
     return items if isinstance(items, IHashableTuple) else CreateHashableTuple(items)
 
