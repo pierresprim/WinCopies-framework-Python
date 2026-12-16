@@ -10,7 +10,9 @@ suite honest about slice and index semantics as it grows. The immutable tuples
 and the searches take the Python tuple for theirs.
 """
 
+import gc
 import unittest
+import weakref
 
 from collections.abc import Callable, Iterable, Iterator, Sequence, MutableSequence
 from contextlib import ExitStack
@@ -18,17 +20,19 @@ from itertools import chain, product
 from typing import Any
 from unittest import mock
 
+import WinCopies.Collections.Abstraction.Collection as AbstractionCollection
 import WinCopies.Collections.Abstraction.Mapping.Extensions as MappingExtensions
 import WinCopies.Collections.Extensions as Extensions
 import WinCopies.Collections.Extensions.Collection as ExtensionsCollection
 import WinCopies.Collections.Util as Util
 
 from WinCopies.Collections import ReadOnlyArray
-from WinCopies.Collections.Abstraction.Collection import Tuple, SortedList, CreateTuple, CreateEquatableTuple, CreateHashableTuple, CreateArray, CreateArrayList, CreateList, CreateSizedList, CreateSortedList
+from WinCopies.Collections.Abstraction.Collection import Tuple, EquatableTuple, List, SortedList, CreateTuple, CreateEquatableTuple, CreateHashableTuple, CreateArray, CreateArrayList, CreateList, CreateSizedList, CreateSortedList
 from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateOrderedSet
 from WinCopies.Collections.Abstraction.Selection import Converters
-from WinCopies.Collections.Abstraction.Selection.Collection import List as SelectionList
-from WinCopies.Collections.Circular import CircularList, CircularTuple, RotatableList, RotatableTuple
+from WinCopies.Collections.Abstraction.Selection.Collection import Tuple as SelectionTuple, EquatableTuple as SelectionEquatableTuple, HashableTuple as SelectionHashableTuple, List as SelectionList
+from WinCopies.Collections.Circular import (CircularList, CircularTuple, CircularEquatableTuple, CircularHashableTuple, CircularArray,
+                                            RotatableList, RotatableTuple, RotatableEquatableTuple, RotatableArray)
 from WinCopies.Collections.Extensions import (ITuple, IList, ISortedTuple,
                                               _ImmutableTuple, _ImmutableEquatableTuple, _ImmutableSortedTuple, #pyright: ignore[reportPrivateUsage]
                                               CreateImmutableTuple, CreateImmutableEquatableTuple)
@@ -36,6 +40,7 @@ from WinCopies.Collections.Extensions.Collection import _ReversedTuple, _Reverse
 from WinCopies.Collections.Iteration import Select
 from WinCopies.Collections.ObjectModel.Collection import ObservableCollection
 from WinCopies.Collections.Range import SetValues
+from WinCopies.Collections.Registry.Core import ActivatableMonitor
 from WinCopies.Collections.Util import MakeSequence, CreateSequence, CreateTuple as CreatePyTuple, CreateList as CreatePyList
 from WinCopies.Delegates import Compare
 from WinCopies.String import StringifyIfNone
@@ -593,6 +598,125 @@ def _families() -> Iterator[tuple[str, Any, Method[Any]|None]]:
     yield ("the reversed form of a list", CreateList([0, 1, 2]).AsReversed(), lambda items: items.Add(3))
     yield ("the reversed form of a sorted list", CreateSortedList([0, 1, 2]).AsReversed(), lambda items: items.Add(3))
 
+type _Kept = tuple[str, Any, str, Function[object]|None]
+
+def _then[T](items: T, change: Callable[[T], object]) -> Function[object]: return lambda: change(items)
+
+def _keptWeakly() -> Iterator[_Kept]:
+    """The collections whose immutable copies are projections, kept weakly (fa519e5e, 0a37ae3b), each with the
+    method that returns a copy, and a change that must drop the copy kept, or None for one that cannot change. The
+    changes go through every kind of write: the collection's own, its source's, and the rotation."""
+
+    changes: ReadOnlyArray[tuple[str, Callable[[IList[int]], object]]] = (
+        ("Add", lambda items: items.Add(3)),
+        ("SetAt", lambda items: items.SetAt(0, 9)),
+        ("TryRemoveAt", lambda items: items.TryRemoveAt(0)),
+        ("Clear", lambda items: items.Clear()))
+
+    for name, change in changes:
+        aList: IList[int] = CreateList([0, 1, 2])
+
+        yield (f"a list, {name}", aList, "ToImmutable", _then(aList, change))
+
+    array: Any = CreateArray([0, 1, 2])
+    sized: Any = CreateSizedList([0, 1, 2])
+    arrayList: Any = CreateArrayList(3, ValueFunction[int](7))
+    reversedSource: IList[int] = CreateList([0, 1, 2])
+
+    yield ("an array", array, "ToImmutable", _then(array, lambda items: items.SetAt(0, 9)))
+    yield ("a sized list", sized, "ToImmutable", _then(sized, lambda items: items.SetAt(0, 9)))
+    yield ("an array list", arrayList, "ToImmutable", _then(arrayList, lambda items: items.SetAt(0, 8)))
+    yield ("the reversed form of a list", reversedSource.AsReversed(), "ToImmutable", _then(reversedSource, lambda items: items.Add(3)))
+
+    for method in ("ToImmutable", "ToImmutableSorted"):
+        sortedList: Any = CreateSortedList([2, 0, 1])
+
+        yield ("a sorted list", sortedList, method, _then(sortedList, lambda items: items.Add(3)))
+
+    source: IList[int] = CreateList([0, 1, 2])
+    circular: CircularList[int] = CircularList[int](source, 1)
+    ownWrite: CircularList[int] = CircularList[int](CreateList([0, 1, 2]), 1)
+    rotatableList: RotatableList[int] = RotatableList[int](CreateList([0, 1, 2]), 1)
+    arraySource: Any = CreateArray([0, 1, 2])
+    circularArray: CircularArray[int] = CircularArray[int](arraySource, 1)
+    rotatableArray: RotatableArray[int] = RotatableArray[int](CreateArray([0, 1, 2]), 1)
+    rotatableTuple: RotatableTuple[int] = RotatableTuple[int](CreateTuple((0, 1, 2)), 1)
+
+    yield ("a circular list, a write of its source", circular, "ToImmutable", _then(source, lambda items: items.Add(3)))
+    yield ("a circular list, its own write", ownWrite, "ToImmutable", _then(ownWrite, lambda items: items.Add(3)))
+    yield ("a rotatable list, SetStart", rotatableList, "ToImmutable", _then(rotatableList, lambda items: items.SetStart(2)))
+    yield ("a circular array, a write of its source", circularArray, "ToImmutable", _then(arraySource, lambda items: items.SetAt(0, 9)))
+    yield ("a rotatable array, SetStart", rotatableArray, "ToImmutable", _then(rotatableArray, lambda items: items.SetStart(2)))
+    yield ("a rotatable tuple over a tuple, SetStart", rotatableTuple, "ToImmutable", _then(rotatableTuple, lambda items: items.SetStart(2)))
+    yield ("a circular tuple over a tuple", CircularTuple[int](CreateTuple((0, 1, 2)), 1), "ToImmutable", None)
+
+    for method in ("ToImmutable", "ToImmutableEquatable"):
+        rotatableEquatable: RotatableEquatableTuple[int] = RotatableEquatableTuple[int](CircularEquatableTuple[int](CreateEquatableTuple((0, 1, 2)), 0), 1)
+        orderedSet: Any = CreateOrderedSet((0, 1, 2))
+
+        yield ("a rotatable equatable tuple over a tuple, SetStart", rotatableEquatable, method, _then(rotatableEquatable, lambda items: items.SetStart(2)))
+        yield ("a circular equatable tuple over a tuple", CircularEquatableTuple[int](CreateEquatableTuple((0, 1, 2)), 1), method, None)
+        yield ("a circular hashable tuple", CircularHashableTuple[int](CreateHashableTuple((0, 1, 2)), 1), method, None)
+        yield ("a selection equatable tuple over a tuple", SelectionEquatableTuple[int, int](CreateEquatableTuple((0, 1, 2)), _tenfold), method, None)
+        yield ("a selection hashable tuple", SelectionHashableTuple[int, int](CreateHashableTuple((0, 1, 2)), _tenfold), method, None)
+        yield ("the tuple of an ordered set, a write of the set", orderedSet.AsTuple(), method, _then(orderedSet, lambda items: items.Add(3)))
+
+    selectionSource: IList[int] = CreateList([0, 1, 2])
+    selection: SelectionList[int, int] = SelectionList[int, int](selectionSource, Converters[int, int](_tenfold, lambda item: item // 10))
+    ownSelection: SelectionList[int, int] = SelectionList[int, int](CreateList([0, 1, 2]), Converters[int, int](_tenfold, lambda item: item // 10))
+
+    yield ("a selection tuple over a tuple", SelectionTuple[int, int](CreateTuple((0, 1, 2)), _tenfold), "ToImmutable", None)
+    yield ("a selection list, a write of its source", selection, "ToImmutable", _then(selectionSource, lambda items: items.Add(3)))
+    yield ("a selection list, its own write", ownSelection, "ToImmutable", _then(ownSelection, lambda items: items.Add(30)))
+
+def _keptStrongly() -> Iterator[tuple[str, Any, str]]:
+    """The tuples immutable in fact, which share their tuple with their immutable copies and keep these as views."""
+
+    for method in ("ToImmutable", "ToImmutableEquatable"):
+        yield ("an equatable tuple over a tuple", CreateEquatableTuple((0, 1, 2)), method)
+        yield ("a hashable tuple", CreateHashableTuple((0, 1, 2)), method)
+
+    yield ("a tuple over a tuple", CreateTuple((0, 1, 2)), "ToImmutable")
+
+def _readersOfAnAbstractor() -> Iterator[tuple[str, Function[Any], str, List[int]]]:
+    """The tuples that read a modifiable container, each over an abstractor of a list of the framework, whose
+    collection monitors do not see the writes of the list, with the method that returns a copy, and the list."""
+
+    equatableReaders: ReadOnlyArray[tuple[str, Callable[[EquatableTuple[int]], Any]]] = (
+        ("a circular equatable tuple", lambda items: CircularEquatableTuple[int](items, 1)),
+        ("a rotatable equatable tuple", lambda items: RotatableEquatableTuple[int](CircularEquatableTuple[int](items, 0), 1)),
+        ("a selection equatable tuple", lambda items: SelectionEquatableTuple[int, int](items, _tenfold)))
+    readers: ReadOnlyArray[tuple[str, Callable[[Tuple[int]], Any]]] = (
+        ("a circular tuple", lambda items: CircularTuple[int](items, 1)),
+        ("a rotatable tuple", lambda items: RotatableTuple[int](items, 1)),
+        ("a selection tuple", lambda items: SelectionTuple[int, int](items, _tenfold)))
+
+    for method in ("ToImmutable", "ToImmutableEquatable"):
+        for name, readEquatable in equatableReaders:
+            equatableSource: List[int] = List[int]([0, 1, 2])
+
+            yield (name, _then(EquatableTuple[int](equatableSource), readEquatable), method, equatableSource)
+
+    for name, read in readers:
+        source: List[int] = List[int]([0, 1, 2])
+
+        yield (name, _then(Tuple[int](source), read), "ToImmutable", source)
+
+class _Copying(ActivatableMonitor):
+    """A monitor of a collection, always active, that takes an immutable copy of the collection when it is
+    invalidated, as consumer code may."""
+
+    def __init__(self, items: ITuple[int]) -> None:
+        super().__init__()
+
+        self.__items: ITuple[int] = items
+        self.__copies: list[Any] = []
+
+    def GetCopies(self) -> ReadOnlyArray[Any]: return tuple(self.__copies)
+
+    def IsActive(self) -> bool: return True
+    def InvalidateObjects(self) -> None: self.__copies.append(self.__items.ToImmutable())
+
 class TestToImmutableCopiesWhatTheCollectionReads(unittest.TestCase):
     """ToImmutable on the indexable families (dc89efa3): an ImmutableTuple of what the collection reads, in
     the order in which it reads it, that a later change of the collection does not reach, while a new
@@ -676,6 +800,95 @@ class TestToImmutableCopiesWhatTheCollectionReads(unittest.TestCase):
         items: ReadOnlyArray[int] = (0, 1, 2)
 
         self.assertIs(CreateTuple(items).ToImmutable().AsSequence(), items)
+
+    def test_a_projection_is_given_back_until_its_collection_changes(self) -> None:
+        """A collection keeps the immutable copy that it returned, and gives it back for as long as it does not change
+        and the copy is held (fa519e5e, 0a37ae3b): every write that its registry sees drops it, the cascade from a
+        source and the rotation included, and the next call returns a new copy of what the collection reads. Each
+        subtest falls on 1f2404a9, which copied at each call."""
+
+        for name, collection, method, change in _keptWeakly():
+            with self.subTest(collection = name, method = method):
+                get: Function[Any] = getattr(collection, method)
+                copy: Any = get()
+
+                self.assertIs(get(), copy, f"{method} of {name} did not give back its copy")
+
+                if change is None: continue
+
+                change()
+
+                fresh: Any = get()
+
+                self.assertIsNot(fresh, copy, f"{method} of {name} gave back its copy after a change")
+                self.assertEqual(CreatePyTuple(fresh), CreatePyTuple(collection), f"{method} of {name} does not copy what it reads after a change")
+                self.assertIs(get(), fresh, f"{method} of {name} did not give back its new copy")
+
+    def test_a_projection_that_nobody_holds_is_not_kept(self) -> None:
+        """A projection is kept weakly: once nobody holds it, the collection does not keep it alive. The copies sit in
+        a cycle through their lazy updaters, so their release goes through the cyclic collector."""
+
+        for name, collection, method, _ in _keptWeakly():
+            with self.subTest(collection = name, method = method):
+                copy: weakref.ref[Any] = weakref.ref(getattr(collection, method)())
+
+                gc.collect()
+
+                self.assertIsNone(copy(), f"{name} kept the copy that {method} returned")
+
+    def test_a_tuple_immutable_in_fact_keeps_its_copies_as_views(self) -> None:
+        """A tuple over a Python tuple, an equatable tuple over a tuple and a hashable tuple share their tuple with
+        their immutable copies, which are comparable to views, and keep them (Immuabilité 6.11 §2). Each subtest falls
+        on 1f2404a9, which built a new copy at each call."""
+
+        for name, collection, method in _keptStrongly():
+            with self.subTest(collection = name, method = method):
+                get: Function[Any] = getattr(collection, method)
+                copy: weakref.ref[Any] = weakref.ref(get())
+
+                gc.collect()
+
+                self.assertIsNotNone(copy(), f"{name} did not keep the copy that {method} returned")
+                self.assertIs(get(), copy(), f"{method} of {name} did not give back its copy")
+
+    def test_a_copy_is_never_outdated_behind_an_abstractor(self) -> None:
+        """A tuple that reads a modifiable container cannot tell whether its collection monitors see all the changes of
+        what it reads: an abstractor, such as Tuple over a list of the framework, does not follow the list, and the
+        write of an item to the list reaches none of them. Such a tuple keeps no copy, and gives the content that
+        it reads after that write (Immuabilité 6.12 §2)."""
+
+        for name, read, method, source in _readersOfAnAbstractor():
+            with self.subTest(collection = name, method = method):
+                reader: Any = read()
+                before: Any = getattr(reader, method)()
+
+                source.Add(3)
+
+                self.assertEqual(CreatePyTuple(getattr(reader, method)()), CreatePyTuple(reader), f"{method} of {name} over an abstractor gave an outdated copy")
+                self.assertNotEqual(CreatePyTuple(before), CreatePyTuple(reader), f"the write of the list did not reach {name}")
+
+    def test_a_copy_taken_while_a_write_invalidates_does_not_outlive_it(self) -> None:
+        """A monitor that takes a copy when it is invalidated fills the cache again, with the content before the write,
+        during the invalidation that precedes the write. The cache then makes itself active again, so that the same
+        invalidation reaches it, whether it was invalidated before that monitor or not yet (Immuabilité 6.9 §4)."""
+
+        for first in ("the cache", "the monitor"):
+            with self.subTest(registered = first):
+                items: IList[int] = CreateList([0, 1, 2])
+                monitor: _Copying = _Copying(items)
+                monitors: Any = items.TryGetCollectionMonitors()
+
+                if first == "the cache":
+                    items.ToImmutable()
+                    monitors.RegisterMonitor(monitor)
+                else:
+                    monitors.RegisterMonitor(monitor)
+                    items.ToImmutable()
+
+                items.Add(3)
+
+                self.assertEqual(tuple(CreatePyTuple(copy) for copy in monitor.GetCopies()), ((0, 1, 2),), "the monitor did not take one copy during the write")
+                self.assertEqual(CreatePyTuple(items.ToImmutable()), (0, 1, 2, 3), "a copy taken while the write invalidated outlived it")
 
 _INDEXED: ReadOnlyArray[int] = (1, 2, 1, 3)
 
@@ -1100,5 +1313,44 @@ class TestTheseBenchesCanFail(unittest.TestCase):
                               ("the reversed views", (mock.patch.object(reversedView, "FindFirstIndex", reversedFindFirstIndex), mock.patch.object(reversedView, "FindLastIndex", reversedFindLastIndex))),
                               ("the reversed view of the ordered set", (mock.patch.object(reversedSet, "FindFirstIndex", setFindFirstIndex), mock.patch.object(reversedSet, "FindLastIndex", setFindLastIndex)))):
             with self.subTest(site = site): _assertFalls(self, TestASearchAnswersTheIndexThatGetAtReads, "test_on_every_carrier", *patches)
+
+    def test_the_cache_benches_fall_on_a_cache_that_keeps_nothing(self) -> None:
+        """As at 1f2404a9: every call copies. _Get of the projections is rebuilt to create a copy at each call."""
+
+        def copying(self: Any, reference: Any, factory: Function[Any], update: Any) -> Any: return factory()
+
+        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_projection_is_given_back_until_its_collection_changes",), mock.patch.object(ExtensionsCollection.ImmutableProjectionBase, "_Get", copying))
+    def test_the_weak_bench_falls_on_a_cache_that_holds_its_copies_strongly(self) -> None:
+        """The references of the projections are rebuilt to hold their copy strongly."""
+
+        def strong(item: Any) -> Function[Any]: return lambda: item
+
+        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_projection_that_nobody_holds_is_not_kept",), mock.patch.object(ExtensionsCollection, "ref", strong))
+    def test_the_strong_bench_falls_when_a_tuple_immutable_in_fact_keeps_no_copy(self) -> None:
+        """As at 1f2404a9 for a tuple over a tuple: IsImmutable of the abstractors is rebuilt to answer False, so that
+        they copy at each call. The hashable tuple, which keeps its copies whatever it answers, is left as it is."""
+
+        def mutable(self: Any) -> bool: return False
+
+        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_tuple_immutable_in_fact_keeps_its_copies_as_views",), mock.patch.object(AbstractionCollection.PolymorphTuple, "IsImmutable", mutable))
+    def test_the_abstractor_bench_falls_when_a_copy_is_kept_over_a_modifiable_container(self) -> None:
+        """Option 1 of Immuabilité 6.12 §2, which kept the copy of every tuple that has collection monitors: IsImmutable
+        of the abstractors is rebuilt to answer True, so that the tuples that read them keep their copy."""
+
+        def immutable(self: Any) -> bool: return True
+
+        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_copy_is_never_outdated_behind_an_abstractor",), mock.patch.object(AbstractionCollection.PolymorphTuple, "IsImmutable", immutable))
+    def test_the_refill_bench_falls_when_a_filled_cache_does_not_make_itself_active(self) -> None:
+        """_Get of the projections is rebuilt without _Activate: a cache filled again is not reached by the
+        invalidation under way, nor by the following ones."""
+
+        def inactive(self: Any, reference: Any, factory: Function[Any], update: Method[Any]) -> Any:
+            item: Any = None if reference is None else reference()
+
+            if item is None: update(weakref.ref(item := factory()))
+
+            return item
+
+        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_copy_taken_while_a_write_invalidates_does_not_outlive_it",), mock.patch.object(ExtensionsCollection.ImmutableProjectionBase, "_Get", inactive))
 
 if __name__ == "__main__": unittest.main()
