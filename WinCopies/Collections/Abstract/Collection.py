@@ -24,7 +24,7 @@ from WinCopies.Collections.Extensions import (ICollectionViewMonitor, IEquatable
                                               Sequence, MutableSequence,
                                               GetViewString, GetImmutableView, AreTuplesEqual, GetTupleHash,
                                               CreateImmutableTuple, CreateImmutableEquatableTuple)
-from WinCopies.Collections.Extensions.Collection import ImmutableProjection, ImmutableProjections, ITupleBase, IArrayBase, CollectionBase, TupleAbstract as _TupleAbstract, TupleCollectionBase, EquatableTupleCollectionBase, HashableTupleCollectionBase, ArrayList
+from WinCopies.Collections.Extensions.Collection import ImmutableProjection, ImmutableEquatableProjections, ITupleBase, IArrayBase, CollectionBase, TupleAbstract as _TupleAbstract, TupleCollectionBase, EquatableTupleCollectionBase, HashableTupleCollectionBase, ArrayList
 from WinCopies.Collections.Iteration import Select
 from WinCopies.Collections.Iteration.Enumeration import AnyItem
 from WinCopies.Collections.Linked.Singly import (IReadOnlyCountableEnumerableList, ICountableEnumerableList,
@@ -446,14 +446,14 @@ class EquatableTuple[TIn: EquatableProtocol, TOut: EquatableProtocol](EquatableT
         self.__items: IEquatableTuple[TIn] = (items := GetEquatableTuple(items, True))
         self.__cursorProvider: IFunction[IReadOnlyLinkedCursorProvider[TOut]] = self._CreateCursorProvider(_ReadOnlyBufferSource[TIn, TOut](items, self, self._Convert), update) # type: ignore[no-redef]
         self.__monitor: IEquatableCollectionViewMonitor[TOut]|None = None if items.IsImmutable() else EquatableCollectionViewMonitor[TIn, TOut](items, self)
-        self.__immutableProjections: ImmutableProjections[TOut]|None = None
+        self.__immutableProjections: ImmutableEquatableProjections[TOut]|None = None
 
     @final
     def _GetCursorProvider(self) -> IFunction[IReadOnlyLinkedCursorProvider[TOut]]: return self.__cursorProvider
 
     @final
-    def _CreateImmutableProjection(self) -> ImmutableProjections[TOut]:
-        projections: ImmutableProjections[TOut] = ImmutableProjections[TOut]()
+    def _CreateImmutableProjection(self) -> ImmutableEquatableProjections[TOut]:
+        projections: ImmutableEquatableProjections[TOut] = ImmutableEquatableProjections[TOut]()
 
         self._SetImmutableProjection(projections)
 
@@ -461,8 +461,8 @@ class EquatableTuple[TIn: EquatableProtocol, TOut: EquatableProtocol](EquatableT
 
         return projections
     @final
-    def __GetImmutableProjections(self) -> ImmutableProjections[TOut]:
-        projections: ImmutableProjections[TOut]|None = self.__immutableProjections
+    def __GetImmutableProjections(self) -> ImmutableEquatableProjections[TOut]:
+        projections: ImmutableEquatableProjections[TOut]|None = self.__immutableProjections
 
         return self._CreateImmutableProjection() if projections is None else projections
 
@@ -504,14 +504,14 @@ class HashableTuple[TIn: HashableProtocol, TOut: HashableProtocol](HashableTuple
 
         self.__items: IHashableTuple[TIn] = (items := GetHashableTuple(items))
         self.__cursorProvider: IFunction[IReadOnlyLinkedCursorProvider[TOut]] = self._CreateCursorProvider(_ReadOnlyBufferSource[TIn, TOut](items, self, self._Convert), update) # type: ignore[no-redef]
-        self.__immutableProjections: ImmutableProjections[TOut]|None = None
+        self.__immutableProjections: ImmutableEquatableProjections[TOut]|None = None
 
     @final
     def _GetCursorProvider(self) -> IFunction[IReadOnlyLinkedCursorProvider[TOut]]: return self.__cursorProvider
 
     @final
-    def _CreateImmutableProjection(self) -> ImmutableProjections[TOut]:
-        projections: ImmutableProjections[TOut] = ImmutableProjections[TOut]()
+    def _CreateImmutableProjection(self) -> ImmutableEquatableProjections[TOut]:
+        projections: ImmutableEquatableProjections[TOut] = ImmutableEquatableProjections[TOut]()
 
         self._SetImmutableProjection(projections)
 
@@ -519,8 +519,8 @@ class HashableTuple[TIn: HashableProtocol, TOut: HashableProtocol](HashableTuple
 
         return projections
     @final
-    def __GetImmutableProjections(self) -> ImmutableProjections[TOut]:
-        projections: ImmutableProjections[TOut]|None = self.__immutableProjections
+    def __GetImmutableProjections(self) -> ImmutableEquatableProjections[TOut]:
+        projections: ImmutableEquatableProjections[TOut]|None = self.__immutableProjections
 
         return self._CreateImmutableProjection() if projections is None else projections
 

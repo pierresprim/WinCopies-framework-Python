@@ -24,7 +24,7 @@ from WinCopies.Collections.Extensions import (ICollectionMonitors,
                                               Sequence, MutableSequence,
                                               GetViewString, AreTuplesEqual, GetTupleHash,
                                               CreateImmutableTuple, CreateImmutableEquatableTuple)
-from WinCopies.Collections.Extensions.Collection import (ImmutableProjections, IManagedCollectionAbstract, IManagedCollectionBase, IManagedCollection, IMutableTupleCollection,
+from WinCopies.Collections.Extensions.Collection import (ImmutableEquatableProjections, IManagedCollectionAbstract, IManagedCollectionBase, IManagedCollection, IMutableTupleCollection,
                                                          TupleAbstract, TupleBase, ArrayAbstractAbstract, MutableTupleBase, EquatableTupleBase,
                                                          ArrayBase,
                                                          Tuple, EquatableTuple, HashableTuple,
@@ -537,11 +537,11 @@ class CircularEquatableTuple[T: EquatableProtocol](CircularBase[T, IEquatableTup
     def __init__(self, items: IEquatableTuple[T], start: int) -> None:
         super().__init__(items, start)
 
-        self.__immutableProjections: ImmutableProjections[T]|None = None
+        self.__immutableProjections: ImmutableEquatableProjections[T]|None = None
 
     @final
-    def _CreateImmutableProjection(self) -> ImmutableProjections[T]:
-        projections: ImmutableProjections[T] = ImmutableProjections[T]()
+    def _CreateImmutableProjection(self) -> ImmutableEquatableProjections[T]:
+        projections: ImmutableEquatableProjections[T] = ImmutableEquatableProjections[T]()
 
         self._SetImmutableProjection(projections)
 
@@ -549,8 +549,8 @@ class CircularEquatableTuple[T: EquatableProtocol](CircularBase[T, IEquatableTup
 
         return projections
     @final
-    def __GetImmutableProjections(self) -> ImmutableProjections[T]:
-        projections: ImmutableProjections[T]|None = self.__immutableProjections
+    def __GetImmutableProjections(self) -> ImmutableEquatableProjections[T]:
+        projections: ImmutableEquatableProjections[T]|None = self.__immutableProjections
 
         return self._CreateImmutableProjection() if projections is None else projections
 
@@ -578,11 +578,11 @@ class RotatableEquatableTuple[T: EquatableProtocol](RotatableBase[T, IEquatableT
         super().__init__(items, start)
         
         self.__circular: ICircularEquatableTuple[T] = _CircularEquatableTuple[T](self, self._GetContainer())
-        self.__immutableProjections: ImmutableProjections[T]|None = None
+        self.__immutableProjections: ImmutableEquatableProjections[T]|None = None
 
     @final
-    def _CreateImmutableProjection(self) -> ImmutableProjections[T]:
-        projections: ImmutableProjections[T] = ImmutableProjections[T]()
+    def _CreateImmutableProjection(self) -> ImmutableEquatableProjections[T]:
+        projections: ImmutableEquatableProjections[T] = ImmutableEquatableProjections[T]()
 
         self._SetImmutableProjection(projections)
 
@@ -590,8 +590,8 @@ class RotatableEquatableTuple[T: EquatableProtocol](RotatableBase[T, IEquatableT
 
         return projections
     @final
-    def __GetImmutableProjections(self) -> ImmutableProjections[T]:
-        projections: ImmutableProjections[T]|None = self.__immutableProjections
+    def __GetImmutableProjections(self) -> ImmutableEquatableProjections[T]:
+        projections: ImmutableEquatableProjections[T]|None = self.__immutableProjections
 
         return self._CreateImmutableProjection() if projections is None else projections
     
@@ -625,11 +625,11 @@ class CircularHashableTuple[T: HashableProtocol](_ReadOnlyCircularBase[T, IHasha
     def __init__(self, items: IHashableTuple[T], start: int) -> None:
         super().__init__(items, start)
 
-        self.__immutableProjections: ImmutableProjections[T]|None = None
+        self.__immutableProjections: ImmutableEquatableProjections[T]|None = None
 
     @final
-    def _CreateImmutableProjection(self) -> ImmutableProjections[T]:
-        projections: ImmutableProjections[T] = ImmutableProjections[T]()
+    def _CreateImmutableProjection(self) -> ImmutableEquatableProjections[T]:
+        projections: ImmutableEquatableProjections[T] = ImmutableEquatableProjections[T]()
 
         self._SetImmutableProjection(projections)
 
@@ -637,8 +637,8 @@ class CircularHashableTuple[T: HashableProtocol](_ReadOnlyCircularBase[T, IHasha
 
         return projections
     @final
-    def __GetImmutableProjections(self) -> ImmutableProjections[T]:
-        projections: ImmutableProjections[T]|None = self.__immutableProjections
+    def __GetImmutableProjections(self) -> ImmutableEquatableProjections[T]:
+        projections: ImmutableEquatableProjections[T]|None = self.__immutableProjections
 
         return self._CreateImmutableProjection() if projections is None else projections
     

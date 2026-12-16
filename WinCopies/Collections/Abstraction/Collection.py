@@ -21,7 +21,7 @@ from WinCopies.Collections.Extensions import (IDefaultMutableSequence,
                                               CountIterable,
                                               GetTupleString, AreTuplesEqual,
                                               CreateImmutableTuple, CreateImmutableEquatableTuple)
-from WinCopies.Collections.Extensions.Collection import (IManagedCollection, ImmutableSortedProjection,
+from WinCopies.Collections.Extensions.Collection import (IManagedCollection, ImmutableSortedProjections,
                                                          TupleAbstractBase as _TupleAbstractBase, TupleAbstract as _TupleAbstract, TupleBase as _TupleBase,
                                                          Tuple as _Tuple, EquatableTuple as _EquatableTuple, HashableTuple as _HashableTuple,
                                                          ArrayAbstractBase as _ArrayAbstractBase, ArrayAbstract as _ArrayAbstract, ArrayBase as _ArrayBase, ArrayAbstractAbstract as _ArrayAbstractAbstract,
@@ -725,11 +725,11 @@ class SortedList[T: SupportsEqualityAndRichComparison](ListAbstractBase[T, ISort
     def __init__(self, items: Iterable[T]|None = None) -> None:
         super().__init__(None if items is None else sorted(items))
 
-        self.__immutableProjection: ImmutableSortedProjection[T]|None = None
+        self.__immutableProjection: ImmutableSortedProjections[T]|None = None
 
     @final
-    def _CreateImmutableProjection(self) -> ImmutableSortedProjection[T]:
-        projection: ImmutableSortedProjection[T] = ImmutableSortedProjection[T]()
+    def _CreateImmutableProjection(self) -> ImmutableSortedProjections[T]:
+        projection: ImmutableSortedProjections[T] = ImmutableSortedProjections[T]()
 
         self._SetImmutableProjection(projection)
 
@@ -737,8 +737,8 @@ class SortedList[T: SupportsEqualityAndRichComparison](ListAbstractBase[T, ISort
 
         return projection
     @final
-    def __GetImmutableProjection(self) -> ImmutableSortedProjection[T]:
-        projection: ImmutableSortedProjection[T]|None = self.__immutableProjection
+    def __GetImmutableProjection(self) -> ImmutableSortedProjections[T]:
+        projection: ImmutableSortedProjections[T]|None = self.__immutableProjection
 
         return self._CreateImmutableProjection() if projection is None else projection
 

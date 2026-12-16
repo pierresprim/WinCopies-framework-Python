@@ -22,7 +22,7 @@ from WinCopies.Collections.Extensions import (ICollectionMonitors, IEquatableCol
                                               SequenceAbstract, MutableSequence,
                                               GetViewString,
                                               CreateImmutableEquatableTuple)
-from WinCopies.Collections.Extensions.Collection import ImmutableProjections, MutableList, CollectionAbstract
+from WinCopies.Collections.Extensions.Collection import ImmutableEquatableProjection, MutableList, CollectionAbstract
 from WinCopies.Collections.Extensions.Mapping import IReadOnlyOrderedSet, IReadOnlyKeyedSet, ISet, IOrderedSet, IKeyedSet
 from WinCopies.Collections.Iteration import Select
 from WinCopies.Collections.Linked.Singly import ICountableEnumerableQueue, CreateCountableEnumerableQueue
@@ -279,26 +279,26 @@ class _ReadOnlyOrderedSetTuple[T: HashableProtocol](_ReadOnlyOrderedSetTupleBase
 
         self.__reversed: IFunction[IEquatableTuple[T]] = _ReadOnlyOrderedSetReversedTupleUpdater[T](self, update) # type: ignore[no-redef]
         # Created once needed, so that building a tuple builds nothing more.
-        self.__immutableProjections: ImmutableProjections[T]|None = None
+        self.__immutableProjection: ImmutableEquatableProjection[T]|None = None
     
     # The immutable tuple is the one of the container, which keeps it. Only the immutable equatable tuple is kept here.
     @final
-    def __GetImmutableProjections(self) -> ImmutableProjections[T]:
-        projections: ImmutableProjections[T]|None = self.__immutableProjections
+    def __GetImmutableProjection(self) -> ImmutableEquatableProjection[T]:
+        projection: ImmutableEquatableProjection[T]|None = self.__immutableProjection
 
-        if projections is None:
-            projections = ImmutableProjections[T]()
+        if projection is None:
+            projection = ImmutableEquatableProjection[T]()
 
             collectionMonitors: ICollectionMonitors|None = self.TryGetCollectionMonitors()
 
-            if collectionMonitors is not None: collectionMonitors.RegisterMonitor(projections)
+            if collectionMonitors is not None: collectionMonitors.RegisterMonitor(projection)
 
-            self.__immutableProjections = projections
+            self.__immutableProjection = projection
         
-        return projections
+        return projection
 
     def ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable()
-    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self.__GetImmutableProjections().GetImmutableEquatable(lambda: CreateImmutableEquatableTuple(self._GetContainer().AsSequence()))
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self.__GetImmutableProjection().GetImmutableEquatable(lambda: CreateImmutableEquatableTuple(self._GetContainer().AsSequence()))
     
     def FindFirstIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return self._GetContainer().FindFirstIndex(item, predicate)
     def FindLastIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return self._GetContainer().FindLastIndex(item, predicate)

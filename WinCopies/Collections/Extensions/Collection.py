@@ -323,18 +323,15 @@ class TupleAbstract[T](TupleAbstractBase[T]):
     @final
     def FindLastIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return FindLastIndex(self.AsSequence(), item, predicate)
 
-class ImmutableProjection[T](ActivatableMonitor):
+class ImmutableProjectionBase(ActivatableMonitor):
     """
-    Keeps the immutable tuple that a collection returned from ToImmutable, so that the next calls return the same tuple for as long as the collection does not change.
+    Keeps the immutable tuples that a collection returned, so that the next calls return the same tuples for as long as the collection does not change.
 
-    The tuple is held weakly: once nobody holds it, the next call creates a new one. The collection registers this monitor among its collection monitors when it creates it, if it has some, so that every write they see empties it. A collection without collection monitors does not change, and this monitor is never emptied.
+    Each tuple is held weakly: once nobody holds it, the next call creates a new one. The collection registers this monitor among its collection monitors when it creates it, if it has some, so that every write they see empties it. A collection without collection monitors does not change, and this monitor is never emptied.
 
-    A variant derives from this class for each other form of immutable tuple that a collection returns, and keeps that form in the same way.
+    A derived class keeps one form of immutable tuple, as ImmutableProjection and ImmutableEquatableProjection do, or the plain form and another, as ImmutableEquatableProjections and ImmutableSortedProjections do.
     """
-    def __init__(self) -> None:
-        super().__init__()
-
-        self.__immutable: ref[ImmutableTuple[T]]|None = None
+    def __init__(self) -> None: super().__init__()
     
     @final
     def _Get[TImmutable](self, reference: ref[TImmutable]|None, factory: Function[TImmutable], update: Method[ref[TImmutable]]) -> TImmutable:
@@ -357,6 +354,15 @@ class ImmutableProjection[T](ActivatableMonitor):
             self._Activate()
         
         return item
+
+class ImmutableProjection[T](ImmutableProjectionBase):
+    """
+    Keeps the immutable tuple that a collection returned from ToImmutable, as ImmutableProjectionBase describes.
+    """
+    def __init__(self) -> None:
+        super().__init__()
+
+        self.__immutable: ref[ImmutableTuple[T]]|None = None
     
     @final
     def GetImmutable(self, factory: Function[ImmutableTuple[T]]) -> ImmutableTuple[T]:
@@ -375,9 +381,9 @@ class ImmutableProjection[T](ActivatableMonitor):
     
     def IsActive(self) -> bool: return self.__immutable is not None
     def InvalidateObjects(self) -> None: self.__immutable = None
-class ImmutableProjections[T: EquatableProtocol](ImmutableProjection[T]):
+class ImmutableEquatableProjections[T: EquatableProtocol](ImmutableProjection[T]):
     """
-    Keeps the immutable tuple and the immutable equatable tuple that an equatable collection returned from ToImmutable and ToImmutableEquatable, each as ImmutableProjection keeps the first.
+    Keeps the immutable tuple and the immutable equatable tuple that an equatable collection returned from ToImmutable and ToImmutableEquatable, as ImmutableProjectionBase describes.
     """
     def __init__(self) -> None:
         super().__init__()
@@ -404,9 +410,9 @@ class ImmutableProjections[T: EquatableProtocol](ImmutableProjection[T]):
         super().InvalidateObjects()
 
         self.__immutableEquatable = None
-class ImmutableSortedProjection[T: SupportsEqualityAndRichComparison](ImmutableProjection[T]):
+class ImmutableSortedProjections[T: SupportsEqualityAndRichComparison](ImmutableProjection[T]):
     """
-    Keeps the immutable tuple and the immutable sorted tuple that a sorted collection returned from ToImmutable and ToImmutableSorted, each as ImmutableProjection keeps the first.
+    Keeps the immutable tuple and the immutable sorted tuple that a sorted collection returned from ToImmutable and ToImmutableSorted, as ImmutableProjectionBase describes.
     """
     def __init__(self) -> None:
         super().__init__()
@@ -433,6 +439,33 @@ class ImmutableSortedProjection[T: SupportsEqualityAndRichComparison](ImmutableP
         super().InvalidateObjects()
 
         self.__immutableSorted = None
+
+class ImmutableEquatableProjection[T: EquatableProtocol](ImmutableProjectionBase):
+    """
+    Keeps the immutable equatable tuple that an equatable collection returned from ToImmutableEquatable, as ImmutableProjectionBase describes, for a collection whose ToImmutable returns the immutable tuple of another collection, which keeps it.
+    """
+    def __init__(self) -> None:
+        super().__init__()
+
+        self.__immutableEquatable: ref[ImmutableEquatableTuple[T]]|None = None
+    
+    @final
+    def GetImmutableEquatable(self, factory: Function[ImmutableEquatableTuple[T]]) -> ImmutableEquatableTuple[T]:
+        """
+        Returns the immutable equatable tuple that this monitor keeps, or creates it if this monitor keeps none.
+
+        Args:
+            factory: Creates the immutable equatable tuple, as a copy of the collection.
+
+        Returns:
+            The immutable equatable tuple that this monitor keeps, or the one that factory created.
+        """
+        def update(reference: ref[ImmutableEquatableTuple[T]]) -> None: self.__immutableEquatable = reference
+
+        return self._Get(self.__immutableEquatable, factory, update)
+    
+    def IsActive(self) -> bool: return self.__immutableEquatable is not None
+    def InvalidateObjects(self) -> None: self.__immutableEquatable = None
 
 class ITupleBase[T](ITupleAbstract[T]):
     def __init__(self) -> None: super().__init__()
