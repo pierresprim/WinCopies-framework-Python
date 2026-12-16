@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from collections.abc import Iterable, Sequence as _Sequence, MutableSequence as _MutableSequence
+from collections.abc import Iterable, Sized, Sequence as _Sequence, MutableSequence as _MutableSequence
 from heapq import merge
-from typing import cast, overload, final, Callable, SupportsIndex
+from typing import cast, overload, final, SupportsIndex, Type
 
 from WinCopies import IInterface, IStringable, Abstract
 from WinCopies.Collections import ReadOnlyArray
-from WinCopies.Collections.Core import Mutability
+from WinCopies.Collections.Core import Mutability, ICountable
 from WinCopies.Collections.Core.Buffering import IReadOnlyLinkedCursorProvider
 from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumerator
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
@@ -18,7 +18,7 @@ from WinCopies.Collections.Extensions import (IDefaultMutableSequence,
                                               IList, ISortedList, ISizedList,
                                               Sequence, MutableSequence,
                                               ImmutableTuple, ImmutableEquatableTuple, ImmutableSortedTuple,
-                                              Count,
+                                              GetCount,
                                               GetTupleString, AreTuplesEqual,
                                               CreateImmutableTuple, CreateImmutableEquatableTuple)
 from WinCopies.Collections.Extensions.Collection import (IManagedCollection,
@@ -36,11 +36,11 @@ from WinCopies.Collections.Range import GetItems, SetItems, RemoveItems
 from WinCopies.Collections.Loop import IterateFromAllItems
 from WinCopies.Collections.Util import (ThrowCapacityError, FindIndex, FindLastIndex, Move, GetSequenceIndex, GetSequenceInsertionIndex,
                                         CreateTuple as CreateImmutableSequence, CreateList as CreateMutableSequence,
-                                        TryBisect, TryBisectWithKey, Insort,
+                                        TryBisect, TryBisectWithKey, TryInsert,
                                         ExtendAt)
 from WinCopies.Delegates import GetEqualityComparison
 from WinCopies.Typing.Comparison import EquatableProtocol, HashableProtocol
-from WinCopies.Typing.Delegate import Method, Converter, EqualityComparison, IFunction, IStruct, Handle
+from WinCopies.Typing.Delegate import Action, Method, Converter, EqualityComparison, IndexedValueAction, IFunction, IStruct, Handle
 from WinCopies.Typing.Generic import GenericConstraint, GenericSpecializedConstraint, IGenericConstraintImplementation, IGenericSpecializedConstraintImplementation
 from WinCopies.Typing.Pairing import DualValueBool
 from WinCopies.Typing.Protocols import SupportsEqualityAndRichComparison
@@ -239,6 +239,66 @@ class Array[T](ArrayBase[T, _MutableSequence[T]], _Array[T], _IStringableTuple[T
 class SizedArray[T](Array[T]):
     def __init__(self, length: int, defaultValue: T) -> None: super().__init__([defaultValue] * length)
 
+def _TryAsBuiltinSequence[T](items: Iterable[T]) -> _Sequence[T]|None:
+    """
+    Gets the given items as they are if their class is exactly tuple or list, whose iteration runs no code of its own. A subclass of either does not qualify, since it can override its iteration.
+
+    Args:
+        items: The items to get.
+
+    Returns:
+        - items, if its class is exactly tuple or list.
+        - Otherwise, None.
+    """
+    def areSameClass(items: _Sequence[T], t: Type[_Sequence[T]]) -> _Sequence[T]|None: return items if AreSameClass(type(items), t) else None
+    
+    match items:
+        case tuple(): return areSameClass(items, tuple)
+        case list(): return areSameClass(items, list)
+
+        case _: return None
+
+def _CreateBuiltinSequence[T](items: Iterable[T]) -> _Sequence[T]:
+    """
+    Gets the items to write in a collection as a sequence whose iteration runs no consumer code, so that they can be read once the write has begun.
+
+    A write invalidates the registries of its collection before it changes its container. Consumer code that ran in between, such as a generator, a custom __iter__ or the converter of a selection, could create something that registers in these registries, such as a view or an enumerator, and that the write would not reach. A list or a tuple whose class is exactly list or tuple is returned as it is, since iterating it runs no code of its own. Any other iterable is materialized in a tuple, before the write.
+
+    Args:
+        items: The items to write.
+
+    Returns:
+        - items, if its class is exactly list or tuple.
+        - Otherwise, a tuple of its items.
+    """
+    result: _Sequence[T]|None = _TryAsBuiltinSequence(items)
+
+    return tuple(items) if result is None else result
+
+def _WriteRange[T](items: Iterable[T], write: Method[Iterable[T]], invalidate: Action) -> bool:
+    """
+    Writes a range of items in a collection, so that no consumer code runs between the invalidation of its registries and the change of its container, and that a source that reads the collection itself raises and leaves it as it was.
+
+    A list or a tuple whose class is exactly list or tuple runs no code of its own when it is iterated, and cannot be the collection itself. If it is not empty, write receives it as it is. Any other iterable is read up to its first item, then the registries are invalidated, so that a source that reads the collection itself raises at its next step, and write receives all its items. In both cases, write reads the items and runs whatever else calls consumer code, such as comparisons, before it invalidates the registries and changes the container, so that this invalidation reaches whatever that consumer code registered in them.
+
+    Args:
+        items: The items to write.
+        write: Reads the items, invalidates the registries, then changes the container.
+        invalidate: Invalidates the registries of the collection.
+
+    Returns:
+        True if items was not empty, False otherwise.
+    """
+    result: _Sequence[T]|None = _TryAsBuiltinSequence(items)
+
+    if result is None: return IterateFromAllItems(items, write, invalidate) is True
+
+    if len(result) == 0: return False
+
+    write(items)
+
+    return True
+
 class ListAbstractBase[TItem, TCollection](ArrayAbstractAbstract[TItem, _MutableSequence[TItem], TCollection], _IStringableTuple[TItem], ICollection[TItem], IGenericSpecializedConstraintImplementation[_Sequence[TItem], _MutableSequence[TItem]]):
     def __init__(self, items: _MutableSequence[TItem]|Iterable[TItem]|None) -> None:
         def updateReversed(func: IFunction[TCollection]) -> None: self.__reversed = func
@@ -303,7 +363,7 @@ class ListBase[T](ListAbstract[T], ArrayBaseAbstract[T, _MutableSequence[T], ILi
     def SliceAt(self, key: slice) -> IList[T]: return List[T](self._GetContainer()[key])
 
     @final
-    def __Insert[U](self, index: int, value: U, add: Converter[_MutableSequence[T], Method[U]], insert: Converter[_MutableSequence[T], Callable[[int, U], None]]) -> None:
+    def __Insert[U](self, index: int, value: U, add: Converter[_MutableSequence[T], Method[U]], insert: Converter[_MutableSequence[T], IndexedValueAction[U]]) -> None:
         items: _MutableSequence[T] = self._GetContainer()
 
         add(items)(value) if index == self.GetCount() else insert(items)(index, value)
@@ -315,7 +375,14 @@ class ListBase[T](ListAbstract[T], ArrayBaseAbstract[T, _MutableSequence[T], ILi
         self.__Insert(index, value, lambda items: items.append, lambda items: items.insert)
     @final
     def _InsertItemRange(self, index: int, items: Iterable[T]) -> None:
-        IterateFromAllItems(items, lambda items: self.__Insert(index, items, lambda items: items.extend, lambda items: lambda index, values: ExtendAt(items, index, values)), self._InvalidateViews)
+        def write(items: Iterable[T]) -> None:
+            values: _Sequence[T] = _CreateBuiltinSequence(items)
+
+            self._InvalidateViews()
+
+            self.__Insert(index, values, lambda items: items.extend, lambda items: lambda index, values: ExtendAt(items, index, values))
+        
+        _WriteRange(items, write, self._InvalidateViews)
     @final
     def _RemoveRange(self, index: int, count: int) -> None:
         self._InvalidateViews()
@@ -438,7 +505,7 @@ class SizedList[T](ListBase[T], ISizedList[T]):
         super().__init__(initializer.GetItems())
 
     @final
-    def __GetAdder(self) -> Callable[[int, T], None]:
+    def __GetAdder(self) -> IndexedValueAction[T]:
         l: _MutableSequence[T] = self._GetContainer()
 
         return lambda index, item: l.insert(index, item) if index < self.GetCount() else l.append(item)
@@ -455,7 +522,7 @@ class SizedList[T](ListBase[T], ISizedList[T]):
     def ValidateLength(self, count: int) -> bool: return self.GetCount() + count <= self.GetMaxLength()
 
     @final
-    def __TryInsert[U](self, length: int, index: int, items: U, adder: Callable[[int, U], None]) -> bool:
+    def __TryInsert[U](self, length: int, index: int, items: U, adder: IndexedValueAction[U]) -> bool:
         if self.ValidateLength(length):
             self._InvalidateViews()
 
@@ -467,9 +534,21 @@ class SizedList[T](ListBase[T], ISizedList[T]):
     
     @final
     def __TryInsertRange(self, index: int, items: Iterable[T]) -> bool:
-        items, count = Count(items)
+        result: bool = True
 
-        return self.__TryInsert(count, index, items, lambda index, items: ExtendAt(self._GetContainer(), index, items))
+        def write(items: Iterable[T]) -> None:
+            nonlocal result
+
+            values: _Sequence[T] = _CreateBuiltinSequence(items)
+
+            result = self.__TryInsert(len(values), index, values, lambda index, items: ExtendAt(self._GetContainer(), index, items))
+        
+        # A count known without iterating the items refuses them before any invalidation.
+        if isinstance(items, (ICountable, Sized)) and not self.ValidateLength(GetCount(items)): return False
+
+        _WriteRange(items, write, self._InvalidateViews)
+
+        return result
     
     @final
     def _TryInsert(self, index: int, value: T) -> bool: return self.__TryInsert(1, index, value, self.__GetAdder())
@@ -621,9 +700,12 @@ class SortedList[T: SupportsEqualityAndRichComparison](ListAbstractBase[T, ISort
 
     @final
     def __Add(self, item: T, right: bool) -> None:
+        # Bisected before the invalidation: the comparisons run consumer code, which must not create anything that this write would not reach.
+        index: DualValueBool[int]|None = TryBisect(self._GetContainer(), item, right)
+
         self._InvalidateViews()
 
-        Insort(self._GetContainer(), item, right)
+        TryInsert(self._GetContainer(), 0 if index is None else index.GetKey(), item)
     
     @final
     def AddLeft(self, item: T) -> None: self.__Add(item, False)
@@ -631,9 +713,15 @@ class SortedList[T: SupportsEqualityAndRichComparison](ListAbstractBase[T, ISort
     def Add(self, item: T) -> None: self.__Add(item, True)
     @final
     def AddRange(self, items: Iterable[T]|None) -> bool:
-        def _merge(items: Iterable[T]) -> None: self._GetContainer()[:] = merge(self.AsSequence(), sorted(items))
+        def write(items: Iterable[T]) -> None:
+            # Sorted and merged before the invalidation: the comparisons run consumer code, which must not create anything that this write would not reach.
+            merged: list[T] = list(merge(self.AsSequence(), sorted(items)))
+
+            self._InvalidateViews()
+
+            self._GetContainer()[:] = merged
         
-        return IterateFromAllItems(items, _merge, self._InvalidateViews) is True
+        return False if items is None else _WriteRange(items, write, self._InvalidateViews)
     
     @final
     def SliceAt(self, key: slice) -> ISortedList[T]: return SortedList[T](self._GetContainer()[key])

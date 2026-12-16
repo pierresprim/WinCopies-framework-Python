@@ -671,7 +671,10 @@ class _IAdder[T](_IAdderBase[T]):
             nonlocal _weld
 
             def createCookie(item: T) -> INodeCookie[T]: return self._CreateCookie(item)
+            # Invalidated a second time once the chain is complete, since the iteration of items can run consumer code, which must not create anything that this write would not reach. The chain is not part of this list until it is welded.
             def __weld() -> bool:
+                self._InvalidateViews()
+
                 self._Weld(first, cookie, range)
 
                 return True
@@ -688,6 +691,7 @@ class _IAdder[T](_IAdderBase[T]):
 
                 cookie = tmp
 
+            # Invalidated once the first item is read, so that a source that reads this list itself raises at its next step.
             self._InvalidateViews()
 
             action = addCookie
