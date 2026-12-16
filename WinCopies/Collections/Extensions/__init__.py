@@ -882,12 +882,36 @@ def TryGetCount(items: ICountable|Sized|None) -> int|None:
     return None if items is None else GetCount(items)
 
 def CountIterable[T](items: ICountable|Sized|Iterable[T]) -> int|None:
+    """
+    Gets the count of the given items without iterating them, if it is known.
+
+    Unlike Count and CountAsIterable, which materialize an iterable whose count is not known in order to count it, this function never iterates the items. It reads the count of an ICountable, or the length of a Sized, and gives up for any other iterable.
+
+    Args:
+        items: The items to count.
+
+    Returns:
+        - The count of items, if items is an ICountable or a Sized.
+        - Otherwise, None.
+    """
     match items:
         case ICountable(): return items.GetCount()
         case Sized(): return len(items)
 
         case _: return None
 def TryCountIterable[T](items: ICountable|Sized|Iterable[T]|None) -> INullable[int]|None:
+    """
+    Gets the count of the given items without iterating them, if it is known, as CountIterable does, for items that can be None.
+
+    The count is given in a nullable, so that None keeps meaning that items is None, whereas a nullable without a value means that the count of items is not known without iterating them.
+
+    Args:
+        items: The items to count, or None.
+
+    Returns:
+        - None, if items is None.
+        - Otherwise, a nullable that holds the count of items if items is an ICountable or a Sized, and no value for any other iterable.
+    """
     return None if items is None else GetNullableValue(CountIterable(items))
 
 def __GetItems[T](items: _Collection[T]) -> tuple[_Collection[T], int]: return (items, len(items))
@@ -925,6 +949,19 @@ def Count[T](items: None, selector: Converter[Iterable[T], _Collection[T]]|None 
 def Count[T](items: ICountableEnumerable[T]|_Collection[T]|Iterable[T]|None, selector: Converter[Iterable[T], _Collection[T]]|None = None) -> tuple[ICountableEnumerable[T]|_Collection[T], int]|None: ...
 
 def Count[T](items: ICountableEnumerable[T]|_Collection[T]|Iterable[T]|None, selector: Converter[Iterable[T], _Collection[T]]|None = None) -> tuple[ICountableEnumerable[T]|_Collection[T], int]|None:
+    """
+    Gets the given items with their count, and materializes them first if their count is not known without iterating them.
+
+    An ICountableEnumerable is given as it is, with its count, and a Collection, in the sense of collections.abc, as it is, with its length. Any other iterable is materialized by selector, and the result is given with its length.
+
+    Args:
+        items: The items to count, or None.
+        selector: Materializes an iterable whose count is not known without iterating it. If None, the iterable is materialized in a tuple.
+
+    Returns:
+        - None, if items is None.
+        - Otherwise, the items, or their materialization, with their count.
+    """
     return TryCountFromContainer(items, False, __GetSelector(selector))
 
 @overload
@@ -937,6 +974,19 @@ def CountAsIterable[T](items: None, selector: Converter[Iterable[T], _Collection
 def CountAsIterable[T](items: ICountableEnumerable[T]|_Collection[T]|Iterable[T]|None, selector: Converter[Iterable[T], _Collection[T]]|None = None) -> tuple[_Collection[T]|Iterable[T], int]|None: ...
 
 def CountAsIterable[T](items: ICountableEnumerable[T]|_Collection[T]|Iterable[T]|None, selector: Converter[Iterable[T], _Collection[T]]|None = None) -> tuple[_Collection[T]|Iterable[T], int]|None:
+    """
+    Gets the given items as an iterable with their count, and materializes them first if their count is not known without iterating them.
+
+    It does what Count does, except that an ICountableEnumerable is given as its AsIterable method gives it.
+
+    Args:
+        items: The items to count, or None.
+        selector: Materializes an iterable whose count is not known without iterating it. If None, the iterable is materialized in a tuple.
+
+    Returns:
+        - None, if items is None.
+        - Otherwise, the items as an iterable, or their materialization, with their count.
+    """
     return TryCountFromContainer(items, True, __GetSelector(selector))
 
 @overload
