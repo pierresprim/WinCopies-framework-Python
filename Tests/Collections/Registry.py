@@ -32,7 +32,7 @@ import unittest
 import weakref
 
 from abc import abstractmethod
-from collections.abc import Iterable, Sequence, Generator
+from collections.abc import Iterable, Iterator, Sequence, Collection, Generator
 from typing import cast, final, Any, Callable
 from unittest import mock
 
@@ -2212,6 +2212,211 @@ class TestMutateBeforeObserving(unittest.TestCase):
 
                     self.assertTrue(_revoked(view))
 
+type _Observers = list[tuple[ICountable, IEnumerator[Any]]]
+
+def _observe(items: _ITuple[Any], observers: _Observers) -> None:
+    """What consumer code may do while a write runs: take an immutable view of the collection, and
+    start an enumerator over it."""
+
+    enumerator: IEnumerator[Any]|None = items.TryGetEnumerator()
+
+    if enumerator is None or not enumerator.MoveNext(): raise AssertionError("no enumerator could start over the collection")
+
+    observers.append((items.AsImmutable(), enumerator))
+
+def _observingAfterTheFirstItem(items: _ITuple[Any], observers: _Observers) -> Generator[int]:
+    yield 9
+
+    _observe(items, observers)
+
+    yield 10
+
+@final
+class _ObservingCollection(Collection[int]):
+    """A Python Collection of 9 and 10, whose count is known, and whose iteration observes a
+    collection after its first item."""
+
+    def __init__(self, items: _ITuple[Any], observers: _Observers) -> None:
+        self.__items: _ITuple[Any] = items
+        self.__observers: _Observers = observers
+
+    def __len__(self) -> int: return 2
+    def __contains__(self, item: object) -> bool: return item in (9, 10)
+    def __iter__(self) -> Iterator[int]: return _observingAfterTheFirstItem(self.__items, self.__observers)
+
+@final
+class _Hook:
+    """Runs an action once, at the next comparison of the items that hold it."""
+
+    def __init__(self) -> None: self.__action: Callable[[], object]|None = None
+
+    def Arm(self, action: Callable[[], object]) -> None: self.__action = action
+    def Fire(self) -> None:
+        action: Callable[[], object]|None = self.__action
+
+        if action is not None:
+            self.__action = None
+
+            action()
+
+@final
+class _Compared:
+    """An item that fires its hook whenever it is compared, which lets a bench run consumer code
+    inside a sorted write."""
+
+    def __init__(self, value: int, hook: _Hook) -> None:
+        self.__value: int = value
+        self.__hook: _Hook = hook
+
+    def GetValue(self) -> int: return self.__value
+
+    def __lt__(self, other: "_Compared") -> bool:
+        self.__hook.Fire()
+
+        return self.__value < other.GetValue()
+    def __le__(self, other: "_Compared") -> bool:
+        self.__hook.Fire()
+
+        return self.__value <= other.GetValue()
+    def __gt__(self, other: "_Compared") -> bool:
+        self.__hook.Fire()
+
+        return self.__value > other.GetValue()
+    def __ge__(self, other: "_Compared") -> bool:
+        self.__hook.Fire()
+
+        return self.__value >= other.GetValue()
+    def __eq__(self, other: object) -> bool: return isinstance(other, _Compared) and self.__value == other.GetValue()
+    def __hash__(self) -> int: return hash(self.__value)
+
+def _sized() -> ISizedList[int]:
+    items: ISizedList[int]|None = TryCreateSizedList(6, [1, 2])
+
+    if items is None: raise AssertionError("the sized list could not be created")
+
+    return items
+
+type _RangeWrite = tuple[str, Function[Any], Callable[[Any, Iterable[int]], object]]
+
+_RANGE_WRITES: ReadOnlyArray[_RangeWrite] = (
+    ("List.InsertRange", lambda: List[int]([1, 2]), lambda items, source: items.InsertRange(0, source)),
+    ("List.AddRange", lambda: List[int]([1, 2]), lambda items, source: items.AddRange(source)),
+    ("SizedList.InsertRange", _sized, lambda items, source: items.InsertRange(0, source)),
+    ("SizedList.AddRange", _sized, lambda items, source: items.AddRange(source)),
+    ("SortedList.AddRange", lambda: SortedList[int]([1, 2]), lambda items, source: items.AddRange(source)))
+"""The range writes of the indexable lists, each with a list of 1 and 2 to write to."""
+
+class TestAWriteReachesWhatItsConsumerCodeCreates(unittest.TestCase):
+    """A write runs no consumer code between the invalidation of its registries and the change of
+    its container (Immuabilité 6.9 §5, 6.10, fixed by 8c7386cd): what consumer code creates while the
+    write runs, an immutable view or a started enumerator, is reached by it. A range write
+    invalidates once its first item is read, so that a source that reads the list itself raises and
+    leaves it as it was, reads the rest and compares, then invalidates again just before the change;
+    a sorted write bisects before it invalidates.
+
+    All these benches but the last fall on c7b93cf9, by assertion, in 17 subtests: the views and the
+    enumerators that the comparisons, or the source after its first item, created escaped the write,
+    save for a sized list given a generator, which it read whole first; a sized list doubled when it
+    read itself, and List.AddRange kept the item it had added (Enumeration 6.5 §2.5). The last one
+    guards the order of the refusal of a sized list, which c7b93cf9 also honoured, by reading the
+    source whole first; its control rebuilds a list that cannot count a range without reading it."""
+
+    def __assertReached(self, label: str, observers: _Observers) -> None:
+        self.assertEqual(len(observers), 1, f"{label}: the consumer code did not run once")
+
+        view, enumerator = observers[0]
+
+        self.assertTrue(_revoked(view), f"{label}: an immutable view taken while the write ran escaped it")
+
+        with self.assertRaises(DiscardedError, msg = f"{label}: an enumerator started while the write ran escaped it"): enumerator.MoveNext()
+
+    def test_a_source_that_reads_the_list_itself_raises_and_leaves_it_as_it_was(self) -> None:
+        """Its own iterable, and a generator over it: the first item read, the write invalidates, and
+        the source raises at its next step, before anything is written."""
+
+        sources: ReadOnlyArray[tuple[str, Converter[Any, Iterable[int]]]] = (
+            ("its own iterable", lambda items: items.AsIterable()),
+            ("a generator over it", lambda items: (item for item in items.AsIterable())))
+
+        for label, create, write in _RANGE_WRITES:
+            for source, read in sources:
+                with self.subTest(write = label, source = source):
+                    items: Any = create()
+                    held: ReadOnlyArray[int] = tuple(items.AsIterable())
+
+                    with self.assertRaises(InvalidatedError, msg = f"{label} of {source} did not raise"): write(items, read(items))
+
+                    self.assertEqual(tuple(items.AsIterable()), held, f"{label} of {source} changed the list")
+
+    def test_what_the_source_creates_after_its_first_item_dies_with_the_write(self) -> None:
+        """A generator, and a Python Collection whose count is known, both of 9 and 10, observing the
+        list once they have handed their first item."""
+
+        sources: ReadOnlyArray[tuple[str, Callable[[Any, _Observers], Iterable[int]]]] = (
+            ("a generator", _observingAfterTheFirstItem),
+            ("a Python Collection", _ObservingCollection))
+
+        for label, create, write in _RANGE_WRITES:
+            for source, make in sources:
+                with self.subTest(write = label, source = source):
+                    items: Any = create()
+                    observers: _Observers = []
+
+                    write(items, make(items, observers))
+
+                    self.assertEqual(sorted(items.AsIterable()), [1, 2, 9, 10], f"{label} of {source} did not write its items")
+
+                    self.__assertReached(f"{label} of {source}", observers)
+
+    def test_what_the_comparisons_of_a_sorted_write_create_die_with_it(self) -> None:
+        """The comparisons of a sorted list run consumer code: Add bisects, and AddRange sorts and
+        merges, before the write invalidates."""
+
+        writes: ReadOnlyArray[tuple[str, Callable[[SortedList[_Compared], _Hook], object], ReadOnlyArray[int]]] = (
+            ("Add", lambda items, hook: items.Add(_Compared(1, hook)), (0, 1, 4)),
+            ("AddRange of a list", lambda items, hook: items.AddRange([_Compared(3, hook), _Compared(1, hook)]), (0, 1, 3, 4)),
+            ("AddRange of a generator", lambda items, hook: items.AddRange(_Compared(value, hook) for value in (3, 1)), (0, 1, 3, 4)))
+
+        for label, write, expected in writes:
+            with self.subTest(write = label):
+                hook: _Hook = _Hook()
+                items: SortedList[_Compared] = SortedList[_Compared]([_Compared(0, hook), _Compared(4, hook)])
+                observers: _Observers = []
+
+                hook.Arm(lambda: _observe(items, observers))
+
+                write(items, hook)
+
+                self.assertEqual(tuple(item.GetValue() for item in items.AsIterable()), expected, f"{label} did not write in order")
+
+                self.__assertReached(label, observers)
+
+    def test_a_sized_list_refuses_a_range_whose_count_it_knows_before_invalidating(self) -> None:
+        """Nine items on a list of two that holds six: a count read without iterating the source is
+        refused before anything is invalidated, so the views and the enumerators already there survive
+        the refusal. A generator, whose count is not known until it is read, is not concerned."""
+
+        sources: ReadOnlyArray[tuple[str, Function[Iterable[int]]]] = (
+            ("an FW List", lambda: List[int](list(range(9)))),
+            ("an exact list", lambda: list(range(9))),
+            ("an exact tuple", lambda: tuple(range(9))),
+            ("a Python Sequence", lambda: range(9)))
+
+        for source, create in sources:
+            with self.subTest(source = source):
+                items: ISizedList[int] = _sized()
+                observers: _Observers = []
+
+                _observe(items, observers)
+
+                self.assertFalse(items.TryInsertRange(0, create()), f"the range of {source} was not refused")
+                self.assertEqual(tuple(items.AsIterable()), (1, 2), f"the refusal of {source} changed the list")
+
+                view, enumerator = observers[0]
+
+                self.assertFalse(_revoked(view), f"the refusal of {source} revoked a view")
+                self.assertTrue(enumerator.MoveNext(), f"the refusal of {source} stopped an enumerator")
+
 class TestSelectionStratum(unittest.TestCase):
     """The Selection stratum routes to its source's registry rather than keeping one.
 
@@ -2827,6 +3032,25 @@ class TestHarnessNonVacuity(unittest.TestCase):
         self.assertEqual(len(broken.errors), 0, f"{name} raised on the rebuilt defect")
         self.assertTrue(_fellIn(broken, name), f"{name} did not fall on the rebuilt defect")
 
+    def test_the_sized_refusal_bench_falls_when_the_list_cannot_count_a_range_without_reading_it(self) -> None:
+        """A sized list that knows no count without iterating the source reads its first item, and
+        invalidates, before it can refuse: the views and the enumerators already there do not survive
+        the refusal. CountIterable is rebuilt to give up on every source."""
+
+        import WinCopies.Collections.Abstraction.Collection as collection
+
+        name: str = "test_a_sized_list_refuses_a_range_whose_count_it_knows_before_invalidating"
+        bench: ReadOnlyArray[tuple[type[unittest.TestCase], str]] = ((TestAWriteReachesWhatItsConsumerCodeCreates, name),)
+
+        self.assertEqual(_fallen(_runBenches(bench)), 0, f"{name} is expected to pass on the intact tree")
+
+        def unknown(items: object) -> None: return None
+
+        with mock.patch.object(collection, "CountIterable", unknown): broken: unittest.TestResult = _runBenches(bench)
+
+        self.assertEqual(len(broken.errors), 0, f"{name} raised on the rebuilt defect")
+        self.assertTrue(_fellIn(broken, name), f"{name} did not fall on the rebuilt defect")
+
 def _spanSubjects() -> ReadOnlyArray[_MutableCaseBase]:
     """The cases whose slice assignment goes through the span hook, measured rather than
     listed: those are the Extensions.IList ones, which is where CanSetRange is declared. A
@@ -2841,6 +3065,7 @@ def _spanSubjects() -> ReadOnlyArray[_MutableCaseBase]:
     """
 
     return tuple(case for case in _MUTABLE if isinstance(case.Create(), _IList))
+
 
 class TestASpanIsValidatedBeforeItIsWritten(unittest.TestCase):
     """A span replacement asks the container before it writes, on every type that offers one.

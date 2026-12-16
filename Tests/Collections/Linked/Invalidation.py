@@ -40,6 +40,7 @@ import WinCopies.Collections.Linked.Doubly.Welded as Welded
 import WinCopies.Collections.Linked.Singly as Singly
 import WinCopies.Collections.Linked.Singly.Buffer as Buffer
 import WinCopies.Collections.Linked.Tree as Tree
+import WinCopies.Collections.Registry.Collection as RegistryCollection
 
 from WinCopies.Collections import EnumerationOrder, ReadOnlyArray
 from WinCopies.Collections.Core import ICountable
@@ -90,6 +91,9 @@ _MOVES: ReadOnlyArray[tuple[str, Callable[[_Buffer], object]]] = (
 _SELF_READINGS: ReadOnlyArray[tuple[str, Callable[[_List], object]]] = (
     ("PushItems", lambda items: items.PushItems(items.AsIterable())),
     ("PushRange", lambda items: items.PushRange(items.AsIterable())))
+_SOURCE_WRITES: ReadOnlyArray[tuple[str, Callable[[_List, Iterable[int]], object]]] = (
+    ("PushItems", lambda items, source: items.PushItems(source)),
+    ("PushRange", lambda items, source: items.PushRange(source)))
 
 def _read(enumerator: IEnumerator[int]) -> ReadOnlyArray[int]:
     read: list[int] = []
@@ -181,12 +185,41 @@ class TestAWriteInvalidatesTheRunningEnumerators(unittest.TestCase):
         self.__assertLeavesRunning(_ENUMERABLES, nothing)
         self.__assertLeavesRunning(_BUFFERS, moves)
 
+    def test_an_enumerator_started_while_the_source_is_read_raises_at_its_next_step(self) -> None:
+        """PushItems and PushRange read their source, which can run consumer code, before they weld
+        the chain they built: they invalidate once the first item is read, so that a source that reads
+        the collection itself raises, then again just before the weld (8c7386cd). An enumerator that
+        the source starts after its first item is reached by the write; it escaped it until then: on
+        c7b93cf9, the 32 subtests fall, by assertion."""
+
+        for name, create in _ENUMERABLES:
+            for path, obtain in _PATHS:
+                for label, write in _SOURCE_WRITES:
+                    with self.subTest(collection = name, enumerator = path, write = label):
+                        items: _List = create(_HELD)
+                        started: list[IEnumerator[int]] = []
+
+                        def source() -> Iterator[int]:
+                            yield 7
+
+                            started.append(self.__started(obtain, items, 1))
+
+                            yield 8
+
+                        write(items, source())
+
+                        self.assertEqual(sorted(items.AsIterable()), [1, 2, 3, 7, 8], f"{label} on the {name} did not write its source")
+                        self.assertEqual(len(started), 1, f"{label} on the {name} did not read its source once")
+                        self.assertEqual((_outcome(started[0].TryMoveNext), _status(started[0])), ("False", "Ended/Invalidated"), f"{label} on the {name} left running an enumerator from {path} that its source started")
+
 class TestASourceThatReadsTheCollectionItselfFails(unittest.TestCase):
     """PushItems or PushRange given the collection's own content: the first item read is about to be
     written, which invalidates the enumerator reading the source, so the source raises at its next
     step, and the write, which welds the items as a block once the source is spent, never happens.
     The lists doubled before 27603402, and the buffers before 280c1d1b. The indexable lists raise as
-    well, but keep the items they had added (Enumeration 6.5 §2.5)."""
+    well; until 8c7386cd, List.AddRange kept the item it had added, and a sized list did not raise but
+    doubled (Enumeration 6.5 §2.5; TestAWriteReachesWhatItsConsumerCodeCreates, in
+    Tests/Collections/Registry.py)."""
 
     def test_it_raises_and_leaves_the_collection_as_it_was(self) -> None:
         for name, create in _ENUMERABLES:
@@ -237,6 +270,19 @@ class TestTheInvalidationBenchesCanFail(unittest.TestCase):
             return True
 
         self.__assertFalls(TestAWriteInvalidatesTheRunningEnumerators, "test_move_raises_at_the_next_step", Buffer.BufferBase, {"Move": silent})
+
+    def test_the_source_bench_falls_when_the_weld_does_not_invalidate(self) -> None:
+        """As until 8c7386cd: _PushRange invalidated once the first item was read, and not again before
+        the weld, so that an enumerator that the source started after its first item escaped the write.
+        The calls of the hook from the closure that welds the chain are swallowed."""
+
+        welding: frozenset[CodeType] = frozenset(code for code in _codes(getattr(Singly, "_IAdder")._PushRange.__code__) if code.co_name.endswith("__weld"))
+
+        self.assertEqual(len(welding), 1, "the closure that welds the chain was not found")
+
+        hook: Callable[[Any], None] = getattr(RegistryCollection.IManagedCollectionBase, "_InvalidateViews")
+
+        self.__assertFalls(TestAWriteInvalidatesTheRunningEnumerators, "test_an_enumerator_started_while_the_source_is_read_raises_at_its_next_step", RegistryCollection.IManagedCollectionBase, {"_InvalidateViews": _swallowing(hook, welding)})
 
     def test_the_benches_fall_when_a_class_ahead_of_the_managed_interface_shadows_it(self) -> None:
         """The condition of Enumeration 6.6 §2.3, held on behaviour rather than on the order of
