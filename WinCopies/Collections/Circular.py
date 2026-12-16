@@ -24,7 +24,7 @@ from WinCopies.Collections.Extensions import (ICollectionMonitors,
                                               Sequence, MutableSequence,
                                               GetViewString, AreTuplesEqual, GetTupleHash,
                                               CreateImmutableTuple, CreateImmutableEquatableTuple)
-from WinCopies.Collections.Extensions.Collection import (IManagedCollectionAbstract, IManagedCollectionBase, IManagedCollection, IMutableTupleCollection,
+from WinCopies.Collections.Extensions.Collection import (ImmutableProjections, IManagedCollectionAbstract, IManagedCollectionBase, IManagedCollection, IMutableTupleCollection,
                                                          TupleAbstract, TupleBase, ArrayAbstractAbstract, MutableTupleBase, EquatableTupleBase,
                                                          ArrayBase,
                                                          Tuple, EquatableTuple, HashableTuple,
@@ -501,8 +501,13 @@ class CircularTuple[T](CircularBase[T, ITuple[T]], Tuple[T], IGenericConstraintI
     @final
     def SliceAt(self, key: slice) -> ITuple[T]: return self._GetContainer().SliceAt(self._GetKey(key))
 
+    # The copy is kept only over an immutable container. A modifiable one can be an abstractor, or read one, whose changes
+    # the collection monitors do not see, and a kept copy could then be outdated.
     @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return CreateImmutableTuple(self)
+    def ToImmutable(self) -> ImmutableTuple[T]:
+        def create() -> ImmutableTuple[T]: return CreateImmutableTuple(self)
+
+        return self._GetImmutableProjection().GetImmutable(create) if self._GetContainer().IsImmutable() else create()
 class RotatableTuple[T](RotatableBase[T, ITuple[T]], MutableTupleBase[T], IGenericConstraintImplementation[ITuple[T]]):
     def __init__(self, items: ITuple[T], start: int) -> None:
         super().__init__(items, start)
@@ -521,11 +526,33 @@ class RotatableTuple[T](RotatableBase[T, ITuple[T]], MutableTupleBase[T], IGener
     @final
     def AsCircular(self) -> ICircularTuple[T]: return self.__circular
 
+    # Kept only over an immutable container, as for CircularTuple.
     @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return CreateImmutableTuple(self)
+    def ToImmutable(self) -> ImmutableTuple[T]:
+        def create() -> ImmutableTuple[T]: return CreateImmutableTuple(self)
+
+        return self._GetImmutableProjection().GetImmutable(create) if self._GetContainer().IsImmutable() else create()
 
 class CircularEquatableTuple[T: EquatableProtocol](CircularBase[T, IEquatableTuple[T]], EquatableTuple[T], ICircularEquatableTuple[T], IGenericConstraintImplementation[IEquatableTuple[T]]):
-    def __init__(self, items: IEquatableTuple[T], start: int) -> None: super().__init__(items, start)
+    def __init__(self, items: IEquatableTuple[T], start: int) -> None:
+        super().__init__(items, start)
+
+        self.__immutableProjections: ImmutableProjections[T]|None = None
+
+    @final
+    def _CreateImmutableProjection(self) -> ImmutableProjections[T]:
+        projections: ImmutableProjections[T] = ImmutableProjections[T]()
+
+        self._SetImmutableProjection(projections)
+
+        self.__immutableProjections = projections
+
+        return projections
+    @final
+    def __GetImmutableProjections(self) -> ImmutableProjections[T]:
+        projections: ImmutableProjections[T]|None = self.__immutableProjections
+
+        return self._CreateImmutableProjection() if projections is None else projections
 
     @final
     def GetMutability(self) -> Mutability: return Mutability.ReadOnly
@@ -535,15 +562,38 @@ class CircularEquatableTuple[T: EquatableProtocol](CircularBase[T, IEquatableTup
     
     def Equals(self, item: object) -> bool: return AreTuplesEqual(self, item)
 
+    # Kept only over an immutable container, as for CircularTuple.
     @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return CreateImmutableTuple(self)
+    def ToImmutable(self) -> ImmutableTuple[T]:
+        def create() -> ImmutableTuple[T]: return CreateImmutableTuple(self)
+
+        return self._GetImmutableProjection().GetImmutable(create) if self._GetContainer().IsImmutable() else create()
     @final
-    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return CreateImmutableEquatableTuple(self)
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]:
+        def create() -> ImmutableEquatableTuple[T]: return CreateImmutableEquatableTuple(self)
+
+        return self.__GetImmutableProjections().GetImmutableEquatable(create) if self._GetContainer().IsImmutable() else create()
 class RotatableEquatableTuple[T: EquatableProtocol](RotatableBase[T, IEquatableTuple[T]], EquatableTupleBase[T], IRotatableEquatableTuple[T], IGenericConstraintImplementation[IEquatableTuple[T]]):
     def __init__(self, items: ICircularEquatableTuple[T], start: int) -> None:
         super().__init__(items, start)
         
         self.__circular: ICircularEquatableTuple[T] = _CircularEquatableTuple[T](self, self._GetContainer())
+        self.__immutableProjections: ImmutableProjections[T]|None = None
+
+    @final
+    def _CreateImmutableProjection(self) -> ImmutableProjections[T]:
+        projections: ImmutableProjections[T] = ImmutableProjections[T]()
+
+        self._SetImmutableProjection(projections)
+
+        self.__immutableProjections = projections
+
+        return projections
+    @final
+    def __GetImmutableProjections(self) -> ImmutableProjections[T]:
+        projections: ImmutableProjections[T]|None = self.__immutableProjections
+
+        return self._CreateImmutableProjection() if projections is None else projections
     
     @final
     def GetMutability(self) -> Mutability: return Mutability.FixedSize
@@ -559,13 +609,38 @@ class RotatableEquatableTuple[T: EquatableProtocol](RotatableBase[T, IEquatableT
     @final
     def AsCircular(self) -> ICircularEquatableTuple[T]: return self.__circular
 
+    # Kept only over an immutable container, as for CircularTuple.
     @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return CreateImmutableTuple(self)
+    def ToImmutable(self) -> ImmutableTuple[T]:
+        def create() -> ImmutableTuple[T]: return CreateImmutableTuple(self)
+
+        return self._GetImmutableProjection().GetImmutable(create) if self._GetContainer().IsImmutable() else create()
     @final
-    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return CreateImmutableEquatableTuple(self)
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]:
+        def create() -> ImmutableEquatableTuple[T]: return CreateImmutableEquatableTuple(self)
+
+        return self.__GetImmutableProjections().GetImmutableEquatable(create) if self._GetContainer().IsImmutable() else create()
 
 class CircularHashableTuple[T: HashableProtocol](_ReadOnlyCircularBase[T, IHashableTuple[T]], HashableTuple[T], ICircularHashableTuple[T], IGenericConstraintImplementation[IHashableTuple[T]]):
-    def __init__(self, items: IHashableTuple[T], start: int) -> None: super().__init__(items, start)
+    def __init__(self, items: IHashableTuple[T], start: int) -> None:
+        super().__init__(items, start)
+
+        self.__immutableProjections: ImmutableProjections[T]|None = None
+
+    @final
+    def _CreateImmutableProjection(self) -> ImmutableProjections[T]:
+        projections: ImmutableProjections[T] = ImmutableProjections[T]()
+
+        self._SetImmutableProjection(projections)
+
+        self.__immutableProjections = projections
+
+        return projections
+    @final
+    def __GetImmutableProjections(self) -> ImmutableProjections[T]:
+        projections: ImmutableProjections[T]|None = self.__immutableProjections
+
+        return self._CreateImmutableProjection() if projections is None else projections
     
     @final
     def SliceAt(self, key: slice) -> IHashableTuple[T]: return self._GetContainer().SliceAt(self._GetKey(key))
@@ -573,10 +648,11 @@ class CircularHashableTuple[T: HashableProtocol](_ReadOnlyCircularBase[T, IHasha
     def Equals(self, item: object) -> bool: return AreTuplesEqual(self, item)
     def Hash(self) -> int: return GetTupleHash(self)
 
+    # A hashable container is immutable, so the copy is always kept.
     @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return CreateImmutableTuple(self)
+    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetImmutableProjection().GetImmutable(lambda: CreateImmutableTuple(self))
     @final
-    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return CreateImmutableEquatableTuple(self)
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self.__GetImmutableProjections().GetImmutableEquatable(lambda: CreateImmutableEquatableTuple(self))
 
 class _CircularArrayBase[TItem, TList](ArrayBase[TItem, TList], ICircularArray[TItem], GenericSpecializedConstraint[TList, ITuple[TItem], IArray[TItem]]):
     def __init__(self) -> None: super().__init__()
@@ -588,7 +664,7 @@ class _CircularArrayBase[TItem, TList](ArrayBase[TItem, TList], ICircularArray[T
         return IsTrue((items.SetAt if throwOnError else items.TrySetAt)(self.GetCircularIndex(key), value))
 
     @final
-    def ToImmutable(self) -> ImmutableTuple[TItem]: return CreateImmutableTuple(self.AsSequence())
+    def ToImmutable(self) -> ImmutableTuple[TItem]: return self._GetImmutableProjection().GetImmutable(lambda: CreateImmutableTuple(self.AsSequence()))
 
 class CircularArrayBase[TItem, TList](MutableCircularBase[TItem, TList], _CircularArrayBase[TItem, TList]):
     def __init__(self, items: TList, start: int) -> None: super().__init__(items, start)
@@ -768,7 +844,7 @@ class _CircularListBase[T](List[T], MutableSequence[T], ICircularList[T], _ICirc
     def Clear(self) -> None: self._GetContainer().Clear()
 
     @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return CreateImmutableTuple(self.AsSequence())
+    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetImmutableProjection().GetImmutable(lambda: CreateImmutableTuple(self.AsSequence()))
     
     @final
     def insert(self, index: int, value: T) -> None: self.Insert(GetSequenceInsertionIndex(index, self.GetCount()), value)

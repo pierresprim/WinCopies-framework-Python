@@ -186,6 +186,28 @@ def _GetActivationObject(current: IActivationObject, activationObject: IActivati
 
     return activationObject
 
+class ActivatableMonitor(Abstract, IActivatableMonitor):
+    """
+    Holds the activation object of a monitor that manages its own activity, so that a derived monitor only says what it has to invalidate.
+
+    A collection registry accepts such a monitor through RegisterMonitor, beside the registries of views and enumerators. The derived monitor answers IsActive and InvalidateObjects, and calls _Activate once it has something to invalidate again. Until a collection registry holds it, _Activate does nothing.
+    """
+    def __init__(self) -> None:
+        super().__init__()
+
+        self.__activation: IActivationObject = _noActivationObject
+
+    @final
+    def _Activate(self) -> None:
+        """
+        Makes this monitor active again in the collection registry that holds it, if it is inactive there.
+
+        Calling it while this monitor is active, while it is being invalidated, or before a collection registry holds it, does nothing.
+        """
+        self.__activation.Activate()
+    @final
+    def _SetActivationObject(self, activationObject: IActivationObject) -> None: self.__activation = _GetActivationObject(self.__activation, activationObject)
+
 class ObjectRegistryBase[TIn, TOut: IInvalidatable](Abstract, IObjectRegistry[TIn], IActivatableMonitor):
     def __init__(self) -> None:
         super().__init__()
@@ -360,6 +382,8 @@ class _ActivationObject(Abstract, IActivationObject):
 class CollectionRegistry[T: IActivatableMonitor](Abstract, ICollectionRegistry[T]):
     """
     Invalidates the active monitors registered here. Each monitor is either active, and invalidated by the writes of the collection, or inactive, and left out of them until it asks to be active again.
+
+    Besides the registries of the views and enumerators of the collection, and those of the collections that read it, it accepts any monitor that manages its own activity, as an ActivatableMonitor does, such as the cache of the immutable projections of the collection.
 
     An invalidation drains the active entries from the head, until none is left, and holds no node from a step to the next. A monitor that is still active once invalidated is set aside, then put back among the active ones at the end of the invalidation, and the others go among the inactive ones. A monitor that becomes active during an invalidation is put at the end of the active entries, so that the same invalidation reaches it. The registry refuses to be invalidated again before the end of an invalidation.
     """

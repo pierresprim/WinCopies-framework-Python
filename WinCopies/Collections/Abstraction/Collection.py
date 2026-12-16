@@ -21,7 +21,7 @@ from WinCopies.Collections.Extensions import (IDefaultMutableSequence,
                                               CountIterable,
                                               GetTupleString, AreTuplesEqual,
                                               CreateImmutableTuple, CreateImmutableEquatableTuple)
-from WinCopies.Collections.Extensions.Collection import (IManagedCollection,
+from WinCopies.Collections.Extensions.Collection import (IManagedCollection, ImmutableSortedProjection,
                                                          TupleAbstractBase as _TupleAbstractBase, TupleAbstract as _TupleAbstract, TupleBase as _TupleBase,
                                                          Tuple as _Tuple, EquatableTuple as _EquatableTuple, HashableTuple as _HashableTuple,
                                                          ArrayAbstractBase as _ArrayAbstractBase, ArrayAbstract as _ArrayAbstract, ArrayBase as _ArrayBase, ArrayAbstractAbstract as _ArrayAbstractAbstract,
@@ -127,22 +127,37 @@ class PolymorphTuple[T](TupleBase[T, _Sequence[T]]):
         self.__mutability: Mutability|None = mutability
 
         super().__init__(items)
+
+        self.__immutable: ImmutableTuple[T]|None = None
     
     @final
     def GetMutability(self) -> Mutability: return Mutability.ReadOnly
     @final
     def TryGetSourceMutability(self) -> Mutability|None: return self.__mutability
 
+    # Over a tuple, which cannot change, the immutable tuple shares it, and is kept as a view would be. Over a
+    # modifiable sequence, which this abstractor does not follow, a kept copy could be outdated: it copies at each call.
+    @final
+    def ToImmutable(self) -> ImmutableTuple[T]:
+        immutable: ImmutableTuple[T]|None = self.__immutable
+
+        if immutable is None:
+            immutable = CreateImmutableTuple(self._GetInnerContainer())
+
+            if self.IsImmutable(): self.__immutable = immutable
+        
+        return immutable
+
 class Tuple[T](PolymorphTuple[T], _Tuple[T], _IStringableTuple[T], IGenericConstraintImplementation[_Sequence[T]]):
     def __init__(self, items: _Sequence[T]|Iterable[T]) -> None: super().__init__(items)
     
     @final
     def SliceAt(self, key: slice) -> ITuple[T]: return Tuple[T](self._GetContainer()[key])
-
-    @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return CreateImmutableTuple(self._GetInnerContainer())
 class EquatableTuple[T: EquatableProtocol](PolymorphTuple[T], _EquatableTuple[T], _IEquatableTuple[T], _IStringableTuple[T], IGenericConstraintImplementation[_Sequence[T]]):
-    def __init__(self, items: _Sequence[T]|Iterable[T], copyIfNotTuple: bool = False) -> None: super().__init__(items, copyIfNotTuple)
+    def __init__(self, items: _Sequence[T]|Iterable[T], copyIfNotTuple: bool = False) -> None:
+        super().__init__(items, copyIfNotTuple)
+
+        self.__immutableEquatable: ImmutableEquatableTuple[T]|None = None
 
     @final
     def _GetItems(self) -> _Sequence[T]: return self._GetContainer()
@@ -150,12 +165,23 @@ class EquatableTuple[T: EquatableProtocol](PolymorphTuple[T], _EquatableTuple[T]
     @final
     def SliceAt(self, key: slice) -> IEquatableTuple[T]: return EquatableTuple[T](self._GetContainer()[key])
 
+    # Kept as ToImmutable is.
     @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return CreateImmutableTuple(self._GetInnerContainer())
-    @final
-    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return CreateImmutableEquatableTuple(self._GetInnerContainer())
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]:
+        immutable: ImmutableEquatableTuple[T]|None = self.__immutableEquatable
+
+        if immutable is None:
+            immutable = CreateImmutableEquatableTuple(self._GetInnerContainer())
+
+            if self.IsImmutable(): self.__immutableEquatable = immutable
+        
+        return immutable
 class HashableTuple[T: HashableProtocol](TupleBase[T, ReadOnlyArray[T]], _HashableTuple[T], _IEquatableTuple[T], _IStringableTuple[T], IGenericConstraintImplementation[ReadOnlyArray[T]]):
-    def __init__(self, items: _Sequence[T]|Iterable[T]) -> None: super().__init__(CreateImmutableSequence(items))
+    def __init__(self, items: _Sequence[T]|Iterable[T]) -> None:
+        super().__init__(CreateImmutableSequence(items))
+
+        self.__immutable: ImmutableTuple[T]|None = None
+        self.__immutableEquatable: ImmutableEquatableTuple[T]|None = None
 
     @final
     def _GetItems(self) -> _Sequence[T]: return self._GetContainer()
@@ -168,10 +194,21 @@ class HashableTuple[T: HashableProtocol](TupleBase[T, ReadOnlyArray[T]], _Hashab
     @final
     def SliceAt(self, key: slice) -> IHashableTuple[T]: return HashableTuple[T](self._GetContainer()[key])
 
+    # The immutable tuples share the tuple that this one holds, which cannot change, and are kept as views would be.
     @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return CreateImmutableTuple(self._GetContainer())
+    def ToImmutable(self) -> ImmutableTuple[T]:
+        immutable: ImmutableTuple[T]|None = self.__immutable
+
+        if immutable is None: self.__immutable = immutable = CreateImmutableTuple(self._GetContainer())
+        
+        return immutable
     @final
-    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return CreateImmutableEquatableTuple(self._GetContainer())
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]:
+        immutable: ImmutableEquatableTuple[T]|None = self.__immutableEquatable
+
+        if immutable is None: self.__immutableEquatable = immutable = CreateImmutableEquatableTuple(self._GetContainer())
+        
+        return immutable
 
 class ArrayAbstractAbstract[TItem, TSequence, TCollection](TupleAbstractBase[TItem, TSequence], _ArrayAbstractBase[TItem, TCollection], GenericSpecializedConstraint[TSequence, _Sequence[TItem], _MutableSequence[TItem]], IViewProvider):
     def __init__(self) -> None: super().__init__()
@@ -196,7 +233,7 @@ class ArrayBaseAbstract[TItem, TSequence, TCollection](ArrayAbstractAbstract[TIt
         return True # The sequence protocol writes or raises; it has no refusal to report.
     
     @final
-    def ToImmutable(self) -> ImmutableTuple[TItem]: return CreateImmutableTuple(self._GetInnerContainer())
+    def ToImmutable(self) -> ImmutableTuple[TItem]: return self._GetImmutableProjection().GetImmutable(lambda: CreateImmutableTuple(self._GetInnerContainer()))
 class ArrayAbstract[TItem, TSequence](ArrayBaseAbstract[TItem, TSequence, IArray[TItem]]):
     def __init__(self) -> None: super().__init__()
 
@@ -669,7 +706,7 @@ class ArrayCollection[T](Sequence[T], _ArrayCollection[T], IArray[T], _IStringab
     @final
     def AsImmutable(self) -> ITuple[T]: return self._GetCollectionViewMonitor().GetImmutableView()
     @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return CreateImmutableTuple(Select(self._GetItems().AsIterable(), lambda item: item.GetValue()))
+    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetImmutableProjection().GetImmutable(lambda: CreateImmutableTuple(Select(self._GetItems().AsIterable(), lambda item: item.GetValue())))
     
     @overload
     def __getitem__(self, index: SupportsIndex) -> T: ...
@@ -685,7 +722,25 @@ class ArrayList[T](ArrayCollection[T]):
     def __init__(self, length: int, func: IFunction[T]) -> None: super().__init__(Array[IStruct[T]]((Select(range(length), lambda _: Handle[T](func)))))
 
 class SortedList[T: SupportsEqualityAndRichComparison](ListAbstractBase[T, ISortedList[T]], _Sequence[T], _SortedList[T], IGenericSpecializedConstraintImplementation[_Sequence[T], _MutableSequence[T]]):
-    def __init__(self, items: Iterable[T]|None = None) -> None: super().__init__(None if items is None else sorted(items))
+    def __init__(self, items: Iterable[T]|None = None) -> None:
+        super().__init__(None if items is None else sorted(items))
+
+        self.__immutableProjection: ImmutableSortedProjection[T]|None = None
+
+    @final
+    def _CreateImmutableProjection(self) -> ImmutableSortedProjection[T]:
+        projection: ImmutableSortedProjection[T] = ImmutableSortedProjection[T]()
+
+        self._SetImmutableProjection(projection)
+
+        self.__immutableProjection = projection
+
+        return projection
+    @final
+    def __GetImmutableProjection(self) -> ImmutableSortedProjection[T]:
+        projection: ImmutableSortedProjection[T]|None = self.__immutableProjection
+
+        return self._CreateImmutableProjection() if projection is None else projection
 
     @final
     def _GetInnerSequence(self) -> _Sequence[T]: return self._GetContainer()
@@ -732,9 +787,9 @@ class SortedList[T: SupportsEqualityAndRichComparison](ListAbstractBase[T, ISort
     def SliceAt(self, key: slice) -> ISortedList[T]: return SortedList[T](self._GetContainer()[key])
 
     @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return CreateImmutableTuple(self._GetContainer())
+    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetImmutableProjection().GetImmutable(lambda: CreateImmutableTuple(self._GetContainer()))
     @final
-    def ToImmutableSorted(self) -> ImmutableSortedTuple[T]: return self._CreateImmutableSortedTuple()
+    def ToImmutableSorted(self) -> ImmutableSortedTuple[T]: return self.__GetImmutableProjection().GetImmutableSorted(self._CreateImmutableSortedTuple)
     
     @overload
     def __getitem__(self, index: SupportsIndex) -> T: ...

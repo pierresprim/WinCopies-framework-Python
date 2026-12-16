@@ -342,6 +342,16 @@ class ITupleBase[T](_ITuple[T]):
     
     @abstractmethod
     def ToImmutable(self) -> ImmutableTuple[T]:
+        """
+        Returns an immutable copy of this tuple, which later changes of this tuple do not affect.
+
+        The copy returned is the same for as long as this tuple does not change and the copy returned before is held somewhere. A tuple that cannot ensure that a kept copy would never be outdated returns a new copy at each call: one that reads a modifiable sequence it does not follow, such as Tuple over a list, and one that reads a modifiable tuple without knowing whether that tuple follows all its own changes, such as CircularTuple. An immutable tuple returns itself.
+
+        Returns:
+            An immutable copy of this tuple.
+
+        Remarks:
+            A write made directly into a Python sequence that a collection encapsulates escapes the framework: a copy kept by that collection then stays the copy of an earlier state."""
         ...
 class ITuple[T](ITupleBase[T], ISequence[T], IReversableCountableEnumerable[T], IResumableCountableEnumerable[T], IReadOnlyLinkedCursorProvider[T], IStringable):
     def __init__(self) -> None: super().__init__()
@@ -375,6 +385,16 @@ class IEquatableTuple[T: EquatableProtocol](IEquatableTupleBase[T], IEquatableEn
 
     @abstractmethod
     def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]:
+        """
+        Returns an immutable equatable copy of this tuple, which later changes of this tuple do not affect.
+
+        The copy returned is the same for as long as this tuple does not change and the copy returned before is held somewhere, with the same exceptions as for ToImmutable. An immutable equatable tuple returns itself.
+
+        Returns:
+            An immutable equatable copy of this tuple.
+
+        Remarks:
+            A write made directly into a Python sequence that a collection encapsulates escapes the framework: a copy kept by that collection then stays the copy of an earlier state."""
         ...
     
     @abstractmethod
@@ -482,6 +502,16 @@ class ISortedTuple[T: SupportsEqualityAndRichComparison](ITuple[T], ISortedTuple
 
     @abstractmethod
     def ToImmutableSorted(self) -> ImmutableSortedTuple[T]:
+        """
+        Returns an immutable sorted copy of this tuple, which later changes of this tuple do not affect.
+
+        The copy returned is the same for as long as this tuple does not change and the copy returned before is held somewhere. An immutable sorted tuple returns itself.
+
+        Returns:
+            An immutable sorted copy of this tuple.
+
+        Remarks:
+            A write made directly into a Python sequence that a collection encapsulates escapes the framework: a copy kept by that collection then stays the copy of an earlier state."""
         ...
 class ISortedList[T: SupportsEqualityAndRichComparison](IListBase[T], ISortedListBase[T], ISortedTuple[T]):
     def __init__(self) -> None: super().__init__()
