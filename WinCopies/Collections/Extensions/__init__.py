@@ -27,7 +27,7 @@ from WinCopies.Collections.Util import CreateSequence, CreateTuple, GetSequenceI
 
 from WinCopies.IO.Stream import IMemoryTextStream, MemoryTextStream
 
-from WinCopies.Typing import INullable, NotSupportedError, GetNullable, GetNullValue
+from WinCopies.Typing import INullable, NotSupportedError, GetNullable, GetNullValue, GetNullableValue
 from WinCopies.Typing.Comparison import EquatableProtocol, HashableProtocol
 from WinCopies.Typing.Delegate import EqualityComparison, Method, Function, Converter, IFunction, ValueFunction, ValueFunctionUpdater
 from WinCopies.Typing.Discard import DiscardReason, DiscardedError
@@ -881,7 +881,17 @@ def GetCount(items: ICountable|Sized) -> int:
 def TryGetCount(items: ICountable|Sized|None) -> int|None:
     return None if items is None else GetCount(items)
 
+def CountIterable[T](items: ICountable|Sized|Iterable[T]) -> int|None:
+    match items:
+        case ICountable(): return items.GetCount()
+        case Sized(): return len(items)
+
+        case _: return None
+def TryCountIterable[T](items: ICountable|Sized|Iterable[T]|None) -> INullable[int]|None:
+    return None if items is None else GetNullableValue(CountIterable(items))
+
 def __GetItems[T](items: _Collection[T]) -> tuple[_Collection[T], int]: return (items, len(items))
+def __GetSelector[T](selector: Converter[Iterable[T], _Collection[T]]|None) -> Converter[Iterable[T], tuple[_Collection[T], int]]: return lambda items: __GetItems((CreateSequence if selector is None else selector)(items))
 
 @overload
 def TryCountFromContainer[TItem, TList](items: ICountableEnumerable[TItem], asIterable: Literal[True], selector: Converter[Iterable[TItem], tuple[TList, int]]|None = None) -> tuple[Iterable[TItem], int]: ...
@@ -906,28 +916,28 @@ def TryCountFromContainer[TItem, TList](items: ICountableEnumerable[TItem]|_Coll
         case _: return None if selector is None else selector(items)
 
 @overload
-def Count[T](items: ICountableEnumerable[T]) -> tuple[ICountableEnumerable[T], int]: ...
+def Count[T](items: ICountableEnumerable[T], selector: Converter[Iterable[T], _Collection[T]]|None = None) -> tuple[ICountableEnumerable[T], int]: ...
 @overload
-def Count[T](items: _Collection[T]|Iterable[T]) -> tuple[_Collection[T], int]: ...
+def Count[T](items: _Collection[T]|Iterable[T], selector: Converter[Iterable[T], _Collection[T]]|None = None) -> tuple[_Collection[T], int]: ...
 @overload
-def Count(items: None) -> None: ...
+def Count[T](items: None, selector: Converter[Iterable[T], _Collection[T]]|None = None) -> None: ...
 @overload
-def Count[T](items: ICountableEnumerable[T]|_Collection[T]|Iterable[T]|None) -> tuple[ICountableEnumerable[T]|_Collection[T], int]|None: ...
+def Count[T](items: ICountableEnumerable[T]|_Collection[T]|Iterable[T]|None, selector: Converter[Iterable[T], _Collection[T]]|None = None) -> tuple[ICountableEnumerable[T]|_Collection[T], int]|None: ...
 
-def Count[T](items: ICountableEnumerable[T]|_Collection[T]|Iterable[T]|None) -> tuple[ICountableEnumerable[T]|_Collection[T], int]|None:
-    return TryCountFromContainer(items, False, lambda items: __GetItems(CreateSequence(items)))
+def Count[T](items: ICountableEnumerable[T]|_Collection[T]|Iterable[T]|None, selector: Converter[Iterable[T], _Collection[T]]|None = None) -> tuple[ICountableEnumerable[T]|_Collection[T], int]|None:
+    return TryCountFromContainer(items, False, __GetSelector(selector))
 
 @overload
-def CountAsIterable[T](items: ICountableEnumerable[T]) -> tuple[Iterable[T], int]: ...
+def CountAsIterable[T](items: ICountableEnumerable[T], selector: Converter[Iterable[T], _Collection[T]]|None = None) -> tuple[Iterable[T], int]: ...
 @overload
-def CountAsIterable[T](items: _Collection[T]|Iterable[T]) -> tuple[_Collection[T], int]: ...
+def CountAsIterable[T](items: _Collection[T]|Iterable[T], selector: Converter[Iterable[T], _Collection[T]]|None = None) -> tuple[_Collection[T], int]: ...
 @overload
-def CountAsIterable(items: None) -> None: ...
+def CountAsIterable[T](items: None, selector: Converter[Iterable[T], _Collection[T]]|None = None) -> None: ...
 @overload
-def CountAsIterable[T](items: ICountableEnumerable[T]|_Collection[T]|Iterable[T]|None) -> tuple[_Collection[T]|Iterable[T], int]|None: ...
+def CountAsIterable[T](items: ICountableEnumerable[T]|_Collection[T]|Iterable[T]|None, selector: Converter[Iterable[T], _Collection[T]]|None = None) -> tuple[_Collection[T]|Iterable[T], int]|None: ...
 
-def CountAsIterable[T](items: ICountableEnumerable[T]|_Collection[T]|Iterable[T]|None) -> tuple[_Collection[T]|Iterable[T], int]|None:
-    return TryCountFromContainer(items, True, lambda items: __GetItems(CreateSequence(items)))
+def CountAsIterable[T](items: ICountableEnumerable[T]|_Collection[T]|Iterable[T]|None, selector: Converter[Iterable[T], _Collection[T]]|None = None) -> tuple[_Collection[T]|Iterable[T], int]|None:
+    return TryCountFromContainer(items, True, __GetSelector(selector))
 
 @overload
 def TryGetEnumerator[T](items: ITuple[T], enumeratorMonitor: IResumableEnumeratorMonitor, strict: bool = False) -> IEnumerator[T]: ...

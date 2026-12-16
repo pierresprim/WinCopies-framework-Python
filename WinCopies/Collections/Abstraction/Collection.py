@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from collections.abc import Iterable, Sized, Sequence as _Sequence, MutableSequence as _MutableSequence
+from collections.abc import Iterable, Sequence as _Sequence, MutableSequence as _MutableSequence
 from heapq import merge
 from typing import cast, overload, final, SupportsIndex, Type
 
 from WinCopies import IInterface, IStringable, Abstract
 from WinCopies.Collections import ReadOnlyArray
-from WinCopies.Collections.Core import Mutability, ICountable
+from WinCopies.Collections.Core import Mutability
 from WinCopies.Collections.Core.Buffering import IReadOnlyLinkedCursorProvider
 from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumerator
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
@@ -18,7 +18,7 @@ from WinCopies.Collections.Extensions import (IDefaultMutableSequence,
                                               IList, ISortedList, ISizedList,
                                               Sequence, MutableSequence,
                                               ImmutableTuple, ImmutableEquatableTuple, ImmutableSortedTuple,
-                                              GetCount,
+                                              CountIterable,
                                               GetTupleString, AreTuplesEqual,
                                               CreateImmutableTuple, CreateImmutableEquatableTuple)
 from WinCopies.Collections.Extensions.Collection import (IManagedCollection,
@@ -544,7 +544,9 @@ class SizedList[T](ListBase[T], ISizedList[T]):
             result = self.__TryInsert(len(values), index, values, lambda index, items: ExtendAt(self._GetContainer(), index, items))
         
         # A count known without iterating the items refuses them before any invalidation.
-        if isinstance(items, (ICountable, Sized)) and not self.ValidateLength(GetCount(items)): return False
+        count: int|None = CountIterable(items)
+
+        if not (count is None or self.ValidateLength(count)): return False
 
         _WriteRange(items, write, self._InvalidateViews)
 
