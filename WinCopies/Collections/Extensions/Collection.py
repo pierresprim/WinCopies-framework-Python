@@ -817,6 +817,15 @@ class IImmutableSortedProjectionsProvider[T: SupportsEqualityAndRichComparison](
     @final
     def _CreateImmutableProjectionOverride(self) -> IImmutableSortedProjections[T]: return ImmutableSortedProjections[T](self._GetImmutableSortedTupleProvider())
 
+class IImmutableEquatableProjectionProvider[T](IImmutableProjectionProviderBase[IImmutableEquatableProjection[T]]):
+    """
+    Provides the monitor of an equatable collection whose ToImmutable returns the immutable tuple of another collection, an ImmutableEquatableProjection, which keeps the equatable form of immutable tuple only.
+    """
+    def __init__(self) -> None: super().__init__()
+
+    @final
+    def _CreateImmutableProjectionOverride(self) -> IImmutableEquatableProjection[T]: return ImmutableEquatableProjection[T]()
+
 class ITupleBase[T](ITupleAbstract[T]):
     def __init__(self) -> None: super().__init__()
 

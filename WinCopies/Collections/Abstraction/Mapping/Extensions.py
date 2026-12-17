@@ -21,7 +21,7 @@ from WinCopies.Collections.Extensions import (ICollectionMonitors, IEquatableCol
                                               ImmutableTuple, ImmutableEquatableTuple,
                                               SequenceAbstract, MutableSequence,
                                               GetViewString)
-from WinCopies.Collections.Extensions.Collection import IImmutableEquatableProjection, ImmutableEquatableProjection, MutableList, CollectionAbstract
+from WinCopies.Collections.Extensions.Collection import IImmutableEquatableProjectionProvider, IImmutableEquatableProjection, MutableList, CollectionAbstract
 from WinCopies.Collections.Extensions.Mapping import IReadOnlyOrderedSet, IReadOnlyKeyedSet, ISet, IOrderedSet, IKeyedSet
 from WinCopies.Collections.Iteration import Select
 from WinCopies.Collections.Linked.Singly import ICountableEnumerableQueue, CreateCountableEnumerableQueue
@@ -270,7 +270,7 @@ class _ReadOnlyOrderedSetReversedTupleUpdater[T: HashableProtocol](ValueFunction
     def _GetValue(self) -> IEquatableTuple[T]: return _ReadOnlyOrderedSetReversedTuple[T](self.__items) # The _ReadOnlyOrderedSetReversedTuple type already reverses indices.
 
 @final
-class _ReadOnlyOrderedSetTuple[T: HashableProtocol](_ReadOnlyOrderedSetTupleBase[T, ITuple[T]], IGenericConstraintImplementation[ITuple[T]]):
+class _ReadOnlyOrderedSetTuple[T: HashableProtocol](_ReadOnlyOrderedSetTupleBase[T, ITuple[T]], IImmutableEquatableProjectionProvider[T], IGenericConstraintImplementation[ITuple[T]]):
     def __init__(self, items: ITuple[T]) -> None:
         def update(func: IFunction[IEquatableTuple[T]]) -> None: self.__reversed = func
         
@@ -279,25 +279,14 @@ class _ReadOnlyOrderedSetTuple[T: HashableProtocol](_ReadOnlyOrderedSetTupleBase
         self.__reversed: IFunction[IEquatableTuple[T]] = _ReadOnlyOrderedSetReversedTupleUpdater[T](self, update) # type: ignore[no-redef]
         # Created once needed, so that building a tuple builds nothing more.
         self.__immutableProjection: IImmutableEquatableProjection[T]|None = None
-    
-    # The immutable tuple is the one of the container, which keeps it. Only the immutable equatable tuple is kept here.
+
     @final
-    def __GetImmutableProjection(self) -> IImmutableEquatableProjection[T]:
-        projection: IImmutableEquatableProjection[T]|None = self.__immutableProjection
-
-        if projection is None:
-            projection = ImmutableEquatableProjection[T]()
-
-            collectionMonitors: ICollectionMonitors|None = self.TryGetCollectionMonitors()
-
-            if collectionMonitors is not None: collectionMonitors.RegisterMonitor(projection)
-
-            self.__immutableProjection = projection
-        
-        return projection
+    def _GetImmutableProjectionOverride(self) -> IImmutableEquatableProjection[T]|None: return self.__immutableProjection
+    @final
+    def _SetImmutableProjection(self, projection: IImmutableEquatableProjection[T]) -> None: self.__immutableProjection = projection
 
     def ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable()
-    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self.__GetImmutableProjection().GetImmutableEquatable(self._GetContainer().AsSequence())
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._GetImmutableProjection().GetImmutableEquatable(self._GetContainer().AsSequence())
     
     def FindFirstIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return self._GetContainer().FindFirstIndex(item, predicate)
     def FindLastIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return self._GetContainer().FindLastIndex(item, predicate)
