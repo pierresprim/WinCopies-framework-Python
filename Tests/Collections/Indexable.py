@@ -25,6 +25,7 @@ import WinCopies.Collections.Abstraction.Mapping.Extensions as MappingExtensions
 import WinCopies.Collections.Extensions as Extensions
 import WinCopies.Collections.Extensions.Collection as ExtensionsCollection
 import WinCopies.Collections.Util as Util
+import WinCopies.Typing.Object as TypingObject
 
 from WinCopies.Collections import ReadOnlyArray
 from WinCopies.Collections.Abstraction.Collection import Tuple, EquatableTuple, List, SortedList, CreateTuple, CreateEquatableTuple, CreateHashableTuple, CreateArray, CreateArrayList, CreateList, CreateSizedList, CreateSortedList
@@ -1315,17 +1316,20 @@ class TestTheseBenchesCanFail(unittest.TestCase):
             with self.subTest(site = site): _assertFalls(self, TestASearchAnswersTheIndexThatGetAtReads, "test_on_every_carrier", *patches)
 
     def test_the_cache_benches_fall_on_a_cache_that_keeps_nothing(self) -> None:
-        """As at 1f2404a9: every call copies. _Get of the projections is rebuilt to create a copy at each call."""
+        """As at 1f2404a9: every call copies. _Get and _GetCollection of the projections are rebuilt to create a copy at
+        each call."""
 
-        def copying(self: Any, reference: Any, factory: Function[Any], update: Any) -> Any: return factory()
+        def copying(self: Any, reference: Any, items: Iterable[Any]) -> Any: return reference.Update(items)
+        def copyingCollection(self: Any, reference: Any) -> Any: return reference.Update()
 
-        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_projection_is_given_back_until_its_collection_changes",), mock.patch.object(ExtensionsCollection.ImmutableProjectionBase, "_Get", copying))
+        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_projection_is_given_back_until_its_collection_changes",), mock.patch.object(ExtensionsCollection.ImmutableProjectionBase, "_Get", copying), mock.patch.object(ExtensionsCollection.ImmutableProjectionBase, "_GetCollection", copyingCollection))
     def test_the_weak_bench_falls_on_a_cache_that_holds_its_copies_strongly(self) -> None:
-        """The references of the projections are rebuilt to hold their copy strongly."""
+        """The weak references through which the projections hold their copies are rebuilt to hold them strongly: ref,
+        as UpdatableWeakReference looks it up."""
 
         def strong(item: Any) -> Function[Any]: return lambda: item
 
-        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_projection_that_nobody_holds_is_not_kept",), mock.patch.object(ExtensionsCollection, "ref", strong))
+        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_projection_that_nobody_holds_is_not_kept",), mock.patch.object(TypingObject, "ref", strong))
     def test_the_strong_bench_falls_when_a_tuple_immutable_in_fact_keeps_no_copy(self) -> None:
         """As at 1f2404a9 for a tuple over a tuple: IsImmutable of the abstractors is rebuilt to answer False, so that
         they copy at each call. The hashable tuple, which keeps its copies whatever it answers, is left as it is."""
@@ -1341,16 +1345,18 @@ class TestTheseBenchesCanFail(unittest.TestCase):
 
         self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_copy_is_never_outdated_behind_an_abstractor",), mock.patch.object(AbstractionCollection.PolymorphTuple, "IsImmutable", immutable))
     def test_the_refill_bench_falls_when_a_filled_cache_does_not_make_itself_active(self) -> None:
-        """_Get of the projections is rebuilt without _Activate: a cache filled again is not reached by the
-        invalidation under way, nor by the following ones."""
+        """_Get and _GetCollection of the projections are rebuilt without _Activate: a cache filled again is not reached
+        by the invalidation under way, nor by the following ones."""
 
-        def inactive(self: Any, reference: Any, factory: Function[Any], update: Method[Any]) -> Any:
-            item: Any = None if reference is None else reference()
+        def inactive(self: Any, reference: Any, items: Iterable[Any]) -> Any:
+            item: Any = reference.TryGetValue()
 
-            if item is None: update(weakref.ref(item := factory()))
+            return reference.Update(items) if item is None else item
+        def inactiveCollection(self: Any, reference: Any) -> Any:
+            item: Any = reference.TryGetValue()
 
-            return item
+            return reference.Update() if item is None else item
 
-        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_copy_taken_while_a_write_invalidates_does_not_outlive_it",), mock.patch.object(ExtensionsCollection.ImmutableProjectionBase, "_Get", inactive))
+        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_copy_taken_while_a_write_invalidates_does_not_outlive_it",), mock.patch.object(ExtensionsCollection.ImmutableProjectionBase, "_Get", inactive), mock.patch.object(ExtensionsCollection.ImmutableProjectionBase, "_GetCollection", inactiveCollection))
 
 if __name__ == "__main__": unittest.main()
