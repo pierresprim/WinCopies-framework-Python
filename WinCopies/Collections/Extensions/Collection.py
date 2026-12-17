@@ -613,7 +613,7 @@ class ImmutableSortedProjectionsBase[T: SupportsEqualityAndRichComparison](Immut
     """
     Keeps the immutable tuple and the immutable sorted tuple that a sorted collection returned from ToImmutable and ToImmutableSorted, as ImmutableProjectionBase describes.
 
-    A derived class gives the reference to the immutable sorted tuple, which creates it: a new variant of the sorted collections only has to give its own.
+    A derived class gives the reference to the immutable sorted tuple, which creates it.
     """
     def __init__(self) -> None:
         super().__init__()
