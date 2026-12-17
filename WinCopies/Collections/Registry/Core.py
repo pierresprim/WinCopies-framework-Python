@@ -163,7 +163,9 @@ class _NoActivationObject(Abstract, IActivationObject):
 
     def Activate(self) -> None: pass
 
-_noActivationObject: IActivationObject = _NoActivationObject()
+__noActivationObject: IActivationObject = _NoActivationObject()
+
+def _GetNoActivationObject() -> IActivationObject: return __noActivationObject
 
 def GetInvalidationActiveError() -> InvalidOperationError:
     return InvalidOperationError("A collection cannot be changed while its registry invalidates its monitors.")
@@ -182,7 +184,7 @@ def _GetActivationObject(current: IActivationObject, activationObject: IActivati
     Raises:
         InvalidOperationError: The monitor already received an activation object.
     """
-    if current is not _noActivationObject: raise InvalidOperationError("This monitor already received an activation object.")
+    if current is not _GetNoActivationObject(): raise InvalidOperationError("This monitor already received an activation object.")
 
     return activationObject
 
@@ -195,7 +197,7 @@ class ActivatableMonitor(Abstract, IActivatableMonitor):
     def __init__(self) -> None:
         super().__init__()
 
-        self.__activation: IActivationObject = _noActivationObject
+        self.__activation: IActivationObject = _GetNoActivationObject()
 
     @final
     def _Activate(self) -> None:
@@ -205,6 +207,7 @@ class ActivatableMonitor(Abstract, IActivatableMonitor):
         Calling it while this monitor is active, while it is being invalidated, or before a collection registry holds it, does nothing.
         """
         self.__activation.Activate()
+
     @final
     def _SetActivationObject(self, activationObject: IActivationObject) -> None: self.__activation = _GetActivationObject(self.__activation, activationObject)
 
@@ -217,7 +220,7 @@ class ObjectRegistryBase[TIn, TOut: IInvalidatable](Abstract, IObjectRegistry[TI
 
         self.__push: Converter[TOut, INodeBase] = self.__PushFirst
         self.__clear: Action = NoAction
-        self.__activation: IActivationObject = _noActivationObject
+        self.__activation: IActivationObject = _GetNoActivationObject()
 
         self.__monitor: IObjectMonitor = _Monitor(self)
         self.__registrar: IObjectRegistrar[TIn] = _Registrar(self)
@@ -396,7 +399,7 @@ class CollectionRegistry[T: IActivatableMonitor](Abstract, ICollectionRegistry[T
         self.__aside: _IItemRegistry[_MonitorEntry[T]]|None = None
         self.__purger: _Purger = _Purger(self.__Purge)
         self.__invalidation: IMonitor = Monitor()
-        self.__activation: IActivationObject = _noActivationObject
+        self.__activation: IActivationObject = _GetNoActivationObject()
 
         self.__monitor: IObjectMonitor = _Monitor(self)
         self.__registrar: IObjectRegistrar[T] = _Registrar(self)
