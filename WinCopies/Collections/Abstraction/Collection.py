@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from collections.abc import Iterable, Sequence as _Sequence, MutableSequence as _MutableSequence
+from collections.abc import Iterable, Iterator, Sequence as _Sequence, MutableSequence as _MutableSequence
 from heapq import merge
 from typing import cast, overload, final, SupportsIndex, Type
 
@@ -233,7 +233,7 @@ class ArrayBaseAbstract[TItem, TSequence, TCollection](ArrayAbstractAbstract[TIt
         return True # The sequence protocol writes or raises; it has no refusal to report.
     
     @final
-    def ToImmutable(self) -> ImmutableTuple[TItem]: return self._GetImmutableProjection().GetImmutable(lambda: CreateImmutableTuple(self._GetInnerContainer()))
+    def ToImmutable(self) -> ImmutableTuple[TItem]: return self._GetImmutableProjection().GetImmutable(self._GetInnerContainer())
 class ArrayAbstract[TItem, TSequence](ArrayBaseAbstract[TItem, TSequence, IArray[TItem]]):
     def __init__(self) -> None: super().__init__()
 
@@ -622,6 +622,36 @@ class SizedList[T](ListBase[T], ISizedList[T]):
     def Create(length: int) -> ISizedList[T]:
         return SizedList[T](_SizedListLengthInitializer[T](length))
 
+@final
+class _ArrayCollectionValueIterator[T](Abstract, Iterator[T]):
+    def __init__(self, values: IArray[IStruct[T]]) -> None:
+        super().__init__()
+
+        self.__values: IArray[IStruct[T]] = values
+        self.__current: int = -1
+
+    def __iter__(self) -> Iterator[T]: return self
+
+    def __next__(self) -> T:
+        current: int = self.__current
+
+        if current < self.__values.GetCount():
+            current += 1
+
+            self.__current = current
+
+            return self.__values.GetAt(current).GetValue()
+
+        raise StopIteration()
+@final
+class _ArrayCollectionValueIterable[T](Abstract, Iterable[T]):
+    def __init__(self, values: IArray[IStruct[T]]) -> None:
+        super().__init__()
+
+        self.__values: IArray[IStruct[T]] = values
+
+    def __iter__(self) -> Iterator[T]: return _ArrayCollectionValueIterator[T](self.__values)
+
 class ArrayCollection[T](Sequence[T], _ArrayCollection[T], IArray[T], _IStringableTuple[T], IManagedCollection[T]):
     def __init__(self, array: IArray[IStruct[T]]) -> None:
         def updateReversed(func: IFunction[IArray[T]]) -> None: self.__reversed = func
@@ -639,6 +669,8 @@ class ArrayCollection[T](Sequence[T], _ArrayCollection[T], IArray[T], _IStringab
         self.__readOnly: IFunction[ITuple[T]] = self._CreateReadOnlyUpdater(updateReadOnly) # type: ignore[no-redef]
 
         self.__cursorProvider: IFunction[IReadOnlyLinkedCursorProvider[T]] = self._CreateCursorProvider(updateCursorProvider) # type: ignore[no-redef]
+
+        self.__immutable: Iterable[T] = _ArrayCollectionValueIterable[T](self._GetItems())
 
     @final
     def _GetCursorProvider(self) -> IFunction[IReadOnlyLinkedCursorProvider[T]]: return self.__cursorProvider
@@ -706,7 +738,7 @@ class ArrayCollection[T](Sequence[T], _ArrayCollection[T], IArray[T], _IStringab
     @final
     def AsImmutable(self) -> ITuple[T]: return self._GetCollectionViewMonitor().GetImmutableView()
     @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetImmutableProjection().GetImmutable(lambda: CreateImmutableTuple(Select(self._GetItems().AsIterable(), lambda item: item.GetValue())))
+    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetImmutableProjection().GetImmutable(self.__immutable)
     
     @overload
     def __getitem__(self, index: SupportsIndex) -> T: ...
@@ -729,7 +761,7 @@ class SortedList[T: SupportsEqualityAndRichComparison](ListAbstractBase[T, ISort
 
     @final
     def _CreateImmutableProjection(self) -> ImmutableSortedProjections[T]:
-        projection: ImmutableSortedProjections[T] = ImmutableSortedProjections[T]()
+        projection: ImmutableSortedProjections[T] = ImmutableSortedProjections[T](self._CreateImmutableSortedTuple)
 
         self._SetImmutableProjection(projection)
 
@@ -787,9 +819,9 @@ class SortedList[T: SupportsEqualityAndRichComparison](ListAbstractBase[T, ISort
     def SliceAt(self, key: slice) -> ISortedList[T]: return SortedList[T](self._GetContainer()[key])
 
     @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetImmutableProjection().GetImmutable(lambda: CreateImmutableTuple(self._GetContainer()))
+    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetImmutableProjection().GetImmutable(self._GetContainer())
     @final
-    def ToImmutableSorted(self) -> ImmutableSortedTuple[T]: return self.__GetImmutableProjection().GetImmutableSorted(self._CreateImmutableSortedTuple)
+    def ToImmutableSorted(self) -> ImmutableSortedTuple[T]: return self.__GetImmutableProjection().GetImmutableSorted()
     
     @overload
     def __getitem__(self, index: SupportsIndex) -> T: ...

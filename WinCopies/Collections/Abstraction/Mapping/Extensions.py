@@ -20,8 +20,7 @@ from WinCopies.Collections.Extensions import (ICollectionMonitors, IEquatableCol
                                               EquatableCollectionViewMonitor,
                                               ImmutableTuple, ImmutableEquatableTuple,
                                               SequenceAbstract, MutableSequence,
-                                              GetViewString,
-                                              CreateImmutableEquatableTuple)
+                                              GetViewString)
 from WinCopies.Collections.Extensions.Collection import ImmutableEquatableProjection, MutableList, CollectionAbstract
 from WinCopies.Collections.Extensions.Mapping import IReadOnlyOrderedSet, IReadOnlyKeyedSet, ISet, IOrderedSet, IKeyedSet
 from WinCopies.Collections.Iteration import Select
@@ -298,7 +297,7 @@ class _ReadOnlyOrderedSetTuple[T: HashableProtocol](_ReadOnlyOrderedSetTupleBase
         return projection
 
     def ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable()
-    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self.__GetImmutableProjection().GetImmutableEquatable(lambda: CreateImmutableEquatableTuple(self._GetContainer().AsSequence()))
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self.__GetImmutableProjection().GetImmutableEquatable(self._GetContainer().AsSequence())
     
     def FindFirstIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return self._GetContainer().FindFirstIndex(item, predicate)
     def FindLastIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return self._GetContainer().FindLastIndex(item, predicate)

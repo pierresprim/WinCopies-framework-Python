@@ -3,7 +3,6 @@ from __future__ import annotations
 from abc import abstractmethod
 from collections.abc import Iterable, Sequence as SequenceBase
 from typing import overload, final, SupportsIndex
-from weakref import ref
 
 
 
@@ -433,22 +432,30 @@ class ImmutableProjectionBase(ActivatableMonitor):
     def __init__(self) -> None: super().__init__()
     
     @final
-    def _Get[TImmutable](self, reference: ref[TImmutable]|None, factory: Function[TImmutable], update: Method[ref[TImmutable]]) -> TImmutable:
+    def _Get[TItem, TImmutable](self, reference: IImmutableTupleReferenceBase[TItem, TImmutable], items: Iterable[TItem]) -> TImmutable:
         """
         Returns the immutable tuple that a reference holds, or creates it if the reference holds none, and then makes this monitor active.
 
         Args:
             reference: The reference to the immutable tuple of a form, or None if this monitor keeps none of that form.
-            factory: Creates the immutable tuple.
-            update: Stores the reference to the immutable tuple that factory created.
 
         Returns:
             The immutable tuple that reference holds, or the one that factory created.
         """
-        item: TImmutable|None = None if reference is None else reference()
+        item: TImmutable|None = reference.TryGetValue()
 
         if item is None:
-            update(ref(item := factory()))
+            item = reference.Update(items)
+
+            self._Activate()
+        
+        return item
+    @final
+    def _GetCollection[T](self, reference: IImmutableCollectionReference[T]) -> T:
+        item: T|None = reference.TryGetValue()
+
+        if item is None:
+            item = reference.Update()
 
             self._Activate()
         
@@ -461,25 +468,20 @@ class ImmutableProjection[T](ImmutableProjectionBase):
     def __init__(self) -> None:
         super().__init__()
 
-        self.__immutable: ref[ImmutableTuple[T]]|None = None
+        self.__immutable: IImmutableTupleReference[T] = ImmutableTupleReference[T]()
     
     @final
-    def GetImmutable(self, factory: Function[ImmutableTuple[T]]) -> ImmutableTuple[T]:
+    def GetImmutable(self, items: Iterable[T]) -> ImmutableTuple[T]:
         """
         Returns the immutable tuple that this monitor keeps, or creates it if this monitor keeps none.
-
-        Args:
-            factory: Creates the immutable tuple, as a copy of the collection.
 
         Returns:
             The immutable tuple that this monitor keeps, or the one that factory created.
         """
-        def update(reference: ref[ImmutableTuple[T]]) -> None: self.__immutable = reference
-
-        return self._Get(self.__immutable, factory, update)
+        return self._Get(self.__immutable, items)
     
-    def IsActive(self) -> bool: return self.__immutable is not None
-    def InvalidateObjects(self) -> None: self.__immutable = None
+    def IsActive(self) -> bool: return self.__immutable.IsActive()
+    def InvalidateObjects(self) -> None: self.__immutable.Reset()
 class ImmutableEquatableProjections[T: EquatableProtocol](ImmutableProjection[T]):
     """
     Keeps the immutable tuple and the immutable equatable tuple that an equatable collection returned from ToImmutable and ToImmutableEquatable, as ImmutableProjectionBase describes.
@@ -487,57 +489,60 @@ class ImmutableEquatableProjections[T: EquatableProtocol](ImmutableProjection[T]
     def __init__(self) -> None:
         super().__init__()
 
-        self.__immutableEquatable: ref[ImmutableEquatableTuple[T]]|None = None
+        self.__immutableEquatable: IImmutableEquatableTupleReference[T] = ImmutableEquatableTupleReference[T]()
     
     @final
-    def GetImmutableEquatable(self, factory: Function[ImmutableEquatableTuple[T]]) -> ImmutableEquatableTuple[T]:
+    def GetImmutableEquatable(self, items: Iterable[T]) -> ImmutableEquatableTuple[T]:
         """
         Returns the immutable equatable tuple that this monitor keeps, or creates it if this monitor keeps none.
-
-        Args:
-            factory: Creates the immutable equatable tuple, as a copy of the collection.
 
         Returns:
             The immutable equatable tuple that this monitor keeps, or the one that factory created.
         """
-        def update(reference: ref[ImmutableEquatableTuple[T]]) -> None: self.__immutableEquatable = reference
-
-        return self._Get(self.__immutableEquatable, factory, update)
+        return self._Get(self.__immutableEquatable, items)
     
-    def IsActive(self) -> bool: return super().IsActive() or self.__immutableEquatable is not None
+    def IsActive(self) -> bool: return super().IsActive() or self.__immutableEquatable.IsActive()
     def InvalidateObjects(self) -> None:
         super().InvalidateObjects()
 
-        self.__immutableEquatable = None
-class ImmutableSortedProjections[T: SupportsEqualityAndRichComparison](ImmutableProjection[T]):
+        self.__immutableEquatable.Reset()
+
+class ImmutableSortedProjectionsBase[T: SupportsEqualityAndRichComparison](ImmutableProjection[T]):
     """
     Keeps the immutable tuple and the immutable sorted tuple that a sorted collection returned from ToImmutable and ToImmutableSorted, as ImmutableProjectionBase describes.
     """
     def __init__(self) -> None:
         super().__init__()
 
-        self.__immutableSorted: ref[ImmutableSortedTuple[T]]|None = None
+        self.__immutableSorted: IImmutableSortedTupleReference[T] = self._CreateReference()
+
+    @abstractmethod
+    def _CreateReference(self) -> IImmutableSortedTupleReference[T]:
+        ...
     
     @final
-    def GetImmutableSorted(self, factory: Function[ImmutableSortedTuple[T]]) -> ImmutableSortedTuple[T]:
+    def GetImmutableSorted(self) -> ImmutableSortedTuple[T]:
         """
         Returns the immutable sorted tuple that this monitor keeps, or creates it if this monitor keeps none.
-
-        Args:
-            factory: Creates the immutable sorted tuple, as a copy of the collection.
 
         Returns:
             The immutable sorted tuple that this monitor keeps, or the one that factory created.
         """
-        def update(reference: ref[ImmutableSortedTuple[T]]) -> None: self.__immutableSorted = reference
-
-        return self._Get(self.__immutableSorted, factory, update)
+        return self._GetCollection(self.__immutableSorted)
     
-    def IsActive(self) -> bool: return super().IsActive() or self.__immutableSorted is not None
+    def IsActive(self) -> bool: return super().IsActive() or self.__immutableSorted.IsActive()
     def InvalidateObjects(self) -> None:
         super().InvalidateObjects()
 
-        self.__immutableSorted = None
+        self.__immutableSorted.Reset()
+class ImmutableSortedProjections[T: SupportsEqualityAndRichComparison](ImmutableSortedProjectionsBase[T]):
+    def __init__(self, func: Function[ImmutableSortedTuple[T]]) -> None:
+        self.__func: Function[ImmutableSortedTuple[T]] = func
+
+        super().__init__()
+
+    @final
+    def _CreateReference(self) -> IImmutableSortedTupleReference[T]: return ImmutableSortedTupleReference[T](self.__func)
 
 class ImmutableEquatableProjection[T: EquatableProtocol](ImmutableProjectionBase):
     """
@@ -546,25 +551,20 @@ class ImmutableEquatableProjection[T: EquatableProtocol](ImmutableProjectionBase
     def __init__(self) -> None:
         super().__init__()
 
-        self.__immutableEquatable: ref[ImmutableEquatableTuple[T]]|None = None
+        self.__immutableEquatable: IImmutableEquatableTupleReference[T] = ImmutableEquatableTupleReference[T]()
     
     @final
-    def GetImmutableEquatable(self, factory: Function[ImmutableEquatableTuple[T]]) -> ImmutableEquatableTuple[T]:
+    def GetImmutableEquatable(self, items: Iterable[T]) -> ImmutableEquatableTuple[T]:
         """
         Returns the immutable equatable tuple that this monitor keeps, or creates it if this monitor keeps none.
-
-        Args:
-            factory: Creates the immutable equatable tuple, as a copy of the collection.
 
         Returns:
             The immutable equatable tuple that this monitor keeps, or the one that factory created.
         """
-        def update(reference: ref[ImmutableEquatableTuple[T]]) -> None: self.__immutableEquatable = reference
-
-        return self._Get(self.__immutableEquatable, factory, update)
+        return self._Get(self.__immutableEquatable, items)
     
-    def IsActive(self) -> bool: return self.__immutableEquatable is not None
-    def InvalidateObjects(self) -> None: self.__immutableEquatable = None
+    def IsActive(self) -> bool: return self.__immutableEquatable.IsActive()
+    def InvalidateObjects(self) -> None: self.__immutableEquatable.Reset()
 
 class ITupleBase[T](ITupleAbstract[T]):
     def __init__(self) -> None: super().__init__()

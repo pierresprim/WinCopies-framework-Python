@@ -504,10 +504,7 @@ class CircularTuple[T](CircularBase[T, ITuple[T]], Tuple[T], IGenericConstraintI
     # The copy is kept only over an immutable container. A modifiable one can be an abstractor, or read one, whose changes
     # the collection monitors do not see, and a kept copy could then be outdated.
     @final
-    def ToImmutable(self) -> ImmutableTuple[T]:
-        def create() -> ImmutableTuple[T]: return CreateImmutableTuple(self)
-
-        return self._GetImmutableProjection().GetImmutable(create) if self._GetContainer().IsImmutable() else create()
+    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetImmutableProjection().GetImmutable(self) if self._GetContainer().IsImmutable() else CreateImmutableTuple(self)
 class RotatableTuple[T](RotatableBase[T, ITuple[T]], MutableTupleBase[T], IGenericConstraintImplementation[ITuple[T]]):
     def __init__(self, items: ITuple[T], start: int) -> None:
         super().__init__(items, start)
@@ -528,10 +525,7 @@ class RotatableTuple[T](RotatableBase[T, ITuple[T]], MutableTupleBase[T], IGener
 
     # Kept only over an immutable container, as for CircularTuple.
     @final
-    def ToImmutable(self) -> ImmutableTuple[T]:
-        def create() -> ImmutableTuple[T]: return CreateImmutableTuple(self)
-
-        return self._GetImmutableProjection().GetImmutable(create) if self._GetContainer().IsImmutable() else create()
+    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetImmutableProjection().GetImmutable(self) if self._GetContainer().IsImmutable() else CreateImmutableTuple(self)
 
 class CircularEquatableTuple[T: EquatableProtocol](CircularBase[T, IEquatableTuple[T]], EquatableTuple[T], ICircularEquatableTuple[T], IGenericConstraintImplementation[IEquatableTuple[T]]):
     def __init__(self, items: IEquatableTuple[T], start: int) -> None:
@@ -564,15 +558,9 @@ class CircularEquatableTuple[T: EquatableProtocol](CircularBase[T, IEquatableTup
 
     # Kept only over an immutable container, as for CircularTuple.
     @final
-    def ToImmutable(self) -> ImmutableTuple[T]:
-        def create() -> ImmutableTuple[T]: return CreateImmutableTuple(self)
-
-        return self._GetImmutableProjection().GetImmutable(create) if self._GetContainer().IsImmutable() else create()
+    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetImmutableProjection().GetImmutable(self) if self._GetContainer().IsImmutable() else CreateImmutableTuple(self)
     @final
-    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]:
-        def create() -> ImmutableEquatableTuple[T]: return CreateImmutableEquatableTuple(self)
-
-        return self.__GetImmutableProjections().GetImmutableEquatable(create) if self._GetContainer().IsImmutable() else create()
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self.__GetImmutableProjections().GetImmutableEquatable(self) if self._GetContainer().IsImmutable() else CreateImmutableEquatableTuple(self)
 class RotatableEquatableTuple[T: EquatableProtocol](RotatableBase[T, IEquatableTuple[T]], EquatableTupleBase[T], IRotatableEquatableTuple[T], IGenericConstraintImplementation[IEquatableTuple[T]]):
     def __init__(self, items: ICircularEquatableTuple[T], start: int) -> None:
         super().__init__(items, start)
@@ -611,15 +599,9 @@ class RotatableEquatableTuple[T: EquatableProtocol](RotatableBase[T, IEquatableT
 
     # Kept only over an immutable container, as for CircularTuple.
     @final
-    def ToImmutable(self) -> ImmutableTuple[T]:
-        def create() -> ImmutableTuple[T]: return CreateImmutableTuple(self)
-
-        return self._GetImmutableProjection().GetImmutable(create) if self._GetContainer().IsImmutable() else create()
+    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetImmutableProjection().GetImmutable(self) if self._GetContainer().IsImmutable() else CreateImmutableTuple(self)
     @final
-    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]:
-        def create() -> ImmutableEquatableTuple[T]: return CreateImmutableEquatableTuple(self)
-
-        return self.__GetImmutableProjections().GetImmutableEquatable(create) if self._GetContainer().IsImmutable() else create()
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self.__GetImmutableProjections().GetImmutableEquatable(self) if self._GetContainer().IsImmutable() else CreateImmutableEquatableTuple(self)
 
 class CircularHashableTuple[T: HashableProtocol](_ReadOnlyCircularBase[T, IHashableTuple[T]], HashableTuple[T], ICircularHashableTuple[T], IGenericConstraintImplementation[IHashableTuple[T]]):
     def __init__(self, items: IHashableTuple[T], start: int) -> None:
@@ -650,9 +632,9 @@ class CircularHashableTuple[T: HashableProtocol](_ReadOnlyCircularBase[T, IHasha
 
     # A hashable container is immutable, so the copy is always kept.
     @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetImmutableProjection().GetImmutable(lambda: CreateImmutableTuple(self))
+    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetImmutableProjection().GetImmutable(self)
     @final
-    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self.__GetImmutableProjections().GetImmutableEquatable(lambda: CreateImmutableEquatableTuple(self))
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self.__GetImmutableProjections().GetImmutableEquatable(self)
 
 class _CircularArrayBase[TItem, TList](ArrayBase[TItem, TList], ICircularArray[TItem], GenericSpecializedConstraint[TList, ITuple[TItem], IArray[TItem]]):
     def __init__(self) -> None: super().__init__()
@@ -664,7 +646,7 @@ class _CircularArrayBase[TItem, TList](ArrayBase[TItem, TList], ICircularArray[T
         return IsTrue((items.SetAt if throwOnError else items.TrySetAt)(self.GetCircularIndex(key), value))
 
     @final
-    def ToImmutable(self) -> ImmutableTuple[TItem]: return self._GetImmutableProjection().GetImmutable(lambda: CreateImmutableTuple(self.AsSequence()))
+    def ToImmutable(self) -> ImmutableTuple[TItem]: return self._GetImmutableProjection().GetImmutable(self.AsSequence())
 
 class CircularArrayBase[TItem, TList](MutableCircularBase[TItem, TList], _CircularArrayBase[TItem, TList]):
     def __init__(self, items: TList, start: int) -> None: super().__init__(items, start)
@@ -844,7 +826,7 @@ class _CircularListBase[T](List[T], MutableSequence[T], ICircularList[T], _ICirc
     def Clear(self) -> None: self._GetContainer().Clear()
 
     @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetImmutableProjection().GetImmutable(lambda: CreateImmutableTuple(self.AsSequence()))
+    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetImmutableProjection().GetImmutable(self.AsSequence())
     
     @final
     def insert(self, index: int, value: T) -> None: self.Insert(GetSequenceInsertionIndex(index, self.GetCount()), value)

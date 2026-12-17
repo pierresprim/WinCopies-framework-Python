@@ -433,10 +433,7 @@ class Tuple[TIn, TOut](TupleCollectionBase[TOut], TupleBase[TIn, TOut, ITuple[TI
     # The copy is kept only over an immutable container. A modifiable one can be an abstractor, or read one, whose
     # changes the collection monitors do not see, and a kept copy could then be outdated.
     @final
-    def ToImmutable(self) -> ImmutableTuple[TOut]:
-        def create() -> ImmutableTuple[TOut]: return CreateImmutableTuple(self)
-
-        return self._GetImmutableProjection().GetImmutable(create) if self._GetContainer().IsImmutable() else create()
+    def ToImmutable(self) -> ImmutableTuple[TOut]: return self._GetImmutableProjection().GetImmutable(self) if self._GetContainer().IsImmutable() else CreateImmutableTuple(self)
 class EquatableTuple[TIn: EquatableProtocol, TOut: EquatableProtocol](EquatableTupleCollectionBase[TOut], TupleBase[TIn, TOut, IEquatableTuple[TIn]], _IReadOnlyCursorProvider[TIn, TOut], IGenericConstraintImplementation[IEquatableTuple[TIn]]):
     def __init__(self, items: IEquatableTuple[TIn]|Sequence[TIn]|Iterable[TIn]) -> None:
         def update(func: IFunction[IReadOnlyLinkedCursorProvider[TOut]]) -> None: self.__cursorProvider = func
@@ -487,15 +484,9 @@ class EquatableTuple[TIn: EquatableProtocol, TOut: EquatableProtocol](EquatableT
     
     # Kept only over an immutable container, as for Tuple.
     @final
-    def ToImmutable(self) -> ImmutableTuple[TOut]:
-        def create() -> ImmutableTuple[TOut]: return CreateImmutableTuple(self)
-
-        return self._GetImmutableProjection().GetImmutable(create) if self._GetContainer().IsImmutable() else create()
+    def ToImmutable(self) -> ImmutableTuple[TOut]: return self._GetImmutableProjection().GetImmutable(self) if self._GetContainer().IsImmutable() else CreateImmutableTuple(self)
     @final
-    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[TOut]:
-        def create() -> ImmutableEquatableTuple[TOut]: return CreateImmutableEquatableTuple(self)
-
-        return self.__GetImmutableProjections().GetImmutableEquatable(create) if self._GetContainer().IsImmutable() else create()
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[TOut]: return self.__GetImmutableProjections().GetImmutableEquatable(self) if self._GetContainer().IsImmutable() else CreateImmutableEquatableTuple(self)
 class HashableTuple[TIn: HashableProtocol, TOut: HashableProtocol](HashableTupleCollectionBase[TOut], TupleAbstract[TIn, TOut, IHashableTuple[TIn]], _IReadOnlyCursorProvider[TIn, TOut], IGenericConstraintImplementation[IHashableTuple[TIn]]):
     def __init__(self, items: IHashableTuple[TIn]|Sequence[TIn]|Iterable[TIn]) -> None:
         def update(func: IFunction[IReadOnlyLinkedCursorProvider[TOut]]) -> None: self.__cursorProvider = func
@@ -540,9 +531,9 @@ class HashableTuple[TIn: HashableProtocol, TOut: HashableProtocol](HashableTuple
     def SliceAt(self, key: slice) -> IHashableTuple[TOut]: return self._Clone(self._GetContainer().SliceAt(key))
     
     @final
-    def ToImmutable(self) -> ImmutableTuple[TOut]: return self._GetImmutableProjection().GetImmutable(lambda: CreateImmutableTuple(self))
+    def ToImmutable(self) -> ImmutableTuple[TOut]: return self._GetImmutableProjection().GetImmutable(self)
     @final
-    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[TOut]: return self.__GetImmutableProjections().GetImmutableEquatable(lambda: CreateImmutableEquatableTuple(self))
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[TOut]: return self.__GetImmutableProjections().GetImmutableEquatable(self)
 
 class ArrayAbstract[TIn, TOut, TSequence: IStringable](ArrayCollectionAbstract[TIn, TOut, TSequence], StringableTwoWayConverter[TIn, TOut, TSequence, ITuple[TIn]], GenericSpecializedConstraint[TSequence, ITuple[TIn], IArray[TIn]]):
     def __init__(self) -> None: super().__init__()
@@ -577,7 +568,7 @@ class ArrayAbstract[TIn, TOut, TSequence: IStringable](ArrayCollectionAbstract[T
     @final
     def AsImmutable(self) -> ITuple[TOut]: return self._GetCollectionViewMonitor().GetImmutableView()
     @final
-    def ToImmutable(self) -> ImmutableTuple[TOut]: return self._GetImmutableProjection().GetImmutable(lambda: CreateImmutableTuple(self))
+    def ToImmutable(self) -> ImmutableTuple[TOut]: return self._GetImmutableProjection().GetImmutable(self)
 class ArrayBase[TIn, TOut, TSequence: IStringable](TupleBase[TIn, TOut, TSequence], ArrayAbstract[TIn, TOut, TSequence]):
     def __init__(self) -> None: super().__init__()
 
