@@ -875,10 +875,20 @@ class IWeakReferenceRegister[T: IInvalidatable](IInterface):
         ...
 
 class IWeakReferenceBase[T](IInterface):
+    """
+    Gives the object that a reference holds weakly, if it is still alive.
+    """
     def __init__(self) -> None: super().__init__()
     
     @abstractmethod
-    def TryGetValue(self) -> T|None: ...
+    def TryGetValue(self) -> T|None:
+        """
+        Returns the object that this reference holds, if it is still alive.
+
+        Returns:
+            - The object that this reference holds.
+            - None: this reference holds no object, or the object it held has died."""
+        ...
 class IWeakReference[T](IWeakReferenceBase[T], IInvalidatable):
     def __init__(self) -> None: super().__init__()
 @final
@@ -981,20 +991,53 @@ def CreateDisposableReferenceRegister[T: IInvalidatable](obj: T) -> IDisposableR
     return _DisposableReference[T]._CreateRegister(obj) # pyright: ignore[reportPrivateUsage]
 
 class IUpdatableWeakReference[T](IWeakReferenceBase[T]):
+    """
+    A weak reference whose object can be set and unset, without a callback: once its object dies, it keeps its reference until it is set or unset again.
+    """
     def __init__(self) -> None: super().__init__()
 
     @abstractmethod
     def HasReference(self) -> bool:
+        """
+        Tells whether this reference was given an object since it was last unset, whether that object is still alive or not.
+
+        Returns:
+            True if this reference was given an object since it was last unset, False otherwise."""
         ...
     @abstractmethod
     def HasValue(self) -> bool:
+        """
+        Tells whether this reference holds an object that is still alive.
+
+        Returns:
+            True if this reference holds an object that is still alive, False otherwise."""
         ...
     
     @abstractmethod
-    def SetValue(self, value: T) -> T|None: ...
+    def SetValue(self, value: T) -> T|None:
+        """
+        Makes this reference hold an object weakly, in place of the one it held.
+
+        Args:
+            value: The object to hold.
+
+        Returns:
+            - The object that this reference held before, if it was still alive.
+            - None otherwise."""
+        ...
     @abstractmethod
-    def UnsetValue(self) -> T|None: ...
+    def UnsetValue(self) -> T|None:
+        """
+        Makes this reference hold no object.
+
+        Returns:
+            - The object that this reference held before, if it was still alive.
+            - None otherwise."""
+        ...
 class UpdatableWeakReference[T](Abstract, IUpdatableWeakReference[T]):
+    """
+    Holds an object weakly, through a weakref.ref without a callback, which it replaces at each change of its object.
+    """
     def __init__(self) -> None:
         super().__init__()
 

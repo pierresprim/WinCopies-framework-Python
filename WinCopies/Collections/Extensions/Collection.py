@@ -325,22 +325,48 @@ class TupleAbstract[T](TupleAbstractBase[T]):
     def FindLastIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return FindLastIndex(self.AsSequence(), item, predicate)
 
 class IImmutableTupleReferenceAbstract[T](IWeakReferenceBase[T]):
+    """
+    Holds weakly one form of immutable tuple that a collection returned, for the monitor that keeps the immutable tuples of the collection.
+    """
     def __init__(self) -> None: super().__init__()
 
     @abstractmethod
     def IsActive(self) -> bool:
+        """
+        Tells whether this reference was given an immutable tuple since it was last reset, whether that tuple is still alive or not.
+
+        The monitor that holds this reference stays active while it is, so that the next write of the collection resets it.
+
+        Returns:
+            True if this reference was given an immutable tuple since it was last reset, False otherwise."""
         ...
     
     @abstractmethod
     def Reset(self) -> None:
+        """
+        Makes this reference hold no immutable tuple, so that the next request creates a new one."""
         ...
 class IImmutableTupleReferenceBase[TItem, TImmutable](IImmutableTupleReferenceAbstract[TImmutable]):
+    """
+    A reference to one form of immutable tuple, which creates it from the items that it is given.
+    """
     def __init__(self) -> None: super().__init__()
 
     @abstractmethod
     def Update(self, items: Iterable[TItem]) -> TImmutable:
+        """
+        Creates the immutable tuple from the given items, and holds it in place of the one that this reference held.
+
+        Args:
+            items: The items of the immutable tuple.
+
+        Returns:
+            The immutable tuple created."""
         ...
 class ImmutableTupleReferenceAbstract[T](Abstract, IImmutableTupleReferenceAbstract[T]):
+    """
+    Holds an immutable tuple through an UpdatableWeakReference.
+    """
     def __init__(self) -> None:
         super().__init__()
 
@@ -348,6 +374,16 @@ class ImmutableTupleReferenceAbstract[T](Abstract, IImmutableTupleReferenceAbstr
 
     @final
     def _SetValue(self, value: T) -> T|None:
+        """
+        Makes this reference hold an immutable tuple weakly, in place of the one it held.
+
+        Args:
+            value: The immutable tuple to hold.
+
+        Returns:
+            - The immutable tuple that this reference held before, if it was still alive.
+            - None otherwise.
+        """
         return self.__reference.SetValue(value)
 
     @final
@@ -359,10 +395,21 @@ class ImmutableTupleReferenceAbstract[T](Abstract, IImmutableTupleReferenceAbstr
     @final
     def Reset(self) -> None: self.__reference.UnsetValue()
 class ImmutableTupleReferenceBase[TItem, TImmutable](ImmutableTupleReferenceAbstract[TImmutable], IImmutableTupleReferenceBase[TItem, TImmutable]):
+    """
+    Holds an immutable tuple, which a derived class creates from the items given to Update.
+    """
     def __init__(self) -> None: super().__init__()
 
     @abstractmethod
     def _CreateImmutableTuple(self, items: Iterable[TItem]) -> TImmutable:
+        """
+        Creates the immutable tuple that Update holds.
+
+        Args:
+            items: The items of the immutable tuple.
+
+        Returns:
+            The immutable tuple created."""
         ...
 
     @final
@@ -374,32 +421,60 @@ class ImmutableTupleReferenceBase[TItem, TImmutable](ImmutableTupleReferenceAbst
         return result
 
 class IImmutableTupleReference[T](IImmutableTupleReferenceBase[T, ImmutableTuple[T]]):
+    """
+    A reference to the ImmutableTuple that a collection returned from ToImmutable.
+    """
     def __init__(self) -> None: super().__init__()
 class ImmutableTupleReference[T](ImmutableTupleReferenceBase[T, ImmutableTuple[T]], IImmutableTupleReference[T]):
+    """
+    Holds the ImmutableTuple that a collection returned from ToImmutable, and creates it through CreateImmutableTuple.
+    """
     def __init__(self) -> None: super().__init__()
 
     @final
     def _CreateImmutableTuple(self, items: Iterable[T]) -> ImmutableTuple[T]: return CreateImmutableTuple(items)
 
 class IImmutableEquatableTupleReference[T](IImmutableTupleReferenceBase[T, ImmutableEquatableTuple[T]]):
+    """
+    A reference to the ImmutableEquatableTuple that a collection returned from ToImmutableEquatable.
+    """
     def __init__(self) -> None: super().__init__()
 class ImmutableEquatableTupleReference[T](ImmutableTupleReferenceBase[T, ImmutableEquatableTuple[T]], IImmutableEquatableTupleReference[T]):
+    """
+    Holds the ImmutableEquatableTuple that a collection returned from ToImmutableEquatable, and creates it through CreateImmutableEquatableTuple.
+    """
     def __init__(self) -> None: super().__init__()
 
     @final
     def _CreateImmutableTuple(self, items: Iterable[T]) -> ImmutableEquatableTuple[T]: return CreateImmutableEquatableTuple(items)
 
 class IImmutableCollectionReference[T](IImmutableTupleReferenceAbstract[T]):
+    """
+    A reference to one form of immutable tuple that only its collection can create, such as an immutable sorted tuple, which only a collection sorted by construction may build: the reference creates it without being given the items.
+    """
     def __init__(self) -> None: super().__init__()
 
     @abstractmethod
     def Update(self) -> T:
+        """
+        Creates the immutable tuple, and holds it in place of the one that this reference held.
+
+        Returns:
+            The immutable tuple created."""
         ...
 class ImmutableCollectionReference[T](ImmutableTupleReferenceAbstract[T], IImmutableCollectionReference[T]):
+    """
+    Holds an immutable tuple, which a derived class creates for Update.
+    """
     def __init__(self) -> None: super().__init__()
 
     @abstractmethod
     def _CreateImmutableTuple(self) -> T:
+        """
+        Creates the immutable tuple that Update holds.
+
+        Returns:
+            The immutable tuple created."""
         ...
 
     @final
@@ -411,8 +486,17 @@ class ImmutableCollectionReference[T](ImmutableTupleReferenceAbstract[T], IImmut
         return result
 
 class IImmutableSortedTupleReference[T: SupportsEqualityAndRichComparison](IImmutableCollectionReference[ImmutableSortedTuple[T]]):
+    """
+    A reference to the ImmutableSortedTuple that a sorted collection returned from ToImmutableSorted.
+    """
     def __init__(self) -> None: super().__init__()
 class ImmutableSortedTupleReference[T: SupportsEqualityAndRichComparison](ImmutableCollectionReference[ImmutableSortedTuple[T]], IImmutableSortedTupleReference[T]):
+    """
+    Holds the ImmutableSortedTuple that a sorted collection returned from ToImmutableSorted, and creates it through the function that the collection gives.
+
+    Args:
+        func: Creates the immutable sorted tuple, as a copy of the collection.
+    """
     def __init__(self, func: Function[ImmutableSortedTuple[T]]) -> None:
         super().__init__()
 
@@ -434,13 +518,16 @@ class ImmutableProjectionBase(ActivatableMonitor):
     @final
     def _Get[TItem, TImmutable](self, reference: IImmutableTupleReferenceBase[TItem, TImmutable], items: Iterable[TItem]) -> TImmutable:
         """
-        Returns the immutable tuple that a reference holds, or creates it if the reference holds none, and then makes this monitor active.
+        Returns the immutable tuple that a reference holds, or creates it from the given items if the reference holds none, and then makes this monitor active.
+
+        The items are given at each call, whether the tuple is created or not: building them must cost next to nothing, and read none of them.
 
         Args:
-            reference: The reference to the immutable tuple of a form, or None if this monitor keeps none of that form.
+            reference: The reference to the immutable tuple of a form.
+            items: The items of the immutable tuple, read only if it is created.
 
         Returns:
-            The immutable tuple that reference holds, or the one that factory created.
+            The immutable tuple that reference holds, or the one created.
         """
         item: TImmutable|None = reference.TryGetValue()
 
@@ -452,6 +539,15 @@ class ImmutableProjectionBase(ActivatableMonitor):
         return item
     @final
     def _GetCollection[T](self, reference: IImmutableCollectionReference[T]) -> T:
+        """
+        Returns the immutable tuple that a reference holds, or has the reference create it if it holds none, and then makes this monitor active. It serves the forms that only their collection can create, as _Get serves the others.
+
+        Args:
+            reference: The reference to the immutable tuple of a form.
+
+        Returns:
+            The immutable tuple that reference holds, or the one created.
+        """
         item: T|None = reference.TryGetValue()
 
         if item is None:
@@ -473,10 +569,13 @@ class ImmutableProjection[T](ImmutableProjectionBase):
     @final
     def GetImmutable(self, items: Iterable[T]) -> ImmutableTuple[T]:
         """
-        Returns the immutable tuple that this monitor keeps, or creates it if this monitor keeps none.
+        Returns the immutable tuple that this monitor keeps, or creates it from the given items if this monitor keeps none.
+
+        Args:
+            items: The items of the collection, read only if the tuple is created, and cheap to build, since they are given at each call.
 
         Returns:
-            The immutable tuple that this monitor keeps, or the one that factory created.
+            The immutable tuple that this monitor keeps, or the one created.
         """
         return self._Get(self.__immutable, items)
     
@@ -494,10 +593,13 @@ class ImmutableEquatableProjections[T: EquatableProtocol](ImmutableProjection[T]
     @final
     def GetImmutableEquatable(self, items: Iterable[T]) -> ImmutableEquatableTuple[T]:
         """
-        Returns the immutable equatable tuple that this monitor keeps, or creates it if this monitor keeps none.
+        Returns the immutable equatable tuple that this monitor keeps, or creates it from the given items if this monitor keeps none.
+
+        Args:
+            items: The items of the collection, read only if the tuple is created, and cheap to build, since they are given at each call.
 
         Returns:
-            The immutable equatable tuple that this monitor keeps, or the one that factory created.
+            The immutable equatable tuple that this monitor keeps, or the one created.
         """
         return self._Get(self.__immutableEquatable, items)
     
@@ -510,6 +612,8 @@ class ImmutableEquatableProjections[T: EquatableProtocol](ImmutableProjection[T]
 class ImmutableSortedProjectionsBase[T: SupportsEqualityAndRichComparison](ImmutableProjection[T]):
     """
     Keeps the immutable tuple and the immutable sorted tuple that a sorted collection returned from ToImmutable and ToImmutableSorted, as ImmutableProjectionBase describes.
+
+    A derived class gives the reference to the immutable sorted tuple, which creates it: a new variant of the sorted collections only has to give its own.
     """
     def __init__(self) -> None:
         super().__init__()
@@ -518,15 +622,20 @@ class ImmutableSortedProjectionsBase[T: SupportsEqualityAndRichComparison](Immut
 
     @abstractmethod
     def _CreateReference(self) -> IImmutableSortedTupleReference[T]:
+        """
+        Creates the reference to the immutable sorted tuple. The constructor of this class calls it, so a derived class sets beforehand the state that it reads, or it raises AttributeError.
+
+        Returns:
+            The reference created."""
         ...
     
     @final
     def GetImmutableSorted(self) -> ImmutableSortedTuple[T]:
         """
-        Returns the immutable sorted tuple that this monitor keeps, or creates it if this monitor keeps none.
+        Returns the immutable sorted tuple that this monitor keeps, or has its reference create it if this monitor keeps none.
 
         Returns:
-            The immutable sorted tuple that this monitor keeps, or the one that factory created.
+            The immutable sorted tuple that this monitor keeps, or the one created.
         """
         return self._GetCollection(self.__immutableSorted)
     
@@ -536,6 +645,12 @@ class ImmutableSortedProjectionsBase[T: SupportsEqualityAndRichComparison](Immut
 
         self.__immutableSorted.Reset()
 class ImmutableSortedProjections[T: SupportsEqualityAndRichComparison](ImmutableSortedProjectionsBase[T]):
+    """
+    Keeps the immutable tuples of a sorted collection, whose immutable sorted tuple is created through the function that the collection gives.
+
+    Args:
+        func: Creates the immutable sorted tuple, as a copy of the collection.
+    """
     def __init__(self, func: Function[ImmutableSortedTuple[T]]) -> None:
         self.__func: Function[ImmutableSortedTuple[T]] = func
 
@@ -556,10 +671,13 @@ class ImmutableEquatableProjection[T: EquatableProtocol](ImmutableProjectionBase
     @final
     def GetImmutableEquatable(self, items: Iterable[T]) -> ImmutableEquatableTuple[T]:
         """
-        Returns the immutable equatable tuple that this monitor keeps, or creates it if this monitor keeps none.
+        Returns the immutable equatable tuple that this monitor keeps, or creates it from the given items if this monitor keeps none.
+
+        Args:
+            items: The items of the collection, read only if the tuple is created, and cheap to build, since they are given at each call.
 
         Returns:
-            The immutable equatable tuple that this monitor keeps, or the one that factory created.
+            The immutable equatable tuple that this monitor keeps, or the one created.
         """
         return self._Get(self.__immutableEquatable, items)
     
