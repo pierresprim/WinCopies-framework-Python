@@ -27,7 +27,8 @@ from WinCopies.Collections.Extensions import (ICollectionViewMonitor, IEquatable
                                               ImmutableTuple, ImmutableEquatableTuple, ImmutableSortedTuple,
                                               SequenceAbstract, MutableSequenceAbstract, Sequence, MutableSequence,
                                               GetViewString, GetImmutableView, AreTuplesEqual, GetTupleHash,
-                                              GetEnumerator, GetResumableEnumerator)
+                                              GetEnumerator, GetResumableEnumerator,
+                                              CreateImmutableTuple, CreateImmutableEquatableTuple)
 from WinCopies.Collections.Extensions.Revocable import IRevocableViewRegistry, RevocableViewRegistry
 from WinCopies.Collections.Generation import IRemovable
 from WinCopies.Collections.Registry import IActivatableMonitor
@@ -42,6 +43,7 @@ from WinCopies.Typing import INullable, GetNullable, GetNullValue
 from WinCopies.Typing.Comparison import INotHashableValue, EquatableProtocol, HashableProtocol
 from WinCopies.Typing.Delegate import Method, Function, Converter, NullableConverter, EqualityComparison, IndexedValueFunction, IFunction, ValueFunctionUpdater
 from WinCopies.Typing.Generic import IGenericConstraint, GenericConstraint, GenericSpecializedConstraint, IGenericConstraintImplementation, IGenericSpecializedConstraintImplementation
+from WinCopies.Typing.Object import IWeakReferenceBase, IUpdatableWeakReference, UpdatableWeakReference
 from WinCopies.Typing.Pairing import DualValueBool, CreateDualValueBool
 from WinCopies.Typing.Protocols import SupportsEqualityAndRichComparison
 
@@ -322,6 +324,103 @@ class TupleAbstract[T](TupleAbstractBase[T]):
     def FindFirstIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return FindIndex(self.AsSequence(), item, predicate)
     @final
     def FindLastIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return FindLastIndex(self.AsSequence(), item, predicate)
+
+class IImmutableTupleReferenceAbstract[T](IWeakReferenceBase[T]):
+    def __init__(self) -> None: super().__init__()
+
+    @abstractmethod
+    def IsActive(self) -> bool:
+        ...
+    
+    @abstractmethod
+    def Reset(self) -> None:
+        ...
+class IImmutableTupleReferenceBase[TItem, TImmutable](IImmutableTupleReferenceAbstract[TImmutable]):
+    def __init__(self) -> None: super().__init__()
+
+    @abstractmethod
+    def Update(self, items: Iterable[TItem]) -> TImmutable:
+        ...
+class ImmutableTupleReferenceAbstract[T](Abstract, IImmutableTupleReferenceAbstract[T]):
+    def __init__(self) -> None:
+        super().__init__()
+
+        self.__reference: IUpdatableWeakReference[T] = UpdatableWeakReference[T]()
+
+    @final
+    def _SetValue(self, value: T) -> T|None:
+        return self.__reference.SetValue(value)
+
+    @final
+    def IsActive(self) -> bool: return self.__reference.HasReference()
+
+    @final
+    def TryGetValue(self) -> T|None: return self.__reference.TryGetValue()
+    
+    @final
+    def Reset(self) -> None: self.__reference.UnsetValue()
+class ImmutableTupleReferenceBase[TItem, TImmutable](ImmutableTupleReferenceAbstract[TImmutable], IImmutableTupleReferenceBase[TItem, TImmutable]):
+    def __init__(self) -> None: super().__init__()
+
+    @abstractmethod
+    def _CreateImmutableTuple(self, items: Iterable[TItem]) -> TImmutable:
+        ...
+
+    @final
+    def Update(self, items: Iterable[TItem]) -> TImmutable:
+        result: TImmutable = self._CreateImmutableTuple(items)
+
+        self._SetValue(result)
+
+        return result
+
+class IImmutableTupleReference[T](IImmutableTupleReferenceBase[T, ImmutableTuple[T]]):
+    def __init__(self) -> None: super().__init__()
+class ImmutableTupleReference[T](ImmutableTupleReferenceBase[T, ImmutableTuple[T]], IImmutableTupleReference[T]):
+    def __init__(self) -> None: super().__init__()
+
+    @final
+    def _CreateImmutableTuple(self, items: Iterable[T]) -> ImmutableTuple[T]: return CreateImmutableTuple(items)
+
+class IImmutableEquatableTupleReference[T](IImmutableTupleReferenceBase[T, ImmutableEquatableTuple[T]]):
+    def __init__(self) -> None: super().__init__()
+class ImmutableEquatableTupleReference[T](ImmutableTupleReferenceBase[T, ImmutableEquatableTuple[T]], IImmutableEquatableTupleReference[T]):
+    def __init__(self) -> None: super().__init__()
+
+    @final
+    def _CreateImmutableTuple(self, items: Iterable[T]) -> ImmutableEquatableTuple[T]: return CreateImmutableEquatableTuple(items)
+
+class IImmutableCollectionReference[T](IImmutableTupleReferenceAbstract[T]):
+    def __init__(self) -> None: super().__init__()
+
+    @abstractmethod
+    def Update(self) -> T:
+        ...
+class ImmutableCollectionReference[T](ImmutableTupleReferenceAbstract[T], IImmutableCollectionReference[T]):
+    def __init__(self) -> None: super().__init__()
+
+    @abstractmethod
+    def _CreateImmutableTuple(self) -> T:
+        ...
+
+    @final
+    def Update(self) -> T:
+        result: T = self._CreateImmutableTuple()
+
+        self._SetValue(result)
+
+        return result
+
+class IImmutableSortedTupleReference[T: SupportsEqualityAndRichComparison](IImmutableCollectionReference[ImmutableSortedTuple[T]]):
+    def __init__(self) -> None: super().__init__()
+class ImmutableSortedTupleReference[T: SupportsEqualityAndRichComparison](ImmutableCollectionReference[ImmutableSortedTuple[T]], IImmutableSortedTupleReference[T]):
+    def __init__(self, func: Function[ImmutableSortedTuple[T]]) -> None:
+        super().__init__()
+
+        self.__func: Function[ImmutableSortedTuple[T]] = func
+
+    @final
+    def _CreateImmutableTuple(self) -> ImmutableSortedTuple[T]: return self.__func()
 
 class ImmutableProjectionBase(ActivatableMonitor):
     """
