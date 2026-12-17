@@ -330,10 +330,19 @@ def AreTuplesEqual[T](items: ITuple[T], item: object) -> bool:
 def GetTupleHash[T](items: Iterable[T]) -> int: return hash(CreateTuple(items)) # TODO: Results from this function should be cached for further use until the source change, like views.
 
 class ICollectionMonitorsProvider(IInterface):
+    """
+    Gives the collection monitors that the writes of a collection invalidate.
+    """
     def __init__(self) -> None: super().__init__()
 
     @abstractmethod
     def TryGetCollectionMonitors(self) -> ICollectionMonitors|None:
+        """
+        Returns the collection monitors that the writes of this collection invalidate: its own, or those of the collection that it reads, for a collection that has none of its own, such as a selection tuple.
+
+        Returns:
+            - The collection monitors.
+            - None: this collection has no collection monitors, as a tuple that is immutable at its construction."""
         ...
 
 class ITupleBase[T](_ITuple[T], ICollectionMonitorsProvider):

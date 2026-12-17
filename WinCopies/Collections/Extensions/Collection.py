@@ -558,6 +558,9 @@ class ImmutableProjectionBase(ActivatableMonitor):
         return item
 
 class IImmutableProjection[T](IActivatableMonitor):
+    """
+    The monitor that keeps the immutable tuple that a collection returned from ToImmutable, and that every write seen by the collection monitors of that collection empties.
+    """
     def __init__(self) -> None: super().__init__()
     
     @abstractmethod
@@ -569,10 +572,12 @@ class IImmutableProjection[T](IActivatableMonitor):
             items: The items of the collection, read only if the tuple is created, and cheap to build, since they are given at each call.
 
         Returns:
-            The immutable tuple that this monitor keeps, or the one created.
-        """
+            The immutable tuple that this monitor keeps, or the one created."""
         ...
 class IImmutableEquatableProjections[T](IImmutableProjection[T]):
+    """
+    The monitor that keeps the immutable tuple and the immutable equatable tuple that an equatable collection returned.
+    """
     def __init__(self) -> None: super().__init__()
     
     @abstractmethod
@@ -584,11 +589,13 @@ class IImmutableEquatableProjections[T](IImmutableProjection[T]):
             items: The items of the collection, read only if the tuple is created, and cheap to build, since they are given at each call.
 
         Returns:
-            The immutable equatable tuple that this monitor keeps, or the one created.
-        """
+            The immutable equatable tuple that this monitor keeps, or the one created."""
         ...
 
 class IImmutableSortedProjections[T: SupportsEqualityAndRichComparison](IImmutableProjection[T]):
+    """
+    The monitor that keeps the immutable tuple and the immutable sorted tuple that a sorted collection returned.
+    """
     def __init__(self) -> None: super().__init__()
 
     @abstractmethod
@@ -597,8 +604,7 @@ class IImmutableSortedProjections[T: SupportsEqualityAndRichComparison](IImmutab
         Returns the immutable sorted tuple that this monitor keeps, or has its reference create it if this monitor keeps none.
 
         Returns:
-            The immutable sorted tuple that this monitor keeps, or the one created.
-        """
+            The immutable sorted tuple that this monitor keeps, or the one created."""
         ...
 
 class ImmutableProjection[T](ImmutableProjectionBase, IImmutableProjection[T]):
@@ -677,6 +683,9 @@ class ImmutableSortedProjections[T: SupportsEqualityAndRichComparison](Immutable
     def _CreateReference(self) -> IImmutableSortedTupleReference[T]: return ImmutableSortedTupleReference[T](self.__func)
 
 class IImmutableEquatableProjection[T](IActivatableMonitor):
+    """
+    The monitor that keeps the immutable equatable tuple of an equatable collection whose ToImmutable returns the immutable tuple of another collection, which keeps it.
+    """
     def __init__(self) -> None: super().__init__()
     
     @abstractmethod
@@ -688,8 +697,7 @@ class IImmutableEquatableProjection[T](IActivatableMonitor):
             items: The items of the collection, read only if the tuple is created, and cheap to build, since they are given at each call.
 
         Returns:
-            The immutable equatable tuple that this monitor keeps, or the one created.
-        """
+            The immutable equatable tuple that this monitor keeps, or the one created."""
         ...
 class ImmutableEquatableProjection[T: EquatableProtocol](ImmutableProjectionBase, IImmutableEquatableProjection[T]):
     """
@@ -701,46 +709,65 @@ class ImmutableEquatableProjection[T: EquatableProtocol](ImmutableProjectionBase
         self.__immutableEquatable: IImmutableEquatableTupleReference[T] = ImmutableEquatableTupleReference[T]()
     
     @final
-    def GetImmutableEquatable(self, items: Iterable[T]) -> ImmutableEquatableTuple[T]:
-        """
-        Returns the immutable equatable tuple that this monitor keeps, or creates it from the given items if this monitor keeps none.
-
-        Args:
-            items: The items of the collection, read only if the tuple is created, and cheap to build, since they are given at each call.
-
-        Returns:
-            The immutable equatable tuple that this monitor keeps, or the one created.
-        """
-        return self._Get(self.__immutableEquatable, items)
+    def GetImmutableEquatable(self, items: Iterable[T]) -> ImmutableEquatableTuple[T]: return self._Get(self.__immutableEquatable, items)
     
     def IsActive(self) -> bool: return self.__immutableEquatable.IsActive()
     def InvalidateObjects(self) -> None: self.__immutableEquatable.Reset()
 
 class IImmutableProjectionProviderBase[T: IActivatableMonitor](ICollectionMonitorsProvider):
+    """
+    Provides a collection with the monitor that keeps the immutable tuples that it returned, created at the first call of _GetImmutableProjection.
+
+    The collection stores the monitor in a field of its own, typed by the variant of the monitor, which holds None until the monitor is created, so that building the collection builds nothing more. A derived interface creates the monitor of its variant.
+    """
     def __init__(self) -> None: super().__init__()
 
     @abstractmethod
     def _GetImmutableProjectionOverride(self) -> T|None:
+        """
+        Returns the monitor that this collection stores.
+
+        Returns:
+            - The monitor that this collection stores.
+            - None: the monitor has not been created yet."""
         ...
     @abstractmethod
     def _CreateImmutableProjectionOverride(self) -> T:
+        """
+        Creates the monitor of the variant of this provider, which _CreateImmutableProjection then registers and stores.
+
+        Returns:
+            The monitor created."""
         ...
 
     @final
     def _GetImmutableProjection(self) -> T:
+        """
+        Returns the monitor that keeps the immutable tuples of this collection, and creates it, through _CreateImmutableProjection, on the first call.
+
+        A collection calls it only if its copy can never be outdated while it is kept. One that reads a source whose changes its collection monitors may not see, such as an abstractor over a modifiable sequence, or a tuple that reads a modifiable container, copies at each call instead.
+
+        Returns:
+            The monitor that keeps the immutable tuples of this collection.
+        """
         projection: T|None = self._GetImmutableProjectionOverride()
 
         return self._CreateImmutableProjection() if projection is None else projection
     @abstractmethod
     def _SetImmutableProjection(self, projection: T) -> None:
+        """
+        Stores the monitor that keeps the immutable tuples of this collection. Only _CreateImmutableProjection calls it, once, after it registered the monitor.
+
+        Args:
+            projection: The monitor to store."""
         ...
 
     @final
     def _CreateImmutableProjection(self) -> T:
         """
-        Creates the monitor that keeps the immutable tuples of this tuple.
+        Creates the monitor that keeps the immutable tuples of this collection, through _CreateImmutableProjectionOverride, registers it weakly among the collection monitors of this collection, if it has some, then stores it through _SetImmutableProjection.
 
-        _GetImmutableProjection calls it once. A tuple that returns another form of immutable tuple overrides it, to create the variant of ImmutableProjection for that form and keep it, typed as such, for its own methods.
+        _GetImmutableProjection calls it once. The monitor is stored only once it is registered, so that a registration that fails stores nothing.
 
         Returns:
             The monitor created.
@@ -756,21 +783,35 @@ class IImmutableProjectionProviderBase[T: IActivatableMonitor](ICollectionMonito
         return projection
 
 class IImmutableProjectionProvider[T](IImmutableProjectionProviderBase[IImmutableProjection[T]]):
+    """
+    Provides the monitor of a collection that returns the plain form of immutable tuple only, an ImmutableProjection.
+    """
     def __init__(self) -> None: super().__init__()
 
     @final
     def _CreateImmutableProjectionOverride(self) -> IImmutableProjection[T]: return ImmutableProjection[T]()
 class IImmutableEquatableProjectionProvider[T](IImmutableProjectionProviderBase[IImmutableEquatableProjections[T]]):
+    """
+    Provides the monitor of an equatable collection, an ImmutableEquatableProjections, which keeps the plain and the equatable forms of immutable tuple.
+    """
     def __init__(self) -> None: super().__init__()
 
     @final
     def _CreateImmutableProjectionOverride(self) -> IImmutableEquatableProjections[T]: return ImmutableEquatableProjections[T]()
 
 class IImmutableSortedProjectionProvider[T: SupportsEqualityAndRichComparison](IImmutableProjectionProviderBase[IImmutableSortedProjections[T]]):
+    """
+    Provides the monitor of a sorted collection, an ImmutableSortedProjections, which keeps the plain and the sorted forms of immutable tuple, and creates the sorted one through the function that the collection gives.
+    """
     def __init__(self) -> None: super().__init__()
 
     @abstractmethod
     def _GetImmutableSortedTupleProvider(self) -> Function[ImmutableSortedTuple[T]]:
+        """
+        Returns the function that creates the immutable sorted tuple of this collection, as a copy of it, which only a collection sorted by construction can create.
+
+        Returns:
+            The function that creates the immutable sorted tuple of this collection."""
         ...
 
     @final
