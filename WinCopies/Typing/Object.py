@@ -874,11 +874,13 @@ class IWeakReferenceRegister[T: IInvalidatable](IInterface):
     def RegisterNode(self, node: IRemovable) -> None:
         ...
 
-class IWeakReference[T](IInvalidatable):
+class IWeakReferenceBase[T](IInterface):
     def __init__(self) -> None: super().__init__()
     
     @abstractmethod
     def TryGetValue(self) -> T|None: ...
+class IWeakReference[T](IWeakReferenceBase[T], IInvalidatable):
+    def __init__(self) -> None: super().__init__()
 @final
 class _WeakReference[T: IInvalidatable](Abstract, IWeakReference[T]):
     @final
@@ -977,3 +979,50 @@ class _DisposableReference[T: IInvalidatable](Abstract, IWeakReference[T]):
 
 def CreateDisposableReferenceRegister[T: IInvalidatable](obj: T) -> IDisposableReferenceRegister[T]:
     return _DisposableReference[T]._CreateRegister(obj) # pyright: ignore[reportPrivateUsage]
+
+class IUpdatableWeakReference[T](IWeakReferenceBase[T]):
+    def __init__(self) -> None: super().__init__()
+
+    @abstractmethod
+    def HasReference(self) -> bool:
+        ...
+    @abstractmethod
+    def HasValue(self) -> bool:
+        ...
+    
+    @abstractmethod
+    def SetValue(self, value: T) -> T|None: ...
+    @abstractmethod
+    def UnsetValue(self) -> T|None: ...
+class UpdatableWeakReference[T](Abstract, IUpdatableWeakReference[T]):
+    def __init__(self) -> None:
+        super().__init__()
+
+        self.__value: ref[T]|None = None
+
+    @final
+    def __UpdateValue(self, value: ref[T]|None) -> T|None:
+        result: T|None = self.TryGetValue()
+
+        self.__value = value
+
+        return result
+
+    @final
+    def HasReference(self) -> bool: return self.__value is not None
+    @final
+    def HasValue(self) -> bool:
+        value: ref[T]|None = self.__value
+        
+        return False if value is None else value() is not None
+
+    @final
+    def TryGetValue(self) -> T|None:
+        value: ref[T]|None = self.__value
+
+        return None if value is None else value()
+    
+    @final
+    def SetValue(self, value: T) -> T|None: return self.__UpdateValue(ref(value))
+    @final
+    def UnsetValue(self) -> T|None: return self.__UpdateValue(None)
