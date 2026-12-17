@@ -52,7 +52,7 @@ from WinCopies.Collections.Registry.Sorted import SortedDisposableObjectRegistry
 from WinCopies.Typing import InvalidOperationError
 from WinCopies.Typing.Delegate import IFunction
 from WinCopies.Typing.Discard import DiscardReason, IInvalidatable
-from WinCopies.Typing.Object import CreateWeakReferenceRegister
+from WinCopies.Typing.Weak import CreateWeakReferenceRegister
 
 _KERNEL: str = "WinCopies.Collections.Registry.Kernel"
 _CORE: str = "WinCopies.Collections.Registry.Core"

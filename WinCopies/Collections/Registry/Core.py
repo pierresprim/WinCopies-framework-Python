@@ -18,7 +18,7 @@ from WinCopies.Typing import InvalidOperationError
 from WinCopies.Typing.Delegate import Action, Method, Converter, Function, NullableFunction
 from WinCopies.Typing.Discard import IInvalidatable
 from WinCopies.Typing.Monitoring import IMonitor, Monitor
-from WinCopies.Typing.Object import IWeakReference, IWeakReferenceRegister, IDisposableReferenceRegister, CreateDisposableReferenceRegister
+from WinCopies.Typing.Weak import IWeakReference, IWeakReferenceRegister, IDisposableReferenceRegister, CreateDisposableReferenceRegister
 
 def _DoForEachItem[T](items: Generator[T], method: Method[T], action: Action|None) -> None:
     DoForEachItem(items, method, True if action is None else GetActionAsMethod(action))

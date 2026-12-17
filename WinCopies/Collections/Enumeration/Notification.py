@@ -13,7 +13,7 @@ from WinCopies.Delegates import DoNothing, NoAction
 from WinCopies.Typing.Delegate import Action, Method, Function, FunctionCall
 from WinCopies.Typing.Extensions import IExceptionGroupBuilder, ExceptionGroupBuilder
 from WinCopies.Typing.Monitoring import ISafeMonitor, AtomicMonitor, TryDoWork
-from WinCopies.Typing.Object import WeakReferenceFinalizer
+from WinCopies.Typing.Weak import WeakReferenceFinalizer
 
 class INotifyCallback(IInterface):
     def __init__(self) -> None: super().__init__()

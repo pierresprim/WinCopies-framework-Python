@@ -15,7 +15,7 @@ from WinCopies.Typing import INullable, GetNullable, GetNullValue
 from WinCopies.Typing.Delegate import Action, Method, Function, IFunction, ValueFunctionUpdater
 from WinCopies.Typing.Discard import IInvalidatable
 from WinCopies.Typing.Generic import IGenericConstraintImplementation
-from WinCopies.Typing.Object import IWeakReference, IWeakReferenceRegister
+from WinCopies.Typing.Weak import IWeakReference, IWeakReferenceRegister
 
 class CompositeRemovable[T: IRemovable](Abstract, IRemovable):
     def __init__(self, node: T, obj: IRemovable) -> None:
