@@ -21,7 +21,7 @@ from WinCopies.Collections.Extensions import (ICollectionMonitors, IEquatableCol
                                               ImmutableTuple, ImmutableEquatableTuple,
                                               SequenceAbstract, MutableSequence,
                                               GetViewString)
-from WinCopies.Collections.Extensions.Collection import ImmutableEquatableProjection, MutableList, CollectionAbstract
+from WinCopies.Collections.Extensions.Collection import IImmutableEquatableProjection, ImmutableEquatableProjection, MutableList, CollectionAbstract
 from WinCopies.Collections.Extensions.Mapping import IReadOnlyOrderedSet, IReadOnlyKeyedSet, ISet, IOrderedSet, IKeyedSet
 from WinCopies.Collections.Iteration import Select
 from WinCopies.Collections.Linked.Singly import ICountableEnumerableQueue, CreateCountableEnumerableQueue
@@ -278,12 +278,12 @@ class _ReadOnlyOrderedSetTuple[T: HashableProtocol](_ReadOnlyOrderedSetTupleBase
 
         self.__reversed: IFunction[IEquatableTuple[T]] = _ReadOnlyOrderedSetReversedTupleUpdater[T](self, update) # type: ignore[no-redef]
         # Created once needed, so that building a tuple builds nothing more.
-        self.__immutableProjection: ImmutableEquatableProjection[T]|None = None
+        self.__immutableProjection: IImmutableEquatableProjection[T]|None = None
     
     # The immutable tuple is the one of the container, which keeps it. Only the immutable equatable tuple is kept here.
     @final
-    def __GetImmutableProjection(self) -> ImmutableEquatableProjection[T]:
-        projection: ImmutableEquatableProjection[T]|None = self.__immutableProjection
+    def __GetImmutableProjection(self) -> IImmutableEquatableProjection[T]:
+        projection: IImmutableEquatableProjection[T]|None = self.__immutableProjection
 
         if projection is None:
             projection = ImmutableEquatableProjection[T]()

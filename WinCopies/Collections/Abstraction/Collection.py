@@ -21,7 +21,8 @@ from WinCopies.Collections.Extensions import (IDefaultMutableSequence,
                                               CountIterable,
                                               GetTupleString, AreTuplesEqual,
                                               CreateImmutableTuple, CreateImmutableEquatableTuple)
-from WinCopies.Collections.Extensions.Collection import (IManagedCollection, ImmutableSortedProjections,
+from WinCopies.Collections.Extensions.Collection import (IManagedCollection,
+                                                         IImmutableProjectionProvider, IImmutableSortedProjectionProvider, IImmutableProjection, IImmutableSortedProjections,
                                                          TupleAbstractBase as _TupleAbstractBase, TupleAbstract as _TupleAbstract, TupleBase as _TupleBase,
                                                          Tuple as _Tuple, EquatableTuple as _EquatableTuple, HashableTuple as _HashableTuple,
                                                          ArrayAbstractBase as _ArrayAbstractBase, ArrayAbstract as _ArrayAbstract, ArrayBase as _ArrayBase, ArrayAbstractAbstract as _ArrayAbstractAbstract,
@@ -41,7 +42,7 @@ from WinCopies.Collections.Util import (ThrowCapacityError, FindIndex, FindLastI
                                         ExtendAt)
 from WinCopies.Delegates import GetEqualityComparison
 from WinCopies.Typing.Comparison import EquatableProtocol, HashableProtocol
-from WinCopies.Typing.Delegate import Action, Method, Converter, EqualityComparison, IndexedValueAction, IFunction, IStruct, Handle
+from WinCopies.Typing.Delegate import Action, Function, Method, Converter, EqualityComparison, IndexedValueAction, IFunction, IStruct, Handle
 from WinCopies.Typing.Generic import GenericConstraint, GenericSpecializedConstraint, IGenericConstraintImplementation, IGenericSpecializedConstraintImplementation
 from WinCopies.Typing.Pairing import DualValueBool
 from WinCopies.Typing.Protocols import SupportsEqualityAndRichComparison
@@ -221,8 +222,17 @@ class ArrayAbstractAbstract[TItem, TSequence, TCollection](TupleAbstractBase[TIt
 class ArrayAbstractBase[TItem, TSequence](ArrayAbstractAbstract[TItem, TSequence, IArray[TItem]]):
     def __init__(self) -> None: super().__init__()
 
-class ArrayBaseAbstract[TItem, TSequence, TCollection](ArrayAbstractAbstract[TItem, TSequence, TCollection], TupleAbstract[TItem, TSequence], _ArrayAbstract[TItem, TCollection]):
-    def __init__(self) -> None: super().__init__()
+class ArrayBaseAbstract[TItem, TSequence, TCollection](ArrayAbstractAbstract[TItem, TSequence, TCollection], TupleAbstract[TItem, TSequence], _ArrayAbstract[TItem, TCollection], IImmutableProjectionProvider[TItem]):
+    def __init__(self) -> None:
+        super().__init__()
+
+        # Created once needed, so that building a collection builds nothing more.
+        self.__immutableProjection: IImmutableProjection[TItem]|None = None
+
+    @final
+    def _GetImmutableProjectionOverride(self) -> IImmutableProjection[TItem]|None: return self.__immutableProjection
+    @final
+    def _SetImmutableProjection(self, projection: IImmutableProjection[TItem]) -> None: self.__immutableProjection = projection
     
     @final
     def _SetAt(self, key: int, value: TItem, throwOnError: bool) -> bool:
@@ -650,7 +660,7 @@ class _ArrayCollectionValueIterable[T](Abstract, Iterable[T]):
 
     def __iter__(self) -> Iterator[T]: return _ArrayCollectionValueIterator[T](self.__values)
 
-class ArrayCollection[T](Sequence[T], _ArrayCollection[T], IArray[T], _IStringableTuple[T], IManagedCollection[T]):
+class ArrayCollection[T](Sequence[T], _ArrayCollection[T], IArray[T], _IStringableTuple[T], IManagedCollection[T], IImmutableProjectionProvider[T]):
     def __init__(self, array: IArray[IStruct[T]]) -> None:
         def updateReversed(func: IFunction[IArray[T]]) -> None: self.__reversed = func
         def updateReadOnly(func: IFunction[ITuple[T]]) -> None: self.__readOnly = func
@@ -669,6 +679,14 @@ class ArrayCollection[T](Sequence[T], _ArrayCollection[T], IArray[T], _IStringab
         self.__cursorProvider: IFunction[IReadOnlyLinkedCursorProvider[T]] = self._CreateCursorProvider(updateCursorProvider) # type: ignore[no-redef]
 
         self.__values: Iterable[T] = _ArrayCollectionValueIterable[T](self._GetItems())
+
+        # Created once needed, so that building a collection builds nothing more.
+        self.__immutableProjection: IImmutableProjection[T]|None = None
+
+    @final
+    def _GetImmutableProjectionOverride(self) -> IImmutableProjection[T]|None: return self.__immutableProjection
+    @final
+    def _SetImmutableProjection(self, projection: IImmutableProjection[T]) -> None: self.__immutableProjection = projection
 
     @final
     def _GetCursorProvider(self) -> IFunction[IReadOnlyLinkedCursorProvider[T]]: return self.__cursorProvider
@@ -751,26 +769,20 @@ class ArrayCollection[T](Sequence[T], _ArrayCollection[T], IArray[T], _IStringab
 class ArrayList[T](ArrayCollection[T]):
     def __init__(self, length: int, func: IFunction[T]) -> None: super().__init__(Array[IStruct[T]]((Select(range(length), lambda _: Handle[T](func)))))
 
-class SortedList[T: SupportsEqualityAndRichComparison](ListAbstractBase[T, ISortedList[T]], _Sequence[T], _SortedList[T], IGenericSpecializedConstraintImplementation[_Sequence[T], _MutableSequence[T]]):
+class SortedList[T: SupportsEqualityAndRichComparison](ListAbstractBase[T, ISortedList[T]], _Sequence[T], _SortedList[T], IImmutableSortedProjectionProvider[T], IGenericSpecializedConstraintImplementation[_Sequence[T], _MutableSequence[T]]):
     def __init__(self, items: Iterable[T]|None = None) -> None:
         super().__init__(None if items is None else sorted(items))
 
-        self.__immutableProjection: ImmutableSortedProjections[T]|None = None
+        # Created once needed, so that building a tuple builds nothing more.
+        self.__immutableProjection: IImmutableSortedProjections[T]|None = None
 
     @final
-    def _CreateImmutableProjection(self) -> ImmutableSortedProjections[T]:
-        projection: ImmutableSortedProjections[T] = ImmutableSortedProjections[T](self._CreateImmutableSortedTuple)
+    def _GetImmutableSortedTupleProvider(self) -> Function[ImmutableSortedTuple[T]]: return self._CreateImmutableSortedTuple
 
-        self._SetImmutableProjection(projection)
-
-        self.__immutableProjection = projection
-
-        return projection
     @final
-    def __GetImmutableProjection(self) -> ImmutableSortedProjections[T]:
-        projection: ImmutableSortedProjections[T]|None = self.__immutableProjection
-
-        return self._CreateImmutableProjection() if projection is None else projection
+    def _GetImmutableProjectionOverride(self) -> IImmutableSortedProjections[T]|None: return self.__immutableProjection
+    @final
+    def _SetImmutableProjection(self, projection: IImmutableSortedProjections[T]) -> None: self.__immutableProjection = projection
 
     @final
     def _GetInnerSequence(self) -> _Sequence[T]: return self._GetContainer()
@@ -819,7 +831,7 @@ class SortedList[T: SupportsEqualityAndRichComparison](ListAbstractBase[T, ISort
     @final
     def ToImmutable(self) -> ImmutableTuple[T]: return self._GetImmutableProjection().GetImmutable(self._GetContainer())
     @final
-    def ToImmutableSorted(self) -> ImmutableSortedTuple[T]: return self.__GetImmutableProjection().GetImmutableSorted()
+    def ToImmutableSorted(self) -> ImmutableSortedTuple[T]: return self._GetImmutableProjection().GetImmutableSorted()
     
     @overload
     def __getitem__(self, index: SupportsIndex) -> T: ...

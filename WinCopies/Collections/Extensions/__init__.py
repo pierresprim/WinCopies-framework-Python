@@ -329,12 +329,15 @@ def AreTuplesEqual[T](items: ITuple[T], item: object) -> bool:
         case _: return False
 def GetTupleHash[T](items: Iterable[T]) -> int: return hash(CreateTuple(items)) # TODO: Results from this function should be cached for further use until the source change, like views.
 
-class ITupleBase[T](_ITuple[T]):
+class ICollectionMonitorsProvider(IInterface):
     def __init__(self) -> None: super().__init__()
 
     @abstractmethod
     def TryGetCollectionMonitors(self) -> ICollectionMonitors|None:
         ...
+
+class ITupleBase[T](_ITuple[T], ICollectionMonitorsProvider):
+    def __init__(self) -> None: super().__init__()
 
     @abstractmethod
     def AsImmutable(self) -> ITuple[T]:

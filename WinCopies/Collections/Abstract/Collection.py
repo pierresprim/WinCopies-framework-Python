@@ -24,7 +24,7 @@ from WinCopies.Collections.Extensions import (ICollectionViewMonitor, IEquatable
                                               Sequence, MutableSequence,
                                               GetViewString, GetImmutableView, AreTuplesEqual, GetTupleHash,
                                               CreateImmutableTuple, CreateImmutableEquatableTuple)
-from WinCopies.Collections.Extensions.Collection import ImmutableProjection, ImmutableEquatableProjections, ITupleBase, IArrayBase, CollectionBase, TupleAbstract as _TupleAbstract, TupleCollectionBase, EquatableTupleCollectionBase, HashableTupleCollectionBase, ArrayList
+from WinCopies.Collections.Extensions.Collection import IImmutableProjectionProvider, IImmutableEquatableProjectionProvider, IImmutableProjection, IImmutableEquatableProjections, ITupleBase, IArrayBase, CollectionBase, TupleAbstract as _TupleAbstract, TupleCollectionBase, EquatableTupleCollectionBase, HashableTupleCollectionBase, ArrayList
 from WinCopies.Collections.Iteration import Select
 from WinCopies.Collections.Iteration.Enumeration import AnyItem
 from WinCopies.Collections.Linked.Singly import (IReadOnlyCountableEnumerableList, ICountableEnumerableList,
@@ -296,30 +296,7 @@ class _BufferProviderUpdater[TIn, TOut](ValueFunctionUpdater[ILinkedCursorProvid
     def _GetValue(self) -> ILinkedCursorProvider[TOut]: return _BufferProvider[TIn, TOut](self.__bufferSource)
 
 class TupleCollectionAbstractBase[TIn, TOut, TSequence: IStringable](StringableConverter[TIn, TOut, TSequence, ITuple[TIn]], Sequence[TOut], _TupleAbstract[TOut], ResumableEnumerableAbstract[TIn, TOut]):
-    def __init__(self) -> None:
-        super().__init__()
-
-        # Created once needed, so that building a tuple builds nothing more.
-        self.__immutableProjection: ImmutableProjection[TOut]|None = None
-    
-    @final
-    def _GetImmutableProjection(self) -> ImmutableProjection[TOut]:
-        projection: ImmutableProjection[TOut]|None = self.__immutableProjection
-
-        return self._CreateImmutableProjection() if projection is None else projection
-    def _CreateImmutableProjection(self) -> ImmutableProjection[TOut]:
-        projection: ImmutableProjection[TOut] = ImmutableProjection[TOut]()
-
-        self._SetImmutableProjection(projection)
-
-        return projection
-    @final
-    def _SetImmutableProjection(self, projection: ImmutableProjection[TOut]) -> None:
-        collectionMonitors: ICollectionMonitors|None = self.TryGetCollectionMonitors()
-
-        if collectionMonitors is not None: collectionMonitors.RegisterMonitor(projection)
-
-        self.__immutableProjection = projection
+    def __init__(self) -> None: super().__init__()
     
     @abstractmethod
     def _Clone(self, items: TSequence) -> Self:
@@ -400,7 +377,7 @@ class _ICursorProvider[TIn, TOut](ILinkedCursorProvider[TOut]):
     @final
     def AsStackedCursor(self) -> ICountableEnumerableStack[TOut]: return self.__GetCursorProvider().AsStackedCursor()
 
-class Tuple[TIn, TOut](TupleCollectionBase[TOut], TupleBase[TIn, TOut, ITuple[TIn]], _IReadOnlyCursorProvider[TIn, TOut], IGenericConstraintImplementation[ITuple[TIn]]):
+class Tuple[TIn, TOut](TupleCollectionBase[TOut], TupleBase[TIn, TOut, ITuple[TIn]], _IReadOnlyCursorProvider[TIn, TOut], IImmutableProjectionProvider[TOut], IGenericConstraintImplementation[ITuple[TIn]]):
     def __init__(self, items: ITuple[TIn]|Sequence[TIn]|Iterable[TIn]) -> None:
         def update(func: IFunction[IReadOnlyLinkedCursorProvider[TOut]]) -> None: self.__cursorProvider = func
         
@@ -409,6 +386,14 @@ class Tuple[TIn, TOut](TupleCollectionBase[TOut], TupleBase[TIn, TOut, ITuple[TI
         self.__items: ITuple[TIn] = (items := GetTuple(items))
         self.__cursorProvider: IFunction[IReadOnlyLinkedCursorProvider[TOut]] = self._CreateCursorProvider(_ReadOnlyBufferSource[TIn, TOut](items, self, self._Convert), update) # type: ignore[no-redef]
         self.__monitor: ICollectionViewMonitor[TOut]|None = None if items.IsImmutable() else CollectionViewMonitor[TIn, TOut](items, self)
+
+        # Created once needed, so that building a tuple builds nothing more.
+        self.__immutableProjection: IImmutableProjection[TOut]|None = None
+
+    @final
+    def _GetImmutableProjectionOverride(self) -> IImmutableProjection[TOut]|None: return self.__immutableProjection
+    @final
+    def _SetImmutableProjection(self, projection: IImmutableProjection[TOut]) -> None: self.__immutableProjection = projection
 
     @final
     def _GetCursorProvider(self) -> IFunction[IReadOnlyLinkedCursorProvider[TOut]]: return self.__cursorProvider
@@ -434,7 +419,7 @@ class Tuple[TIn, TOut](TupleCollectionBase[TOut], TupleBase[TIn, TOut, ITuple[TI
     # changes the collection monitors do not see, and a kept copy could then be outdated.
     @final
     def ToImmutable(self) -> ImmutableTuple[TOut]: return self._GetImmutableProjection().GetImmutable(self) if self._GetContainer().IsImmutable() else CreateImmutableTuple(self)
-class EquatableTuple[TIn: EquatableProtocol, TOut: EquatableProtocol](EquatableTupleCollectionBase[TOut], TupleBase[TIn, TOut, IEquatableTuple[TIn]], _IReadOnlyCursorProvider[TIn, TOut], IGenericConstraintImplementation[IEquatableTuple[TIn]]):
+class EquatableTuple[TIn: EquatableProtocol, TOut: EquatableProtocol](EquatableTupleCollectionBase[TOut], TupleBase[TIn, TOut, IEquatableTuple[TIn]], _IReadOnlyCursorProvider[TIn, TOut], IImmutableEquatableProjectionProvider[TOut], IGenericConstraintImplementation[IEquatableTuple[TIn]]):
     def __init__(self, items: IEquatableTuple[TIn]|Sequence[TIn]|Iterable[TIn]) -> None:
         def update(func: IFunction[IReadOnlyLinkedCursorProvider[TOut]]) -> None: self.__cursorProvider = func
         
@@ -443,25 +428,16 @@ class EquatableTuple[TIn: EquatableProtocol, TOut: EquatableProtocol](EquatableT
         self.__items: IEquatableTuple[TIn] = (items := GetEquatableTuple(items, True))
         self.__cursorProvider: IFunction[IReadOnlyLinkedCursorProvider[TOut]] = self._CreateCursorProvider(_ReadOnlyBufferSource[TIn, TOut](items, self, self._Convert), update) # type: ignore[no-redef]
         self.__monitor: IEquatableCollectionViewMonitor[TOut]|None = None if items.IsImmutable() else EquatableCollectionViewMonitor[TIn, TOut](items, self)
-        self.__immutableProjections: ImmutableEquatableProjections[TOut]|None = None
+        # Created once needed, so that building a tuple builds nothing more.
+        self.__immutableProjections: IImmutableEquatableProjections[TOut]|None = None
+
+    @final
+    def _GetImmutableProjectionOverride(self) -> IImmutableEquatableProjections[TOut]|None: return self.__immutableProjections
+    @final
+    def _SetImmutableProjection(self, projection: IImmutableEquatableProjections[TOut]) -> None: self.__immutableProjections = projection
 
     @final
     def _GetCursorProvider(self) -> IFunction[IReadOnlyLinkedCursorProvider[TOut]]: return self.__cursorProvider
-
-    @final
-    def _CreateImmutableProjection(self) -> ImmutableEquatableProjections[TOut]:
-        projections: ImmutableEquatableProjections[TOut] = ImmutableEquatableProjections[TOut]()
-
-        self._SetImmutableProjection(projections)
-
-        self.__immutableProjections = projections
-
-        return projections
-    @final
-    def __GetImmutableProjections(self) -> ImmutableEquatableProjections[TOut]:
-        projections: ImmutableEquatableProjections[TOut]|None = self.__immutableProjections
-
-        return self._CreateImmutableProjection() if projections is None else projections
 
     @final
     def _GetCollectionViewMonitor(self) -> IEquatableCollectionViewMonitor[TOut]|None: return self.__monitor
@@ -486,8 +462,8 @@ class EquatableTuple[TIn: EquatableProtocol, TOut: EquatableProtocol](EquatableT
     @final
     def ToImmutable(self) -> ImmutableTuple[TOut]: return self._GetImmutableProjection().GetImmutable(self) if self._GetContainer().IsImmutable() else CreateImmutableTuple(self)
     @final
-    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[TOut]: return self.__GetImmutableProjections().GetImmutableEquatable(self) if self._GetContainer().IsImmutable() else CreateImmutableEquatableTuple(self)
-class HashableTuple[TIn: HashableProtocol, TOut: HashableProtocol](HashableTupleCollectionBase[TOut], TupleAbstract[TIn, TOut, IHashableTuple[TIn]], _IReadOnlyCursorProvider[TIn, TOut], IGenericConstraintImplementation[IHashableTuple[TIn]]):
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[TOut]: return self._GetImmutableProjection().GetImmutableEquatable(self) if self._GetContainer().IsImmutable() else CreateImmutableEquatableTuple(self)
+class HashableTuple[TIn: HashableProtocol, TOut: HashableProtocol](HashableTupleCollectionBase[TOut], TupleAbstract[TIn, TOut, IHashableTuple[TIn]], _IReadOnlyCursorProvider[TIn, TOut], IImmutableEquatableProjectionProvider[TOut], IGenericConstraintImplementation[IHashableTuple[TIn]]):
     def __init__(self, items: IHashableTuple[TIn]|Sequence[TIn]|Iterable[TIn]) -> None:
         def update(func: IFunction[IReadOnlyLinkedCursorProvider[TOut]]) -> None: self.__cursorProvider = func
 
@@ -495,25 +471,16 @@ class HashableTuple[TIn: HashableProtocol, TOut: HashableProtocol](HashableTuple
 
         self.__items: IHashableTuple[TIn] = (items := GetHashableTuple(items))
         self.__cursorProvider: IFunction[IReadOnlyLinkedCursorProvider[TOut]] = self._CreateCursorProvider(_ReadOnlyBufferSource[TIn, TOut](items, self, self._Convert), update) # type: ignore[no-redef]
-        self.__immutableProjections: ImmutableEquatableProjections[TOut]|None = None
+        # Created once needed, so that building a tuple builds nothing more.
+        self.__immutableProjections: IImmutableEquatableProjections[TOut]|None = None
+
+    @final
+    def _GetImmutableProjectionOverride(self) -> IImmutableEquatableProjections[TOut]|None: return self.__immutableProjections
+    @final
+    def _SetImmutableProjection(self, projection: IImmutableEquatableProjections[TOut]) -> None: self.__immutableProjections = projection
 
     @final
     def _GetCursorProvider(self) -> IFunction[IReadOnlyLinkedCursorProvider[TOut]]: return self.__cursorProvider
-
-    @final
-    def _CreateImmutableProjection(self) -> ImmutableEquatableProjections[TOut]:
-        projections: ImmutableEquatableProjections[TOut] = ImmutableEquatableProjections[TOut]()
-
-        self._SetImmutableProjection(projections)
-
-        self.__immutableProjections = projections
-
-        return projections
-    @final
-    def __GetImmutableProjections(self) -> ImmutableEquatableProjections[TOut]:
-        projections: ImmutableEquatableProjections[TOut]|None = self.__immutableProjections
-
-        return self._CreateImmutableProjection() if projections is None else projections
 
     @final
     def TryGetCollectionMonitors(self) -> ICollectionMonitors|None: return self._GetContainer().TryGetCollectionMonitors()
@@ -533,9 +500,9 @@ class HashableTuple[TIn: HashableProtocol, TOut: HashableProtocol](HashableTuple
     @final
     def ToImmutable(self) -> ImmutableTuple[TOut]: return self._GetImmutableProjection().GetImmutable(self)
     @final
-    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[TOut]: return self.__GetImmutableProjections().GetImmutableEquatable(self)
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[TOut]: return self._GetImmutableProjection().GetImmutableEquatable(self)
 
-class ArrayAbstract[TIn, TOut, TSequence: IStringable](ArrayCollectionAbstract[TIn, TOut, TSequence], StringableTwoWayConverter[TIn, TOut, TSequence, ITuple[TIn]], GenericSpecializedConstraint[TSequence, ITuple[TIn], IArray[TIn]]):
+class ArrayAbstract[TIn, TOut, TSequence: IStringable](ArrayCollectionAbstract[TIn, TOut, TSequence], StringableTwoWayConverter[TIn, TOut, TSequence, ITuple[TIn]], IImmutableProjectionProvider[TOut], GenericSpecializedConstraint[TSequence, ITuple[TIn], IArray[TIn]]):
     def __init__(self) -> None: super().__init__()
 
     # A converting layer hands the container the converted value, and the container refuses a value it
@@ -570,7 +537,16 @@ class ArrayAbstract[TIn, TOut, TSequence: IStringable](ArrayCollectionAbstract[T
     @final
     def ToImmutable(self) -> ImmutableTuple[TOut]: return self._GetImmutableProjection().GetImmutable(self)
 class ArrayBase[TIn, TOut, TSequence: IStringable](TupleBase[TIn, TOut, TSequence], ArrayAbstract[TIn, TOut, TSequence]):
-    def __init__(self) -> None: super().__init__()
+    def __init__(self) -> None:
+        super().__init__()
+
+        # Created once needed, so that building a tuple builds nothing more.
+        self.__immutableProjection: IImmutableProjection[TOut]|None = None
+
+    @final
+    def _GetImmutableProjectionOverride(self) -> IImmutableProjection[TOut]|None: return self.__immutableProjection
+    @final
+    def _SetImmutableProjection(self, projection: IImmutableProjection[TOut]) -> None: self.__immutableProjection = projection
 
 class Array[TIn, TOut](ArrayBase[TIn, TOut, IArray[TIn]], ArrayList[TOut], _IReadOnlyCursorProvider[TIn, TOut], IGenericSpecializedConstraintImplementation[ITuple[TIn], IArray[TIn]]):
     def __init__(self, items: IArray[TIn]|Sequence[TIn]|Iterable[TIn]) -> None:
@@ -626,6 +602,14 @@ class List[TIn, TOut](ArrayAbstract[TIn, TOut, IList[TIn]], CollectionBase[TOut]
 
         self.__reversed: IFunction[IList[TOut]] = self._GetReversedUpdater(updateReversed) # type: ignore[no-redef]
         self.__readOnly: IFunction[ITuple[TOut]] = self._CreateReadOnlyUpdater(updateReadOnly) # type: ignore[no-redef]
+
+        # Created once needed, so that building a tuple builds nothing more.
+        self.__immutableProjection: IImmutableProjection[TOut]|None = None
+
+    @final
+    def _GetImmutableProjectionOverride(self) -> IImmutableProjection[TOut]|None: return self.__immutableProjection
+    @final
+    def _SetImmutableProjection(self, projection: IImmutableProjection[TOut]) -> None: self.__immutableProjection = projection
 
     @final
     def _AsReversed(self) -> IList[TOut]: return self.__reversed.GetValue()
