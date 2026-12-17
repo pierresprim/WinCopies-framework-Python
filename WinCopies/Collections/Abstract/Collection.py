@@ -24,7 +24,7 @@ from WinCopies.Collections.Extensions import (ICollectionViewMonitor, IEquatable
                                               Sequence, MutableSequence,
                                               GetViewString, GetImmutableView, AreTuplesEqual, GetTupleHash,
                                               CreateImmutableTuple, CreateImmutableEquatableTuple)
-from WinCopies.Collections.Extensions.Collection import IImmutableProjectionProvider, IImmutableEquatableProjectionProvider, IImmutableProjection, IImmutableEquatableProjections, ITupleBase, IArrayBase, CollectionBase, TupleAbstract as _TupleAbstract, TupleCollectionBase, EquatableTupleCollectionBase, HashableTupleCollectionBase, ArrayList
+from WinCopies.Collections.Extensions.Collection import IImmutableProjectionProvider, IImmutableEquatableProjectionsProvider, IImmutableProjection, IImmutableEquatableProjections, ITupleBase, IArrayBase, CollectionBase, TupleAbstract as _TupleAbstract, TupleCollectionBase, EquatableTupleCollectionBase, HashableTupleCollectionBase, ArrayList
 from WinCopies.Collections.Iteration import Select
 from WinCopies.Collections.Iteration.Enumeration import AnyItem
 from WinCopies.Collections.Linked.Singly import (IReadOnlyCountableEnumerableList, ICountableEnumerableList,
@@ -419,7 +419,7 @@ class Tuple[TIn, TOut](TupleCollectionBase[TOut], TupleBase[TIn, TOut, ITuple[TI
     # changes the collection monitors do not see, and a kept copy could then be outdated.
     @final
     def ToImmutable(self) -> ImmutableTuple[TOut]: return self._GetImmutableProjection().GetImmutable(self) if self._GetContainer().IsImmutable() else CreateImmutableTuple(self)
-class EquatableTuple[TIn: EquatableProtocol, TOut: EquatableProtocol](EquatableTupleCollectionBase[TOut], TupleBase[TIn, TOut, IEquatableTuple[TIn]], _IReadOnlyCursorProvider[TIn, TOut], IImmutableEquatableProjectionProvider[TOut], IGenericConstraintImplementation[IEquatableTuple[TIn]]):
+class EquatableTuple[TIn: EquatableProtocol, TOut: EquatableProtocol](EquatableTupleCollectionBase[TOut], TupleBase[TIn, TOut, IEquatableTuple[TIn]], _IReadOnlyCursorProvider[TIn, TOut], IImmutableEquatableProjectionsProvider[TOut], IGenericConstraintImplementation[IEquatableTuple[TIn]]):
     def __init__(self, items: IEquatableTuple[TIn]|Sequence[TIn]|Iterable[TIn]) -> None:
         def update(func: IFunction[IReadOnlyLinkedCursorProvider[TOut]]) -> None: self.__cursorProvider = func
         
@@ -463,7 +463,7 @@ class EquatableTuple[TIn: EquatableProtocol, TOut: EquatableProtocol](EquatableT
     def ToImmutable(self) -> ImmutableTuple[TOut]: return self._GetImmutableProjection().GetImmutable(self) if self._GetContainer().IsImmutable() else CreateImmutableTuple(self)
     @final
     def ToImmutableEquatable(self) -> ImmutableEquatableTuple[TOut]: return self._GetImmutableProjection().GetImmutableEquatable(self) if self._GetContainer().IsImmutable() else CreateImmutableEquatableTuple(self)
-class HashableTuple[TIn: HashableProtocol, TOut: HashableProtocol](HashableTupleCollectionBase[TOut], TupleAbstract[TIn, TOut, IHashableTuple[TIn]], _IReadOnlyCursorProvider[TIn, TOut], IImmutableEquatableProjectionProvider[TOut], IGenericConstraintImplementation[IHashableTuple[TIn]]):
+class HashableTuple[TIn: HashableProtocol, TOut: HashableProtocol](HashableTupleCollectionBase[TOut], TupleAbstract[TIn, TOut, IHashableTuple[TIn]], _IReadOnlyCursorProvider[TIn, TOut], IImmutableEquatableProjectionsProvider[TOut], IGenericConstraintImplementation[IHashableTuple[TIn]]):
     def __init__(self, items: IHashableTuple[TIn]|Sequence[TIn]|Iterable[TIn]) -> None:
         def update(func: IFunction[IReadOnlyLinkedCursorProvider[TOut]]) -> None: self.__cursorProvider = func
 

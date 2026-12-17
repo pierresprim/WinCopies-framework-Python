@@ -24,7 +24,7 @@ from WinCopies.Collections.Extensions import (ICollectionMonitors,
                                               Sequence, MutableSequence,
                                               GetViewString, AreTuplesEqual, GetTupleHash,
                                               CreateImmutableTuple, CreateImmutableEquatableTuple)
-from WinCopies.Collections.Extensions.Collection import (IImmutableProjectionProvider, IImmutableEquatableProjectionProvider,
+from WinCopies.Collections.Extensions.Collection import (IImmutableProjectionProvider, IImmutableEquatableProjectionsProvider,
                                                          IImmutableProjection, IImmutableEquatableProjections,
                                                          IManagedCollectionAbstract, IManagedCollectionBase, IManagedCollection, IMutableTupleCollection,
                                                          TupleAbstract, TupleBase, ArrayAbstractAbstract, MutableTupleBase, EquatableTupleBase,
@@ -545,7 +545,7 @@ class RotatableTuple[T](RotatableBase[T, ITuple[T]], MutableTupleBase[T], IImmut
     @final
     def ToImmutable(self) -> ImmutableTuple[T]: return self._GetImmutableProjection().GetImmutable(self) if self._GetContainer().IsImmutable() else CreateImmutableTuple(self)
 
-class CircularEquatableTuple[T: EquatableProtocol](CircularBase[T, IEquatableTuple[T]], EquatableTuple[T], ICircularEquatableTuple[T], IImmutableEquatableProjectionProvider[T], IGenericConstraintImplementation[IEquatableTuple[T]]):
+class CircularEquatableTuple[T: EquatableProtocol](CircularBase[T, IEquatableTuple[T]], EquatableTuple[T], ICircularEquatableTuple[T], IImmutableEquatableProjectionsProvider[T], IGenericConstraintImplementation[IEquatableTuple[T]]):
     def __init__(self, items: IEquatableTuple[T], start: int) -> None:
         super().__init__(items, start)
 
@@ -570,7 +570,7 @@ class CircularEquatableTuple[T: EquatableProtocol](CircularBase[T, IEquatableTup
     def ToImmutable(self) -> ImmutableTuple[T]: return self._GetImmutableProjection().GetImmutable(self) if self._GetContainer().IsImmutable() else CreateImmutableTuple(self)
     @final
     def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._GetImmutableProjection().GetImmutableEquatable(self) if self._GetContainer().IsImmutable() else CreateImmutableEquatableTuple(self)
-class RotatableEquatableTuple[T: EquatableProtocol](RotatableBase[T, IEquatableTuple[T]], EquatableTupleBase[T], IRotatableEquatableTuple[T], IImmutableEquatableProjectionProvider[T], IGenericConstraintImplementation[IEquatableTuple[T]]):
+class RotatableEquatableTuple[T: EquatableProtocol](RotatableBase[T, IEquatableTuple[T]], EquatableTupleBase[T], IRotatableEquatableTuple[T], IImmutableEquatableProjectionsProvider[T], IGenericConstraintImplementation[IEquatableTuple[T]]):
     def __init__(self, items: ICircularEquatableTuple[T], start: int) -> None:
         super().__init__(items, start)
         
@@ -603,7 +603,7 @@ class RotatableEquatableTuple[T: EquatableProtocol](RotatableBase[T, IEquatableT
     @final
     def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._GetImmutableProjection().GetImmutableEquatable(self) if self._GetContainer().IsImmutable() else CreateImmutableEquatableTuple(self)
 
-class CircularHashableTuple[T: HashableProtocol](_ReadOnlyCircularBase[T, IHashableTuple[T]], HashableTuple[T], ICircularHashableTuple[T], IImmutableEquatableProjectionProvider[T], IGenericConstraintImplementation[IHashableTuple[T]]):
+class CircularHashableTuple[T: HashableProtocol](_ReadOnlyCircularBase[T, IHashableTuple[T]], HashableTuple[T], ICircularHashableTuple[T], IImmutableEquatableProjectionsProvider[T], IGenericConstraintImplementation[IHashableTuple[T]]):
     def __init__(self, items: IHashableTuple[T], start: int) -> None:
         super().__init__(items, start)
 

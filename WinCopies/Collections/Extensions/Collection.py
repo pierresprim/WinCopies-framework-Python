@@ -790,7 +790,7 @@ class IImmutableProjectionProvider[T](IImmutableProjectionProviderBase[IImmutabl
 
     @final
     def _CreateImmutableProjectionOverride(self) -> IImmutableProjection[T]: return ImmutableProjection[T]()
-class IImmutableEquatableProjectionProvider[T](IImmutableProjectionProviderBase[IImmutableEquatableProjections[T]]):
+class IImmutableEquatableProjectionsProvider[T](IImmutableProjectionProviderBase[IImmutableEquatableProjections[T]]):
     """
     Provides the monitor of an equatable collection, an ImmutableEquatableProjections, which keeps the plain and the equatable forms of immutable tuple.
     """
@@ -799,7 +799,7 @@ class IImmutableEquatableProjectionProvider[T](IImmutableProjectionProviderBase[
     @final
     def _CreateImmutableProjectionOverride(self) -> IImmutableEquatableProjections[T]: return ImmutableEquatableProjections[T]()
 
-class IImmutableSortedProjectionProvider[T: SupportsEqualityAndRichComparison](IImmutableProjectionProviderBase[IImmutableSortedProjections[T]]):
+class IImmutableSortedProjectionsProvider[T: SupportsEqualityAndRichComparison](IImmutableProjectionProviderBase[IImmutableSortedProjections[T]]):
     """
     Provides the monitor of a sorted collection, an ImmutableSortedProjections, which keeps the plain and the sorted forms of immutable tuple, and creates the sorted one through the function that the collection gives.
     """
