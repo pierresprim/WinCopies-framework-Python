@@ -1,3 +1,13 @@
+"""
+Weak references and finalizers.
+
+The types of this module hold an object weakly, so that they do not keep it alive.
+
+- Finalizer runs an action when its object dies, unless it was removed before. WeakReferenceFinalizer also gives its object while it is alive, until it is removed, and DisposableFinalizer invalidates or disposes it on an explicit request.
+- DisposableReference holds its object without a callback, so that nothing runs when the object dies, and invalidates or disposes it on an explicit request only.
+- The registers that CreateWeakReferenceRegister and CreateDisposableReferenceRegister return give a weak reference to an object, which a structure stores, and receive the node under which the structure stores it. The reference invalidates or disposes its object on an explicit request. The first register removes the node when the object dies, through a finalizer; the second sets none, and the structure drops the node itself once it finds the object dead.
+- UpdatableWeakReference holds an object without a callback, and can be given another object, or none, at any time.
+"""
 from __future__ import annotations
 
 from abc import abstractmethod
