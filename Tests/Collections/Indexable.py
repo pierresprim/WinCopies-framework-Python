@@ -25,7 +25,7 @@ import WinCopies.Collections.Abstraction.Mapping.Extensions as MappingExtensions
 import WinCopies.Collections.Extensions as Extensions
 import WinCopies.Collections.Extensions.Collection as ExtensionsCollection
 import WinCopies.Collections.Util as Util
-import WinCopies.Typing.Object as TypingObject
+import WinCopies.Typing.Weak as TypingWeak
 
 from WinCopies.Collections import ReadOnlyArray
 from WinCopies.Collections.Abstraction.Collection import Tuple, EquatableTuple, List, SortedList, CreateTuple, CreateEquatableTuple, CreateHashableTuple, CreateArray, CreateArrayList, CreateList, CreateSizedList, CreateSortedList
@@ -1329,7 +1329,7 @@ class TestTheseBenchesCanFail(unittest.TestCase):
 
         def strong(item: Any) -> Function[Any]: return lambda: item
 
-        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_projection_that_nobody_holds_is_not_kept",), mock.patch.object(TypingObject, "ref", strong))
+        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_projection_that_nobody_holds_is_not_kept",), mock.patch.object(TypingWeak, "ref", strong))
     def test_the_strong_bench_falls_when_a_tuple_immutable_in_fact_keeps_no_copy(self) -> None:
         """As at 1f2404a9 for a tuple over a tuple: IsImmutable of the abstractors is rebuilt to answer False, so that
         they copy at each call. The hashable tuple, which keeps its copies whatever it answers, is left as it is."""
