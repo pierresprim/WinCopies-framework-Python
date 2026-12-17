@@ -628,7 +628,7 @@ class _ArrayCollectionValueIterator[T](Abstract, Iterator[T]):
         super().__init__()
 
         self.__values: IArray[IStruct[T]] = values
-        self.__current: int = -1
+        self.__current: int = 0
 
     def __iter__(self) -> Iterator[T]: return self
 
@@ -636,9 +636,7 @@ class _ArrayCollectionValueIterator[T](Abstract, Iterator[T]):
         current: int = self.__current
 
         if current < self.__values.GetCount():
-            current += 1
-
-            self.__current = current
+            self.__current = current + 1
 
             return self.__values.GetAt(current).GetValue()
 
