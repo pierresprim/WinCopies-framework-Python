@@ -31,32 +31,32 @@ def GetEnumerator(stream: ITextStreamReader, events: Events) -> IEnumerator[IKey
 def GetEnumerable(stream: ITextStreamReader, events: Events) -> IEnumerable[IKeyValuePair[Element, Events]]:
     return IteratorProvider[IKeyValuePair[Element, Events]](lambda: GetGenerator(stream, events))
 
-class Reader(TextDataReader[Element]):
-    class _Enumerable(RecursivelyIteratorProvider[Element]):
-        class _GeneratorProvider(ManagedGeneratorProvider[Element]):
-            def __init__(self) -> None: super().__init__()
-            
-            def DisposeItem(self, item: Element) -> None: item.clear()
-        
-        def __init__(self, stream: IStreamReader[str]) -> None:
-            super().__init__()
-
-            self.__stream: IStreamReader[str] = stream
-        
-        @final
-        def _GetStream(self) -> IStreamReader[str]:
-            return self.__stream
-        
-        @final
-        def _GetGeneratorProvider(self) -> IGeneratorProvider[Element]:
-            return Reader._Enumerable._GeneratorProvider()
-        
-        @final
-        def _GetItemsIterator(self, events: Events) -> Generator[IKeyValuePair[Element, Events]]:
-            return GetGenerator(self._GetStream(), events)
+class _GeneratorProvider(ManagedGeneratorProvider[Element]):
+    def __init__(self) -> None: super().__init__()
     
+    def DisposeItem(self, item: Element) -> None: item.clear()
+
+class _Enumerable(RecursivelyIteratorProvider[Element]):
+    def __init__(self, stream: IStreamReader[str]) -> None:
+        super().__init__()
+
+        self.__stream: IStreamReader[str] = stream
+    
+    @final
+    def _GetStream(self) -> IStreamReader[str]:
+        return self.__stream
+    
+    @final
+    def _GetGeneratorProvider(self) -> IGeneratorProvider[Element]:
+        return _GeneratorProvider()
+    
+    @final
+    def _GetItemsIterator(self, events: Events) -> Generator[IKeyValuePair[Element, Events]]:
+        return GetGenerator(self._GetStream(), events)
+
+class Reader(TextDataReader[Element]):
     def __init__(self, stream: ITextStreamReader) -> None: super().__init__(stream)
     
     @final
     def _Parse(self, stream: IStreamReader[str]) -> IRecursivelyScannable[Element]:
-        return Reader._Enumerable(stream)
+        return _Enumerable(stream)

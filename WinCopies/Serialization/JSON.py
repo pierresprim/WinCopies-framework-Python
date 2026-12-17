@@ -680,28 +680,28 @@ def GetEnumerator(stream: IStreamReader[bytes], events: Events) -> IEnumerator[I
 def GetEnumerable(stream: IStreamReader[bytes], events: Events) -> IEnumerable[IKeyValuePair[INode, Events]]:
     return IteratorProvider[IKeyValuePair[INode, Events]](lambda: GetGenerator(stream, events))
 
-class Reader(BinaryDataReader[INode]):
-    class _Enumerable(RecursivelyIteratorProvider[INode]):
-        class _GeneratorProvider(ObjectGeneratorProvider[INode]):
-            def __init__(self) -> None: super().__init__()
-            
-            def DisposeItem(self, item: INode) -> None: item.Dispose()
-        
-        def __init__(self, stream: IStreamReader[bytes]) -> None:
-            super().__init__()
-
-            self.__stream: IStreamReader[bytes] = stream
-        
-        @final
-        def _GetGeneratorProvider(self) -> IGeneratorProvider[INode]:
-            return Reader._Enumerable._GeneratorProvider()
-        
-        @final
-        def _GetItemsIterator(self, events: Events) -> Generator[IKeyValuePair[INode, Events]]:
-            return GetGenerator(self.__stream, events)
+class _GeneratorProvider(ObjectGeneratorProvider[INode]):
+    def __init__(self) -> None: super().__init__()
     
+    def DisposeItem(self, item: INode) -> None: item.Dispose()
+
+class _Enumerable(RecursivelyIteratorProvider[INode]):
+    def __init__(self, stream: IStreamReader[bytes]) -> None:
+        super().__init__()
+
+        self.__stream: IStreamReader[bytes] = stream
+    
+    @final
+    def _GetGeneratorProvider(self) -> IGeneratorProvider[INode]:
+        return _GeneratorProvider()
+    
+    @final
+    def _GetItemsIterator(self, events: Events) -> Generator[IKeyValuePair[INode, Events]]:
+        return GetGenerator(self.__stream, events)
+
+class Reader(BinaryDataReader[INode]):
     def __init__(self, stream: IBinaryStreamReader) -> None: super().__init__(stream)
     
     @final
     def _Parse(self, stream: IStreamReader[bytes]) -> IRecursivelyScannable[INode]:
-        return Reader._Enumerable(stream)
+        return _Enumerable(stream)
