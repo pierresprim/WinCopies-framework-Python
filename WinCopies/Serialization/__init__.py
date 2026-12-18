@@ -30,7 +30,14 @@ class DataReader[TItem, TData](Abstract, IDataReader[TItem]):
     def TryParse(self) -> IRecursivelyScannable[TItem]|None:
         stream: IStreamReader[TData] = self._GetStream()
 
-        return self._Parse(stream) if stream.IsOpen() or stream.TryOpen() else None
+        return self._Parse(stream) if stream.TryOpen() is not None else None
+    @final
+    def Parse(self) -> IRecursivelyScannable[TItem]:
+        stream: IStreamReader[TData] = self._GetStream()
+        
+        stream.Open()
+        
+        return self._Parse(stream)
 
 class TextDataReader[T](DataReader[T, str]):
     def __init__(self, stream: ITextStreamReader) -> None: super().__init__(stream)

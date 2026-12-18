@@ -12,7 +12,7 @@ from enum import Enum, Flag, auto
 from io import SEEK_SET, SEEK_CUR, SEEK_END, IOBase, TextIOBase, BufferedIOBase, StringIO
 from os import remove, path
 from types import TracebackType
-from typing import cast, final
+from typing import cast, final, NoReturn
 
 from WinCopies import IInterface, IDisposableBase, IDisposable, IStringable, Abstract
 from WinCopies.String import StringifyIfNone
@@ -20,6 +20,19 @@ from WinCopies.Typing.Delegate import Function, Predicate, Method, IFunction, Va
 from WinCopies.Typing.Enum import IntEnum, StrEnum
 from WinCopies.Typing.Generic import IGenericConstraint
 from WinCopies.Typing.Reflection.Enum import TryGetFieldFromName, TryGetFieldFromValue, TryGetValueFromName
+
+def _GetStreamError(msg: str) -> IOError:
+    return IOError(f"The stream is not {msg}.")
+
+def GetNotReadableStreamError() -> IOError:
+    return _GetStreamError("readable")
+def ThrowNotReadableStreamError() -> NoReturn:
+    raise GetNotReadableStreamError()
+
+def GetNotWritableStreamError() -> IOError:
+    return _GetStreamError("writable")
+def ThrowNotWritableStreamError() -> NoReturn:
+    raise GetNotWritableStreamError()
 
 class FileModeNames(StrEnum):
     Read = 'r'
@@ -287,6 +300,15 @@ class IBinaryStreamWriter(IBinaryWriter, IStreamWriter[Buffer]):
     def AsWriter(self) -> BufferedIOBase:
         ...
 
+def _AsStreamReader[T: ITextStreamReader|TextIOBase](reader: T|None) -> T:
+    if reader is None: ThrowNotReadableStreamError()
+
+    return reader
+def _AsStreamWriter[T: ITextStreamWriter|TextIOBase](writer: T|None) -> T:
+    if writer is None: ThrowNotWritableStreamError()
+
+    return writer
+
 class ITextStream(IDataStream[str], ITextReader, ITextWriter):
     def __init__(self) -> None: super().__init__()
     
@@ -303,6 +325,20 @@ class ITextStream(IDataStream[str], ITextReader, ITextWriter):
     @abstractmethod
     def TryAsWriter(self) -> TextIOBase|None:
         ...
+    
+    @final
+    def AsStreamReader(self) -> ITextStreamReader:
+        return _AsStreamReader(self.TryAsStreamReader())
+    @final
+    def AsStreamWriter(self) -> ITextStreamWriter:
+        return _AsStreamWriter(self.TryAsStreamWriter())
+    
+    @final
+    def AsReader(self) -> TextIOBase:
+        return _AsStreamReader(self.TryAsReader())
+    @final
+    def AsWriter(self) -> TextIOBase:
+        return _AsStreamWriter(self.TryAsWriter())
 class IBinaryStream(IDataStreamAbstract[Buffer, bytes], IBinaryReader, IBinaryWriter):
     def __init__(self) -> None: super().__init__()
     
@@ -1278,7 +1314,9 @@ class FileStreamBase[TStream: IOBase, TIn, TOut](FileBase[TIn, TOut], ISeekableS
     
     @final
     def OpenFile(self, fileMode: FileMode) -> bool:
-        if not self.IsOpen(): self.__stream = self._Open(self.GetPath(), fileMode.ToString(self.GetOpenType()))
+        if self.IsOpen(): return False
+        
+        self.__stream = self._Open(self.GetPath(), fileMode.ToString(self.GetOpenType()))
 
         return True
     
@@ -1488,6 +1526,8 @@ class MemoryTextStream(Abstract, IMemoryTextStream, ISeekableStreamBase[StringIO
     
     @final
     def Open(self) -> bool:
+        if self.IsOpen(): return False
+        
         self.__stream = StringIO(newline='')
 
         return True
