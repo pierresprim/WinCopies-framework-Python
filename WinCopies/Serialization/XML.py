@@ -11,11 +11,11 @@ from WinCopies.Collections.Util import MakeSequence
 from WinCopies.IO.Stream import IStreamReader, ITextStreamReader
 from WinCopies.Serialization import TextDataReader
 from WinCopies.Typing.Pairing import IKeyValuePair, CreateDualResult
-from WinCopies.Typing.Reflection.Enum import EnumerateFieldValues, TryConvertFromString
+from WinCopies.Typing.Reflection.Enum import TryConvertFromString
 
 def GetGenerator(stream: IStreamReader[str], events: Events) -> Generator[IKeyValuePair[Element, Events]]:
     def getEventNames() -> Generator[Literal["start"]|Literal["end"]]:
-        for event in EnumerateFieldValues(events):
+        for event in events:
             match event:
                 case Events.Start: yield "start"
                 case Events.End: yield "end"
