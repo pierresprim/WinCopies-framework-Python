@@ -169,9 +169,25 @@ class IStream(IDisposable):
 
     @abstractmethod
     def Open(self) -> bool:
+        """
+        Opens this stream, if it is not open yet.
+
+        Returns:
+            - True: this stream was opened.
+            - False: this stream was already open, and is left as it is.
+
+        Raises:
+            IOError: If this stream cannot be opened."""
         ...
     @abstractmethod
     def TryOpen(self) -> bool|None:
+        """
+        Opens this stream, if it is not open yet, as Open does, without raising if it cannot be opened.
+
+        Returns:
+            - True: this stream was opened.
+            - False: this stream was already open, and is left as it is.
+            - None: this stream cannot be opened."""
         ...
 
     @abstractmethod
@@ -412,9 +428,31 @@ class IFile(IStream):
     
     @abstractmethod
     def OpenFile(self, fileMode: FileMode) -> bool:
+        """
+        Opens this file in the given mode, if it is not open yet.
+
+        Args:
+            fileMode: The mode in which to open this file.
+
+        Returns:
+            - True: this file was opened.
+            - False: this file was already open, and is left as it is, whatever its mode.
+
+        Raises:
+            IOError: If this file cannot be opened in the given mode."""
         ...
     @abstractmethod
     def TryOpenFile(self, fileMode: FileMode) -> bool|None:
+        """
+        Opens this file in the given mode, if it is not open yet, as OpenFile does, without raising if it cannot be opened.
+
+        Args:
+            fileMode: The mode in which to open this file.
+
+        Returns:
+            - True: this file was opened.
+            - False: this file was already open, and is left as it is, whatever its mode.
+            - None: this file cannot be opened in the given mode."""
         ...
 
     @abstractmethod
