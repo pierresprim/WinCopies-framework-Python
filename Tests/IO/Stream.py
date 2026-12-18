@@ -1,10 +1,10 @@
 """
 Unit tests for the streams of WinCopies.IO.Stream: the contract of their opening, and the views that they give.
 
-The opening follows the contract written in the docstrings of IStream and IFile (IO 0 §3): Open answers
+The opening follows the contract written in the docstrings of IStream and IFile (IO 0.1 §3): Open answers
 True when it opens the stream, False when the stream was already open, which it leaves as it is, and raises
 IOError when it cannot open it; TryOpen answers None instead of raising. The views are asked only once their
-stream is open: asked before, they stay None (D-154, IO 0 §4), which these benches do not freeze.
+stream is open: asked before, they stay None (D-154, IO 0.1 §4), which these benches do not freeze.
 """
 
 import os
@@ -63,12 +63,12 @@ class _Files(unittest.TestCase):
         return path
 
 class TestAStreamOpensAsItsContractSays(_Files):
-    """The contract of the opening (IO 0 §3), on the files, on the memory stream, and through the views,
+    """The contract of the opening (IO 0.1 §3), on the files, on the memory stream, and through the views,
     which delegate their opening to their stream.
 
     Until 53456a20, OpenFile answered True on a file that was already open, and the Open of MemoryTextStream
     replaced its StringIO with an empty one, without closing the first, and answered True. TryParse, which
-    calls TryOpen on a stream that may be open, then emptied the memory stream that it was given (IO 0 §2)."""
+    calls TryOpen on a stream that may be open, then emptied the memory stream that it was given (IO 0.1 §2)."""
 
     def test_a_file_opens_once_and_is_then_left_as_it_is(self) -> None:
         for fileType, content, read in ((TextFile, "abc", "abc"), (BinaryFile, "abc", b"abc")):

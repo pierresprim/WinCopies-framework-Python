@@ -68,7 +68,7 @@ class TestTheGeneratorGivesTheEventsAskedFor(unittest.TestCase):
 
     Until 3241833c, it gave nothing: getEventNames compared the integer values that EnumerateFieldValues
     gives with the members of Events, which a Flag never equals, so that iterparse was given no event to
-    report (IO 0 §4)."""
+    report (IO 0.1 §4)."""
 
     def test_each_event_asked_for_is_given_in_the_order_of_the_document(self) -> None:
         cases: tuple[tuple[Events, tuple[_EventName, ...]], ...] = ((Events.Start, ("start",)), (Events.End, ("end",)), (Events.Start | Events.End, ("start", "end")))
@@ -91,7 +91,7 @@ class TestAReaderParsesItsStream(unittest.TestCase):
 
     Until 53456a20, DataReader did not implement Parse, which IDataReader declares: the call ran the body of
     the abstract method, and gave None. TryParse opens the stream that it is given through TryOpen, which
-    answers False on an open stream: the memory stream that answered True emptied itself (IO 0 §2)."""
+    answers False on an open stream: the memory stream that answered True emptied itself (IO 0.1 §2)."""
 
     def setUp(self) -> None:
         directory: tempfile.TemporaryDirectory[str] = tempfile.TemporaryDirectory()
