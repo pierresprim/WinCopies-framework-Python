@@ -17,7 +17,7 @@ from WinCopies.Collections.Extensions.Collection import (IManagedCollection,
                                                          TupleAbstractBase as _TupleAbstractBase, TupleAbstract as _TupleAbstract, TupleBase as _TupleBase,
                                                          Tuple as _Tuple, EquatableTuple as _EquatableTuple, HashableTuple as _HashableTuple,
                                                          ArrayAbstractBase as _ArrayAbstractBase, ArrayAbstract as _ArrayAbstract, ArrayBase as _ArrayBase, ArrayAbstractAbstract as _ArrayAbstractAbstract,
-                                                         Array as _Array, ArrayCollection as _ArrayCollection,
+                                                         Array as _Array, ArrayCollection as _ArrayCollectionBase,
                                                          List as _List, SortedList as _SortedList)
 from WinCopies.Collections.Extensions.Core import (ITuple, IEquatableTuple, IHashableTuple,
                                                    IArray,
@@ -40,7 +40,7 @@ from WinCopies.Collections.Util import (ThrowCapacityError, FindIndex, FindLastI
                                         ExtendAt)
 from WinCopies.Delegates import GetEqualityComparison
 from WinCopies.Typing.Comparison import EquatableProtocol, HashableProtocol
-from WinCopies.Typing.Delegate import Action, Function, Method, Converter, EqualityComparison, IndexedValueAction, IFunction, IStruct, Handle
+from WinCopies.Typing.Delegate import Action, Function, Method, Converter, EqualityComparison, IndexedValueAction, IFunction, IStruct, Struct, Handle
 from WinCopies.Typing.Generic import GenericConstraint, GenericSpecializedConstraint, IGenericConstraintImplementation, IGenericSpecializedConstraintImplementation
 from WinCopies.Typing.Pairing import DualValueBool
 from WinCopies.Typing.Protocols import SupportsEqualityAndRichComparison
@@ -670,7 +670,9 @@ class _ArrayCollectionValueIterable[T](Abstract, Iterable[T]):
 
     def __iter__(self) -> Iterator[T]: return _ArrayCollectionValueIterator[T](self.__values)
 
-class ArrayCollection[T](Sequence[T], _ArrayCollection[T], IArray[T], _IStringableTuple[T], IManagedCollection[T], IImmutableProjectionProvider[T]):
+def _CreateArray[TItem, TStruct](items: Iterable[TItem], selector: Converter[TItem, TStruct]) -> IArray[TStruct]: return CreateArray(Select(items, selector))
+
+class _ArrayCollection[T](Sequence[T], _ArrayCollectionBase[T], IArray[T], _IStringableTuple[T], IManagedCollection[T], IImmutableProjectionProvider[T]):
     def __init__(self, array: IArray[IStruct[T]]) -> None:
         def updateReversed(func: IFunction[IArray[T]]) -> None: self.__reversed = func
         def updateReadOnly(func: IFunction[ITuple[T]]) -> None: self.__readOnly = func
@@ -680,8 +682,6 @@ class ArrayCollection[T](Sequence[T], _ArrayCollection[T], IArray[T], _IStringab
         super().__init__()
 
         self.__array: IArray[IStruct[T]] = array
-
-        self._RegisterObject(array)
 
         self.__reversed: IFunction[IArray[T]] = self._GetReversedUpdater(updateReversed) # type: ignore[no-redef]
         self.__readOnly: IFunction[ITuple[T]] = self._CreateReadOnlyUpdater(updateReadOnly) # type: ignore[no-redef]
@@ -728,7 +728,7 @@ class ArrayCollection[T](Sequence[T], _ArrayCollection[T], IArray[T], _IStringab
     @final
     def GetMutability(self) -> Mutability: return Mutability.FixedSize
     @final
-    def TryGetSourceMutability(self) -> Mutability: return self._GetItems().GetSourceMutability()
+    def TryGetSourceMutability(self) -> None: return None
     
     @final
     def GetCount(self) -> int: return self._GetItems().GetCount()
@@ -748,7 +748,7 @@ class ArrayCollection[T](Sequence[T], _ArrayCollection[T], IArray[T], _IStringab
         self._GetItems()._SwapDefault(x, y)
     
     @final
-    def SliceAt(self, key: slice) -> IArray[T]: return ArrayCollection[T](CreateArray(Select(self._GetItems().SliceAt(key).AsIterable(), lambda item: item.Copy())))
+    def SliceAt(self, key: slice) -> IArray[T]: return _ArrayCollection[T](_CreateArray(self._GetItems().SliceAt(key).AsIterable(), lambda item: item.Copy()))
     
     @final
     def TryGetEnumerator(self) -> IEnumerator[T]: return self._GetEnumeratorMonitor().CreateEnumerator(self)
@@ -775,9 +775,11 @@ class ArrayCollection[T](Sequence[T], _ArrayCollection[T], IArray[T], _IStringab
     
     @final
     def __getitem__(self, index: SupportsIndex|slice) -> T|_Sequence[T]: return self.GetAt(GetSequenceIndex(index, self.GetCount())) if isinstance(index, SupportsIndex) else self.SliceAt(index).AsSequence()
+class ArrayCollection[T](_ArrayCollection[T]):
+    def __init__(self, items: Iterable[T]) -> None: super().__init__(_CreateArray(items, Struct))
 
-class ArrayList[T](ArrayCollection[T]):
-    def __init__(self, length: int, func: IFunction[T]) -> None: super().__init__(Array[IStruct[T]]((Select(range(length), lambda _: Handle[T](func)))))
+class ArrayList[T](_ArrayCollection[T]):
+    def __init__(self, length: int, func: IFunction[T]) -> None: super().__init__(_CreateArray(range(length), lambda _: Handle[T](func)))
 
 class SortedList[T: SupportsEqualityAndRichComparison](ListAbstractBase[T, ISortedList[T]], _Sequence[T], _SortedList[T], IImmutableSortedProjectionsProvider[T], IGenericSpecializedConstraintImplementation[_Sequence[T], _MutableSequence[T]]):
     def __init__(self, items: Iterable[T]|None = None) -> None:
@@ -852,6 +854,8 @@ class SortedList[T: SupportsEqualityAndRichComparison](ListAbstractBase[T, ISort
     
     @final
     def __getitem__(self, index: SupportsIndex|slice) -> T|_Sequence[T]: return self._GetInnerContainer()[int(index) if isinstance(index, SupportsIndex) else index]
+
+type ValueArray[T] = _ArrayCollection[T]
 
 def CreateTuple[T](items: _Sequence[T]|Iterable[T]) -> ITuple[T]:
     return Tuple[T](items)

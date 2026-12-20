@@ -43,7 +43,7 @@ import WinCopies.Collections.Extensions.Util as CollectionUtil
 
 from WinCopies.Collections import ReadOnlyArray
 from WinCopies.Collections.Abstract.Collection import (Tuple as ConvertingTuple, EquatableTuple as ConvertingEquatableTuple, HashableTuple as ConvertingHashableTuple,
-                                                      List as ConvertingList)
+                                                       List as ConvertingList)
 from WinCopies.Collections.Abstraction.Collection import (Tuple, EquatableTuple, HashableTuple,
                                                           Array, ArrayList, ArrayCollection, SizedArray,
                                                           List, SortedList,
