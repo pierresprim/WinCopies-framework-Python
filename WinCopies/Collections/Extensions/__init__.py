@@ -12,7 +12,7 @@ from WinCopies.Collections.Core import (Mutability, ICountable, IContainer,
                                         ICountableCollection, IReadOnlyCountableList,
                                         IEquatableTuple as IEquatableTupleBase, IHashableTuple as IHashableTupleBase,
                                         IArray as IArrayAbstract,
-                                        IListBase as IListAbstractBase,
+                                        IListAbstract, IListBase as IListAbstractBase,
                                         ISortedTuple as ISortedTupleBase, ISortedList as ISortedListBase,
                                         ICountableList as ICountableListBase)
 from WinCopies.Collections.Core.Buffering import (ITuple as _ITuple,  IList as _IList,
@@ -23,7 +23,7 @@ from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumer
 from WinCopies.Collections.Enumeration.Resumable import IResumableCountableEnumerable, IResumableEnumerator
 from WinCopies.Collections.Loop import DoForEachAndFirst, AreEquals
 from WinCopies.Collections.Registry.Collection.Indexable import IResumableEnumeratorMonitor, ICollectionMonitors as _ICollectionMonitors
-from WinCopies.Collections.Util import CreateSequence, CreateTuple, GetSequenceIndex, FindIndex, FindLastIndex, TryBisect, TryBisectWithKey
+from WinCopies.Collections.Util import CreateSequence, CreateTuple, GetSequenceIndex, GetSequenceInsertionIndex, FindIndex, FindLastIndex, TryBisect, TryBisectWithKey
 
 from WinCopies.IO.Stream import IMemoryTextStream, MemoryTextStream
 
@@ -143,7 +143,7 @@ class Sequence[T](ReadOnlySequence[T], ISequence[T]):
     
     @final
     def AsSequence(self) -> _Sequence[T]: return self
-class MutableSequence[T](_MutableSequence[T], Sequence[T], _IMutableSequence[T]):
+class MutableSequence[T](_MutableSequence[T], Sequence[T], _IMutableSequence[T], IListAbstract[T]):
     def __init__(self) -> None: super().__init__()
 
     @final
@@ -152,6 +152,9 @@ class MutableSequence[T](_MutableSequence[T], Sequence[T], _IMutableSequence[T])
     
     @final
     def AsMutableSequence(self) -> _MutableSequence[T]: return self
+
+    @final
+    def insert(self, index: int, value: T) -> None: self.Insert(GetSequenceInsertionIndex(index, self.GetCount()), value)
 
     @final
     def pop(self, index: int = -1) -> T:

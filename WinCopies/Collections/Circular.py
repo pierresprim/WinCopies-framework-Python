@@ -33,7 +33,7 @@ from WinCopies.Collections.Extensions.Collection import (IImmutableProjectionPro
                                                          Array, List)
 from WinCopies.Collections.Linked.Singly import IReadOnlyCountableEnumerableQueue, IReadOnlyCountableEnumerableStack, ICountableEnumerableQueue, ICountableEnumerableStack
 from WinCopies.Collections.Range import GetItems, SetItems, RemoveItems
-from WinCopies.Collections.Util import GetSequenceInsertionIndex, ThrowIndexError
+from WinCopies.Collections.Util import ThrowIndexError
 from WinCopies.Typing import INullable
 from WinCopies.Typing.Comparison import EquatableProtocol, HashableProtocol
 from WinCopies.Typing.Delegate import Method, Predicate, Converter, EqualityComparison, IndexedValueAction, IndexedValueFunction, IndexedValueComparison, IFunction
@@ -318,7 +318,6 @@ class _CircularList[T](_CircularTupleAbstract[T, IRotatableList[T], IList[T]], M
 
     def _Reverse(self) -> None: self._GetContainer().AsMutableSequence().reverse()
 
-    @final
     def GetMutability(self) -> Mutability: return self._GetInnerContainer().GetMutability()
 
     def CanSetRange(self, indices: ICountableEnumerable[int], items: ICountableEnumerable[T], throwOnError: bool = False) -> bool: return self._GetContainer().CanSetRange(indices, items, throwOnError)
@@ -339,8 +338,6 @@ class _CircularList[T](_CircularTupleAbstract[T, IRotatableList[T], IList[T]], M
 
     def AsImmutable(self) -> ITuple[T]: return self._GetContainer().AsImmutable()
     def ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable()
-
-    def insert(self, index: int, value: T) -> None: self._GetContainer()
     
     @overload
     def __getitem__(self, index: SupportsIndex) -> T: ...
@@ -845,9 +842,6 @@ class _CircularListBase[T](List[T], MutableSequence[T], ICircularList[T], IImmut
 
     @final
     def ToImmutable(self) -> ImmutableTuple[T]: return self._GetImmutableProjection().GetImmutable(self.AsSequence())
-    
-    @final
-    def insert(self, index: int, value: T) -> None: self.Insert(GetSequenceInsertionIndex(index, self.GetCount()), value)
     
     @overload
     def __getitem__(self, index: SupportsIndex) -> T: ...

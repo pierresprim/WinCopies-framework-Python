@@ -36,7 +36,7 @@ from WinCopies.Collections.Registry.Collection import ICollection as _ICollectio
 from WinCopies.Collections.Registry.Collection.Indexable import IResumableEnumeratorMonitor, ICollectionRegistries as _ICollectionRegistries, MonitorsBase, CollectionRegistriesBase, IResumableEnumeratorRegistry
 from WinCopies.Collections.Iteration.Extensions import Reverse
 from WinCopies.Collections.ObjectModel import ReadOnlyCollection, ReadOnlyEquatableCollection, SortedCollection as SortedCollectionBase, FixedSizeCollection
-from WinCopies.Collections.Util import FindIndex, FindLastIndex, ReverseIndexFromLast, ReverseFoundIndex, GetSequenceIndex, GetSequenceInsertionIndex
+from WinCopies.Collections.Util import FindIndex, FindLastIndex, ReverseIndexFromLast, ReverseFoundIndex, GetSequenceIndex
 
 from WinCopies.Typing import INullable, GetNullable, GetNullValue
 from WinCopies.Typing.Comparison import INotHashableValue, EquatableProtocol, HashableProtocol
@@ -1722,9 +1722,6 @@ class ReversedListAbstract[TItem, TListIn, TListOut](ReversedCollectionBase[TIte
     
     @final
     def _RemoveRange(self, index: int, count: int) -> None: self._GetContainerAsList().RemoveRange(self.ReverseRangeStartIndex(index, count), count)
-    
-    @final
-    def insert(self, index: int, value: TItem) -> None: self.Insert(GetSequenceInsertionIndex(index, self.GetCount()), value)
 
     @overload
     def __setitem__(self, index: SupportsIndex, value: TItem) -> None: ...

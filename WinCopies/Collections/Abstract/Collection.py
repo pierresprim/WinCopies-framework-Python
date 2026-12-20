@@ -671,9 +671,6 @@ class List[TIn, TOut](ArrayAbstract[TIn, TOut, IList[TIn]], CollectionBase[TOut]
     @final
     def Clear(self) -> None: self._GetContainer().Clear()
     
-    @final
-    def insert(self, index: int, value: TOut) -> None: self._Write(self._GetContainer().AsMutableSequence().insert, index, value)
-    
     @overload
     def __getitem__(self, index: SupportsIndex) -> TOut: ...
     @overload

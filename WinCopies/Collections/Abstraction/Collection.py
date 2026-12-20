@@ -36,7 +36,7 @@ from WinCopies.Collections.Iteration import Select
 from WinCopies.Collections.Iteration.Enumeration import Contains
 from WinCopies.Collections.Range import GetItems, SetItems, RemoveItems
 from WinCopies.Collections.Loop import IterateFromAllItems
-from WinCopies.Collections.Util import (ThrowCapacityError, FindIndex, FindLastIndex, Move, GetSequenceIndex, GetSequenceInsertionIndex,
+from WinCopies.Collections.Util import (ThrowCapacityError, FindIndex, FindLastIndex, Move, GetSequenceIndex,
                                         CreateTuple as CreateImmutableSequence, CreateList as CreateMutableSequence,
                                         TryBisect, TryBisectWithKey, TryInsert,
                                         ExtendAt)
@@ -200,14 +200,14 @@ class HashableTuple[T: HashableProtocol](TupleBase[T, ReadOnlyArray[T]], _Hashab
     def ToImmutable(self) -> ImmutableTuple[T]:
         immutable: ImmutableTuple[T]|None = self.__immutable
 
-        if immutable is None: self.__immutable = immutable = CreateImmutableTuple(self._GetContainer())
+        if immutable is None: self.__immutable = (immutable := CreateImmutableTuple(self._GetContainer()))
         
         return immutable
     @final
     def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]:
         immutable: ImmutableEquatableTuple[T]|None = self.__immutableEquatable
 
-        if immutable is None: self.__immutableEquatable = immutable = CreateImmutableEquatableTuple(self._GetContainer())
+        if immutable is None: self.__immutableEquatable = (immutable := CreateImmutableEquatableTuple(self._GetContainer()))
         
         return immutable
 
@@ -441,9 +441,6 @@ class ListBase[T](ListAbstract[T], ArrayBaseAbstract[T, _MutableSequence[T], ILi
 
     @final
     def AsReadOnly(self) -> ITuple[T]: return self.__readOnly.GetValue()
-    
-    @final
-    def insert(self, index: int, value: T) -> None: self.Insert(GetSequenceInsertionIndex(index, self.GetCount()), value)
     
     @overload
     def __getitem__(self, index: SupportsIndex) -> T: ...

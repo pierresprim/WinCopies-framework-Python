@@ -173,11 +173,7 @@ def GetSequenceInsertionIndex(index: SupportsIndex, length: int) -> int:
     Resolves the index of an insertion the way list.insert does: a negative one counts from the
     end, and one outside the sequence is brought back to its nearest end.
     """
-    result: int = int(index)
-
-    if result < 0: result = max(result + length, 0)
-
-    return min(result, length)
+    return min(max(index + length, 0) if (index := int(index)) < 0 else index, length)
 
 def ReverseRangeStartIndex(index: int, count: int, totalLength: int) -> int:
     return GetIndex(ReverseIndex(index, totalLength), totalLength, -(count - 1))[0]

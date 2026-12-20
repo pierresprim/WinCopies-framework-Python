@@ -572,6 +572,12 @@ class IArray[T](ITuple[T], ICountableIndexable[T], ISwappableBase[int, T]):
     def SliceAt(self, key: slice) -> IArray[T]:
         ...
 
+class IListAbstract[T](IInterface):
+    def __init__(self) -> None: super().__init__()
+
+    @abstractmethod
+    def Insert(self, index: int, value: T) -> None:
+        ...
 class IListBase[T](ITuple[T], ICountableList[T]):
     def __init__(self) -> None: super().__init__()
     
@@ -597,7 +603,7 @@ class IListBase[T](ITuple[T], ICountableList[T]):
         
         return True
 
-class IList[T](IArray[T], IListBase[T]):
+class IList[T](IArray[T], IListBase[T], IListAbstract[T]):
     def __init__(self) -> None: super().__init__()
 
     @final

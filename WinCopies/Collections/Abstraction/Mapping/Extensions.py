@@ -28,7 +28,7 @@ from WinCopies.Collections.Linked.Singly import ICountableEnumerableQueue, Creat
 from WinCopies.Collections.Loop import AreEquals
 from WinCopies.Collections.Range import RemoveItems
 from WinCopies.Collections.Range.Extensions import SetOrderedItems, TrySetOrderedValue
-from WinCopies.Collections.Util import MakeSet, ReverseFoundIndex, CreateSet, GetSequenceIndex, GetSequenceInsertionIndex, GetDuplicateItemError, ThrowDuplicateItemError, ThrowRepeatedItemError
+from WinCopies.Collections.Util import MakeSet, ReverseFoundIndex, CreateSet, GetSequenceIndex, GetDuplicateItemError, ThrowDuplicateItemError, ThrowRepeatedItemError
 from WinCopies.Typing import INullable
 from WinCopies.Typing.Comparison import INotHashableValue, HashableProtocol
 from WinCopies.Typing.Delegate import Method, Converter, NullablePredicate, EqualityComparison, IndexedValueAction, IndexedValueComparison, IFunction, ValueFunctionUpdater
@@ -155,8 +155,6 @@ class _OrderedSetList[T: HashableProtocol](Abstract, MutableList[T], CollectionA
     
     def AsReadOnly(self) -> IEquatableTuple[T]: return self.__items.AsReadOnly().AsTuple()
     def AsFixedSize(self) -> IArray[T]: return self.__fixedSize.GetValue()
-    
-    def insert(self, index: int, value: T) -> None: self.Insert(GetSequenceInsertionIndex(index, self.GetCount()), value)
     
     @overload
     def __getitem__(self, index: SupportsIndex) -> T: ...

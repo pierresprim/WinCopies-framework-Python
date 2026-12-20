@@ -18,7 +18,7 @@ from WinCopies.Collections.Extensions import (ICollectionMonitors,
 from WinCopies.Collections.Extensions.Collection import KeyableBase, CollectionAbstract
 from WinCopies.Collections.Generation import IRemovable
 from WinCopies.Collections.Range import SetItems, RemoveItems
-from WinCopies.Collections.Util import GetSequenceIndex, GetSequenceInsertionIndex
+from WinCopies.Collections.Util import GetSequenceIndex
 from WinCopies.Typing import INullable
 from WinCopies.Typing.Delegate import Method, IFunction, EqualityComparison, ValueFunctionUpdater
 from WinCopies.Typing.Delegate.Event import IEventManager, EventHandler, EventManager, SharedEventMonitor
@@ -173,9 +173,6 @@ class CollectionBase[TItem, TList](CollectionAbstractor[TItem], GenericConstrain
     
     @final
     def ToString(self) -> str: return GetViewString(self, self._GetInnerContainer())
-    
-    @final
-    def insert(self, index: int, value: TItem) -> None: self.Insert(GetSequenceInsertionIndex(index, self.GetCount()), value)
     
     @overload
     def __setitem__(self, index: SupportsIndex, value: TItem) -> None: ...
