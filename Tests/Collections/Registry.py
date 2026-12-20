@@ -39,7 +39,6 @@ from unittest import mock
 
 
 import WinCopies.Collections.Abstract.Mapping as AbstractMapping
-import WinCopies.Collections.Extensions as CollectionExtensions
 import WinCopies.Collections.Extensions.Util as CollectionUtil
 
 from WinCopies.Collections import ReadOnlyArray
@@ -1450,7 +1449,7 @@ class TestTheRenderingBenchesCanFail(unittest.TestCase):
         held at the call, the one that writes the first item and then rebinds action to the one that
         writes a separator first. DoForEachItem kept the object it was given and never saw the
         rebinding, so no separator was written. The function is replaced where each caller looks it
-        up: in Extensions, under the name _GetCollectionString that GetTupleString calls since 144d0a51,
+        up: in Extensions.Util, under the name _GetCollectionString that GetTupleString calls since 144d0a51,
         hence every sequence, and in Abstract.Mapping, under the name GetCollectionString, for the
         converting set and dictionary. The rebuilt function takes preserveTuple, which did not exist then,
         and ignores it."""
@@ -1488,17 +1487,17 @@ class TestTheRenderingBenchesCanFail(unittest.TestCase):
 
             return result
 
-        for module, name, function in ((CollectionExtensions, self.__SEQUENCES, "_GetCollectionString"), (AbstractMapping, self.__MAPPINGS, "GetCollectionString")):
+        for module, name, function in ((CollectionUtil, self.__SEQUENCES, "_GetCollectionString"), (AbstractMapping, self.__MAPPINGS, "GetCollectionString")):
             with self.subTest(module = module.__name__): self.__assertFalls(TestACollectionRendersWhatItReads, name, module, {function: rebuilt})
 
     def test_the_bench_of_a_single_item_falls_when_the_tuple_loses_its_comma(self) -> None:
         """As before 144d0a51: GetTupleString rendered a read-only sequence of a single item as (1)."""
 
-        render: Callable[..., str] = getattr(CollectionExtensions, "_GetCollectionString")
+        render: Callable[..., str] = getattr(CollectionUtil, "_GetCollectionString")
 
         def rebuilt(items: Iterable[Any], opening: str, closing: str, converter: Converter[Any, str] = repr, preserveTuple: bool = False) -> str: return render(items, opening, closing, converter)
 
-        self.__assertFalls(TestACollectionRendersWhatItReads, "test_a_sequence_of_one_item_or_of_none_renders_as_python_does", CollectionExtensions, {"_GetCollectionString": rebuilt})
+        self.__assertFalls(TestACollectionRendersWhatItReads, "test_a_sequence_of_one_item_or_of_none_renders_as_python_does", CollectionUtil, {"_GetCollectionString": rebuilt})
 
     def test_the_sequence_bench_falls_when_a_reversed_view_renders_what_it_reverses(self) -> None:
         """D-96, as before 6468e9f: the generic reversed views, whose ToString _ReversedAbstract

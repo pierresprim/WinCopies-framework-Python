@@ -22,7 +22,6 @@ from unittest import mock
 
 import WinCopies.Collections.Abstraction.Collection as AbstractionCollection
 import WinCopies.Collections.Abstraction.Mapping.Extensions as MappingExtensions
-import WinCopies.Collections.Extensions as Extensions
 import WinCopies.Collections.Extensions.Collection as ExtensionsCollection
 import WinCopies.Collections.Extensions.Core as ExtensionsCore
 import WinCopies.Collections.Util as Util
@@ -1268,7 +1267,7 @@ class TestTheseBenchesCanFail(unittest.TestCase):
 
         def findLastIndex(items: Any, item: Any, predicate: Any) -> int: return next((index for index, current in enumerate(reversed(items)) if (Compare if predicate is None else predicate)(current, item)), -1)
 
-        self.__assertFalls(TestAnImmutableTupleReadsLikeAPythonTuple, ("test_a_search_answers_the_index_that_GetAt_reads",), mock.patch.object(Extensions, "FindLastIndex", findLastIndex))
+        self.__assertFalls(TestAnImmutableTupleReadsLikeAPythonTuple, ("test_a_search_answers_the_index_that_GetAt_reads",), mock.patch.object(ExtensionsCore, "FindLastIndex", findLastIndex))
 
     def test_the_benches_fall_when_ToImmutable_builds_a_new_tuple_at_each_call(self) -> None:
         def toImmutable(self: Any) -> Any: return CreateImmutableTuple(self.AsSequence())
@@ -1303,7 +1302,7 @@ class TestTheseBenchesCanFail(unittest.TestCase):
 
             def update(function: Any) -> None: setattr(self, "_ImmutableTupleBase__reversed", function)
 
-            update(getattr(Extensions, "_ImmutableTupleUpdater")(lambda: self._ToReversed(CreatePyTuple(items)[::-1]), update))
+            update(getattr(ExtensionsCore, "_ImmutableTupleUpdater")(lambda: self._ToReversed(CreatePyTuple(items)[::-1]), update))
 
         self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_the_reversed_form_and_the_plain_copy_of_a_copy_keep_its_items",), mock.patch.object(ExtensionsCore.ImmutableTupleBase, "__init__", rebuilt))
 
