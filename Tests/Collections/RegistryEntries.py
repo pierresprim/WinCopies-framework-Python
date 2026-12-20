@@ -40,7 +40,7 @@ from typing import Any
 from unittest import mock
 
 from WinCopies import Abstract
-from WinCopies.Collections.Abstraction.Collection import ArrayCollection, ArrayList, CreateList
+from WinCopies.Collections.Abstraction.Collection import CreateList
 from WinCopies.Collections.Circular import CircularList
 from WinCopies.Collections.Core.Enumeration import ResumableTupleEnumerator
 from WinCopies.Collections.Generation import IRemovable
@@ -50,7 +50,6 @@ from WinCopies.Collections.Registry.Core import CollectionRegistry, Invalidatabl
 from WinCopies.Collections.Registry.Mapping import KeyedDisposableObjectRegistry
 from WinCopies.Collections.Registry.Sorted import SortedDisposableObjectRegistry
 from WinCopies.Typing import InvalidOperationError
-from WinCopies.Typing.Delegate import IFunction
 from WinCopies.Typing.Discard import DiscardReason, IInvalidatable
 from WinCopies.Typing.Weak import CreateWeakReferenceRegister
 
@@ -94,11 +93,6 @@ class _Monitor(Abstract, IActivatableMonitor):
     def IsActive(self) -> bool: return True
 
     def _SetActivationObject(self, activationObject: IActivationObject) -> None: pass
-
-class _Handle(IFunction[int]):
-    """Cell initialiser for ArrayList, which takes a provider rather than a sequence."""
-
-    def GetValue(self) -> int: return 0
 
 class _Collector:
     """Runs one pass of the garbage collector at the entry of the method that its target names, the
@@ -412,19 +406,6 @@ class TestARegistryLetsGoOfWhatDies(unittest.TestCase):
 
         # The lists were inactive, so that no write reaches their entries: only the purge removes them.
         self.assertLessEqual(_weakMonitorNodes(registries), 32)
-
-    def test_a_dropped_array_collection_leaves_the_registry_of_its_array(self) -> None:
-        """D-129: the array outlives the collection that wraps it."""
-
-        array: Any = getattr(ArrayList[int](3, _Handle()), "_GetItems")()
-        collection: ArrayCollection[int] = ArrayCollection[int](array)
-        registries: weakref.ReferenceType[Any] = weakref.ref(getattr(collection, "_GetCollectionRegistries")())
-
-        del collection
-
-        gc.collect()
-
-        self.assertIsNone(registries(), "the array kept the registries of a dropped collection")
 
 class TestTheSortedIndexOfTheCursorsLetsGoOfDeadCursors(unittest.TestCase):
     """The sorted index of the resumable cursors of the indexables (Registre 2, Registre 8)."""

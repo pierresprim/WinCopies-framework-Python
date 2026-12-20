@@ -26,13 +26,12 @@ from typing import Any
 from unittest import mock
 
 from WinCopies import Abstract
-from WinCopies.Collections.Abstraction.Collection import ArrayCollection, ArrayList, CreateList
+from WinCopies.Collections.Abstraction.Collection import CreateList
 from WinCopies.Collections.Circular import CircularList
 from WinCopies.Collections.Generation import IRemovable
 from WinCopies.Collections.Registry import IObjectMonitor, IActivationObject, IActivatableMonitor
 from WinCopies.Collections.Registry.Core import CollectionRegistry
 from WinCopies.Typing import InvalidOperationError
-from WinCopies.Typing.Delegate import IFunction
 
 _CORE: str = "WinCopies.Collections.Registry.Core"
 
@@ -87,11 +86,6 @@ def _entries(registry: object) -> tuple[int, int]:
     return count(getattr(registry, "_CollectionRegistry__actives")), count(getattr(registry, "_CollectionRegistry__inactives"))
 
 def _source() -> Any: return CreateList([0, 1, 2, 3])
-
-class _Cells(IFunction[int]):
-    """Cell initialiser for ArrayList, which takes a provider rather than a sequence."""
-
-    def GetValue(self) -> int: return 0
 
 class _Failure(Exception):
     """The failure of a monitor during its invalidation."""
@@ -334,26 +328,6 @@ class TestTheActivationGoesUpEveryLevel(unittest.TestCase):
         self.assertFalse(enumerator.TryMoveNext(), "the write of the source did not invalidate the enumerator of the outer CircularList")
         self.assertEqual([level.IsActive() for level in levels], [False, False, False])
 
-class TestAnArrayCollectionActivatesItsArray(unittest.TestCase):
-    """An ArrayCollection registers its registries in those of the array it wraps: the start of its
-    enumerator activates both, and a write of the array invalidates the enumerator and deactivates both
-    (Registre 13 §2)."""
-
-    def test_an_enumerator_of_an_array_collection_activates_its_array(self) -> None:
-        array: Any = getattr(ArrayList[int](3, _Cells()), "_GetItems")()
-        collection: Any = ArrayCollection[int](array)
-        levels: tuple[Any, Any] = (collection._GetCollectionRegistries(), array._GetCollectionRegistries())
-        enumerator: Any = collection.TryGetEnumerator()
-
-        enumerator.TryMoveNext()
-
-        self.assertEqual([level.IsActive() for level in levels], [True, True])
-
-        array.TrySetAt(0, 5)
-
-        self.assertFalse(enumerator.TryMoveNext(), "the write of the array did not invalidate the enumerator of the ArrayCollection")
-        self.assertEqual([level.IsActive() for level in levels], [False, False])
-
 class TestAMonitorThatRaisesLeavesEveryEntryInPlace(unittest.TestCase):
     """A monitor raises during its invalidation. The invalidation still reaches every active monitor,
     then raises in turn, and every entry is where the activity of its monitor says: the registry loses
@@ -451,7 +425,7 @@ class TestTheRegistryActivityBenchesCanFail(unittest.TestCase):
     def test_the_benches_of_the_activation_fall_when_an_activation_does_nothing(self) -> None:
         def ignoring(self: Any, entry: Any) -> None: pass
 
-        for bench in (TestTheFirstEnumeratorActivatesItsRegistries, TestAMonitorActivatedDuringAnInvalidationIsReachedByIt, TestACircularListActivatesItsSource, TestTheActivationGoesUpEveryLevel, TestAnArrayCollectionActivatesItsArray):
+        for bench in (TestTheFirstEnumeratorActivatesItsRegistries, TestAMonitorActivatedDuringAnInvalidationIsReachedByIt, TestACircularListActivatesItsSource, TestTheActivationGoesUpEveryLevel):
             with self.subTest(bench = bench.__name__): self.__AssertFalls(bench, mock.patch.object(CollectionRegistry, "_CollectionRegistry__Activate", ignoring))
 
     def test_the_bench_of_the_deactivation_falls_when_an_invalidated_monitor_stays_active(self) -> None:

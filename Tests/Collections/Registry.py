@@ -48,6 +48,7 @@ from WinCopies.Collections.Abstraction.Collection import (Tuple, EquatableTuple,
                                                           Array, ArrayList, ArrayCollection, SizedArray,
                                                           List, SortedList,
                                                           TryCreateSizedList)
+from WinCopies.Collections.Abstraction.Collection import _ArrayCollection #pyright: ignore[reportPrivateUsage]
 from WinCopies.Collections.Abstraction.Mapping import CreateSet, CreateDictionary
 from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateOrderedSet
 from WinCopies.Collections.Abstraction.Selection import Converters
@@ -70,7 +71,7 @@ from WinCopies.Collections.Loop import DoForEachItem
 from WinCopies.Collections.ObjectModel.Collection import IObservableCollection, ObservableCollection
 from WinCopies.IO.Stream import IMemoryTextStream, MemoryTextStream
 from WinCopies.Typing import InvalidOperationError, NotSupportedError
-from WinCopies.Typing.Delegate import Method, Function, Converter, Selector, IFunction
+from WinCopies.Typing.Delegate import Method, Function, Converter, Selector, IFunction, StructBase
 from WinCopies.Typing.Discard import DiscardReason, InvalidatedError, DiscardedError
 
 type Factory[T] = Function[T]
@@ -280,6 +281,7 @@ _MUTABLE: ReadOnlyArray[_MutableCaseBase] = (
     _MutableCase("SizedList",  _sizedList,                         lambda o: o.SetAt(0, 9), _resizable),
     _MutableCase("Array",      lambda: Array[int]([1, 2, 3]),      lambda o: o.SetAt(0, 9), _fixed),
     _MutableCase("ArrayList",  _arrayList,                         lambda o: o.SetAt(0, 9), _fixed),
+    _MutableCase("ArrayCollection", lambda: ArrayCollection[int]([1, 2, 3]), lambda o: o.SetAt(0, 9), _fixed),
     _MutableCase("SizedArray", _sizedArray,                        lambda o: o.SetAt(0, 9), _fixed),
     _MutableCase("ObservableCollection", lambda: ObservableCollection[int](_source()), lambda o: o.Add(9), _resizable))
 
@@ -1538,7 +1540,7 @@ class TestTheRenderingBenchesCanFail(unittest.TestCase):
 
         # A predicate rather than isinstance in line: the narrowing would type self, and the checker
         # would then refuse the protected member it reaches.
-        def holdsHandles(subject: object) -> bool: return isinstance(subject, ArrayCollection)
+        def holdsHandles(subject: object) -> bool: return isinstance(subject, _ArrayCollection)
 
         def containers(self: Any) -> Any: return original(self) if holdsHandles(self) else str(self._GetContainer())
         def handles(self: Any) -> Any: return self._GetItems().ToString() if holdsHandles(self) else original(self)
@@ -2779,6 +2781,28 @@ class TestACollectionFollowsTheCollectionOfTheFrameworkThatItReads(unittest.Test
 
                 self.assertTrue(_revoked(view), f"the write of the list read by {name} no longer revokes its own view")
 
+class TestAnArrayCollectionHoldsItsOwnCells(unittest.TestCase):
+    """D-158: an ArrayCollection read an array of cells that it received, so that a cell held elsewhere and written by
+    SetValue changed what it read without its registries seeing it: ToImmutable gave back the copy of before, its
+    immutable view was not revoked, and its enumerators were not invalidated. It now receives items and creates its own
+    cells, and ArrayList and the slices hand the cells that they create to the class that they share with it: nothing
+    that a consumer holds reaches its cells. A bench on the tree before ce361ced is not possible, its constructor taking
+    cells; the control rebuilds the sharing with the present constructor."""
+
+    def test_a_write_of_what_it_was_given_does_not_reach_it(self) -> None:
+        sources: ReadOnlyArray[tuple[str, Function[MutableSequence[int]]]] = (("a Python list", lambda: [1, 2, 3]), ("a list of the framework", lambda: List[int]([1, 2, 3])))
+
+        for name, createSource in sources:
+            with self.subTest(source = name):
+                source: MutableSequence[int] = createSource()
+                collection: ArrayCollection[int] = ArrayCollection[int](source)
+                copy: object = collection.ToImmutable()
+
+                source[0] = 9
+
+                self.assertEqual(_snapshot(collection), (1, 2, 3), f"the write of {name} reached the ArrayCollection built on it")
+                self.assertIs(collection.ToImmutable(), copy, "the ArrayCollection did not keep its copy, although it did not change")
+
 class TestStatusCarriesTheCause(unittest.TestCase):
     """G11', the half that belongs to this chantier.
 
@@ -3205,6 +3229,36 @@ class TestHarnessNonVacuity(unittest.TestCase):
         self.assertEqual(len(broken.errors), 0, f"{name} raised on the rebuilt defect")
         self.assertTrue(_fellIn(broken, name), f"{name} did not fall on the rebuilt defect")
 
+    def test_the_array_collection_bench_falls_when_it_shares_what_it_is_given(self) -> None:
+        """D-158 rebuilt with the present constructor: the cells of an ArrayCollection read, index by index, the sequence
+        that it was given, rather than hold its items."""
+
+        import WinCopies.Collections.Abstraction.Collection as collection
+
+        class Indexed(StructBase[Any]):
+            def __init__(self, items: Any, index: int) -> None:
+                super().__init__()
+
+                self.__items: Any = items
+                self.__index: int = index
+
+            def GetValue(self) -> Any: return self.__items[self.__index]
+            def SetValue(self, value: Any) -> None: self.__items[self.__index] = value
+
+        construct: Callable[[Any, Any], None] = getattr(_ArrayCollection, "__init__")
+
+        def sharing(self: Any, items: Any) -> None: construct(self, collection.CreateArray([Indexed(items, index) for index in range(len(items))]))
+
+        name: str = "test_a_write_of_what_it_was_given_does_not_reach_it"
+        bench: ReadOnlyArray[tuple[type[unittest.TestCase], str]] = ((TestAnArrayCollectionHoldsItsOwnCells, name),)
+
+        self.assertEqual(_fallen(_runBenches(bench)), 0, f"{name} is expected to pass on the intact tree")
+
+        with mock.patch.object(ArrayCollection, "__init__", sharing): broken: unittest.TestResult = _runBenches(bench)
+
+        self.assertEqual(len(broken.errors), 0, f"{name} raised on the rebuilt defect")
+        self.assertTrue(_fellIn(broken, name), f"{name} did not fall on the rebuilt defect")
+
     def test_the_sized_refusal_bench_falls_when_the_list_cannot_count_a_range_without_reading_it(self) -> None:
         """A sized list that knows no count without iterating the source reads its first item, and
         invalidates, before it can refuse: the views and the enumerators already there do not survive
@@ -3294,14 +3348,14 @@ class TestASpanIsValidatedBeforeItIsWritten(unittest.TestCase):
         """The complement of the computed subset, asserted rather than trusted, per 5.30: a
         subset by measurement says something only if what it excludes is excluded for a
         stated reason. The sorted list stops at IListBase, which has no positional insertion
-        and so no span to replace; the three arrays stop at IArray, whose length is fixed.
+        and so no span to replace; the four arrays stop at IArray, whose length is fixed.
 
-        Measured on both faces: the four excluded are neither Extensions.IList nor Core.IList,
+        Measured on both faces: the five excluded are neither Extensions.IList nor Core.IList,
         so moving the filter to the first leaves the complement where it was."""
 
         excluded: ReadOnlyArray[str] = tuple(case.GetName() for case in _MUTABLE if case not in _spanSubjects())
 
-        self.assertEqual(excluded, ("SortedList", "Array", "ArrayList", "SizedArray"),
+        self.assertEqual(excluded, ("SortedList", "Array", "ArrayList", "ArrayCollection", "SizedArray"),
                          "the family moved: a type entered or left Extensions.IList")
 
         for case in _MUTABLE:
