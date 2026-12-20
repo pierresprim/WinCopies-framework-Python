@@ -2,7 +2,7 @@ from collections.abc import Iterable, Collection
 from typing import overload
 
 from WinCopies.Collections.Enumeration.Core import IEnumerable, ICountableEnumerable, IReversableEnumerable
-from WinCopies.Collections.Extensions import TryCountFromContainer
+from WinCopies.Collections.Extensions.Util import TryCountFromContainer
 from WinCopies.Collections.Linked.Singly import CreateStack, CreateCountableQueue, CreateEnumerableStack, CreateCountableEnumerableQueue
 
 @overload
