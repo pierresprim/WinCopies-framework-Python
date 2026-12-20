@@ -573,9 +573,8 @@ class IArray[T](ITuple[T], ICountableIndexable[T], ISwappableBase[int, T]):
         ...
 
 class IListAbstract[T](IInterface):
-    """
-    Inserts an item at a position of a list. IList implements it, and MutableSequence builds on it the insert of the Python protocol.
-    """
+    """Inserts an item at a position of a list."""
+
     def __init__(self) -> None: super().__init__()
 
     @abstractmethod
