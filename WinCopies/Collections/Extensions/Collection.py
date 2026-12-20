@@ -1495,7 +1495,7 @@ class IArrayAbstractBase[TItem, TCollection](ITuple[TItem]):
         ...
 class IArrayAbstract[TItem, TCollection](IArrayAbstractBase[TItem, TCollection], IReversableTuple[TItem, TCollection]):
     def __init__(self) -> None: super().__init__()
-class ArrayAbstractBase[TItem, TCollection](TupleAbstractBase[TItem], GetterBase[int, TItem], IArrayAbstract[TItem, TCollection]):
+class ArrayAbstractBase[TItem, TCollection](TupleAbstractBase[TItem], IArrayAbstract[TItem, TCollection]):
     def __init__(self) -> None: super().__init__()
 
 class ArrayListBase[TItem, TCollection](ArrayAbstractBase[TItem, TCollection], KeyableBase[int, TItem], TupleAbstract[TItem], IArray[TItem], ITupleBase[TItem]):
