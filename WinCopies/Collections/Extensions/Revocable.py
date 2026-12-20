@@ -16,9 +16,8 @@ from WinCopies.Collections.Extensions import (IRevocableViewMonitor, ICollection
                                               ITuple, IEquatableTuple, ISortedTuple,
                                               CollectionViewMonitor, EquatableCollectionViewMonitor, SortedCollectionViewMonitor,
                                               SequenceAbstract,
-                                              ImmutableTuple, ImmutableEquatableTuple, ImmutableSortedTuple,
-                                              GetTupleString)
-from WinCopies.Collections.Extensions.Util import GetEnumerator, GetResumableEnumerator
+                                              ImmutableTuple, ImmutableEquatableTuple, ImmutableSortedTuple)
+from WinCopies.Collections.Extensions.Util import GetEnumerator, GetResumableEnumerator, GetTupleString
 from WinCopies.Collections.Linked.Singly import IReadOnlyCountableEnumerableList, IReadOnlyCountableEnumerableQueue, IReadOnlyCountableEnumerableStack
 from WinCopies.Collections.Registry import IActivationObject, IActivatableMonitor, IActivatableRegistry
 from WinCopies.Collections.Registry.Collection.Indexable import IResumableEnumeratorMonitor

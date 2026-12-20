@@ -1,16 +1,112 @@
 from collections.abc import Sized, Iterable, Collection as _Collection
 from typing import overload, Literal
 
-from WinCopies.Collections.Core import ICountable
+from WinCopies import IStringable
+
+from WinCopies.Collections.Core import Mutability, ICountable
 from WinCopies.Collections.Core.Enumeration import TupleEnumerator, ResumableTupleEnumerator
 from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumerator
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
-from WinCopies.Collections.Extensions import ITuple
+from WinCopies.Collections.Extensions import ITuple, IEquatableTuple, ICollectionViewMonitor, IEquatableCollectionViewMonitor
+from WinCopies.Collections.Loop import DoForEachAndFirst
 from WinCopies.Collections.Registry.Collection.Indexable import IResumableEnumeratorMonitor
-from WinCopies.Collections.Util import CreateSequence
+from WinCopies.Collections.Util import CreateSequence, CreateTuple
 
-from WinCopies.Typing import INullable, GetNullableValue
-from WinCopies.Typing.Delegate import Converter
+from WinCopies.IO.Stream import IMemoryTextStream, MemoryTextStream
+
+from WinCopies.Typing import INullable, NotSupportedError, GetNullableValue
+from WinCopies.Typing.Delegate import Method, Converter
+from WinCopies.Typing.Discard import DiscardedError
+
+def _GetCollectionString[T](items: Iterable[T], opening: str, closing: str, converter: Converter[T, str] = repr, preserveTuple: bool = False) -> str:
+    def enumerate() -> None:
+        action: Method[T]|None = None
+
+        def __write(item: T) -> None:
+            def ___write(item: T) -> None:
+                nonlocal action
+                
+                stream.Write(' ')
+
+                _write(item)
+
+                action = write
+
+            nonlocal action
+
+            _write(item)
+            
+            stream.Write(',')
+
+            action = ___write
+
+        action = __write
+        
+        for item in items: action(item)
+
+    def _write(item: T) -> None: stream.Write(converter(item))
+    def write(item: T) -> None:
+        stream.Write(", ")
+
+        _write(item)
+
+    stream: IMemoryTextStream = MemoryTextStream()
+    result: str = ''
+
+    with stream:
+        stream.Open()
+
+        stream.Write(opening)
+
+        enumerate() if preserveTuple else DoForEachAndFirst(items, _write, write)
+
+        stream.Write(closing)
+
+        result = stream.ToString()
+
+    return result
+
+def GetCollectionString[T](items: Iterable[T], opening: str, closing: str, converter: Converter[T, str] = repr) -> str:
+    return _GetCollectionString(items, opening, closing, converter)
+def GetTupleString[T](items: Iterable[T], mutability: Mutability) -> str:
+    return _GetCollectionString(items, '(', ')', preserveTuple=True) if mutability == Mutability.ReadOnly else _GetCollectionString(items, '[', ']')
+# A view reads through its source, so a view standing on a revoked one cannot read what it would
+# render. It answers with the representation of its source instead, which degrades without raising,
+# as the representation of a view did when it was its source's.
+def GetViewString[T](view: ITuple[T], source: IStringable) -> str:
+    try: return GetTupleString(view.AsIterable(), view.GetMutability())
+    except DiscardedError: return source.ToString()
+
+@overload
+def GetImmutableView[T](items: IEquatableTuple[T], monitor: IEquatableCollectionViewMonitor[T]|None) -> IEquatableTuple[T]: ...
+@overload
+def GetImmutableView[T](items: ITuple[T], monitor: ICollectionViewMonitor[T]|None) -> ITuple[T]: ...
+
+def GetImmutableView[T](items: ITuple[T], monitor: ICollectionViewMonitor[T]|None) -> ITuple[T]:
+    """
+    Returns the immutable view of a tuple through its view monitor, as AsImmutable does.
+
+    A tuple without a view monitor is its own immutable view, provided that it is immutable.
+
+    Args:
+        items: The tuple whose immutable view is requested.
+        monitor: The view monitor of the tuple, or None if it has none.
+
+    Returns:
+        - The immutable view that the monitor returns.
+        - items: it has no view monitor, and is immutable.
+
+    Raises:
+        NotSupportedError: If the tuple has no view monitor but is not immutable, which reveals an implementation error, described in ITupleBase._GetCollectionViewMonitor.
+    """
+    if monitor is None:
+        if items.IsImmutable(): return items
+
+        raise NotSupportedError()
+
+    return monitor.GetImmutableView()
+
+def GetTupleHash[T](items: Iterable[T]) -> int: return hash(CreateTuple(items)) # TODO: Results from this function should be cached for further use until the source change, like views.
 
 def GetCount(items: ICountable|Sized) -> int:
     match items:

@@ -1,7 +1,8 @@
 from typing import final
 
 from WinCopies.Collections.Core import IAbstractionWriteOnlyIndexable
-from WinCopies.Collections.Extensions import ITuple, IEquatableTuple, ISortedTuple, IArray, SequenceAbstract, GetViewString
+from WinCopies.Collections.Extensions import ITuple, IEquatableTuple, ISortedTuple, IArray, SequenceAbstract
+from WinCopies.Collections.Extensions.Util import GetViewString
 from WinCopies.Typing import INullable
 from WinCopies.Typing.Delegate import EqualityComparison
 from WinCopies.Typing.Generic import GenericConstraint, IGenericConstraintImplementation

@@ -13,9 +13,9 @@ from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
 from WinCopies.Collections.Extensions import (ICollectionMonitors,
                                               ITuple, IArray, IList,
                                               ImmutableTuple,
-                                              MutableSequence, SequenceAbstract,
-                                              GetViewString)
+                                              MutableSequence, SequenceAbstract)
 from WinCopies.Collections.Extensions.Collection import KeyableBase, CollectionAbstract
+from WinCopies.Collections.Extensions.Util import GetViewString
 from WinCopies.Collections.Generation import IRemovable
 from WinCopies.Collections.Range import SetItems, RemoveItems
 from WinCopies.Collections.Util import GetSequenceIndex

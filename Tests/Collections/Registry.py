@@ -40,6 +40,7 @@ from unittest import mock
 
 import WinCopies.Collections.Abstract.Mapping as AbstractMapping
 import WinCopies.Collections.Extensions as CollectionExtensions
+import WinCopies.Collections.Extensions.Util as CollectionUtil
 
 from WinCopies.Collections import ReadOnlyArray
 from WinCopies.Collections.Abstract.Collection import (Tuple as ConvertingTuple, EquatableTuple as ConvertingEquatableTuple, HashableTuple as ConvertingHashableTuple,
@@ -1562,7 +1563,7 @@ class TestTheRenderingBenchesCanFail(unittest.TestCase):
         the circular tuple, rendered by the mechanism in line, with no fallback, and raised
         InvalidatedError over a revoked view."""
 
-        def rendering(self: Any) -> str: return CollectionExtensions.GetTupleString(self.AsIterable(), self.GetMutability())
+        def rendering(self: Any) -> str: return CollectionUtil.GetTupleString(self.AsIterable(), self.GetMutability())
 
         self.__assertFalls(TestAViewOverARevokedViewRendersAsItsSource, "test_a_view_over_a_revoked_view_renders_as_its_source",
                            _toStringCarrier(CircularTuple[int](Tuple[int]([2, 0, 1]), 1)), {"ToString": rendering})

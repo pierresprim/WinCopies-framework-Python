@@ -22,9 +22,10 @@ from WinCopies.Collections.Extensions import (ICollectionViewMonitor, IEquatable
                                               IArray, IList,
                                               ImmutableTuple, ImmutableEquatableTuple,
                                               Sequence, MutableSequence,
-                                              GetViewString, GetImmutableView, AreTuplesEqual, GetTupleHash,
+                                              AreTuplesEqual,
                                               CreateImmutableTuple, CreateImmutableEquatableTuple)
 from WinCopies.Collections.Extensions.Collection import IImmutableProjectionProvider, IImmutableEquatableProjectionsProvider, IImmutableProjection, IImmutableEquatableProjections, ITupleBase, IArrayBase, CollectionBase, TupleAbstract as _TupleAbstract, TupleCollectionBase, EquatableTupleCollectionBase, HashableTupleCollectionBase, ArrayList
+from WinCopies.Collections.Extensions.Util import GetViewString, GetImmutableView, GetTupleHash
 from WinCopies.Collections.Iteration import Select
 from WinCopies.Collections.Iteration.Enumeration import AnyItem
 from WinCopies.Collections.Linked.Singly import (IReadOnlyCountableEnumerableList, ICountableEnumerableList,

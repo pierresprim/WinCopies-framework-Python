@@ -22,7 +22,7 @@ from WinCopies.Collections.Extensions import (ICollectionMonitors,
                                               IArray, IList,
                                               ImmutableTuple, ImmutableEquatableTuple,
                                               Sequence, MutableSequence,
-                                              GetViewString, AreTuplesEqual, GetTupleHash,
+                                              AreTuplesEqual,
                                               CreateImmutableTuple, CreateImmutableEquatableTuple)
 from WinCopies.Collections.Extensions.Collection import (IImmutableProjectionProvider, IImmutableEquatableProjectionsProvider,
                                                          IImmutableProjection, IImmutableEquatableProjections,
@@ -31,6 +31,7 @@ from WinCopies.Collections.Extensions.Collection import (IImmutableProjectionPro
                                                          ArrayBase,
                                                          Tuple, EquatableTuple, HashableTuple,
                                                          Array, List)
+from WinCopies.Collections.Extensions.Util import GetViewString, GetTupleHash
 from WinCopies.Collections.Linked.Singly import IReadOnlyCountableEnumerableQueue, IReadOnlyCountableEnumerableStack, ICountableEnumerableQueue, ICountableEnumerableStack
 from WinCopies.Collections.Range import GetItems, SetItems, RemoveItems
 from WinCopies.Collections.Util import ThrowIndexError

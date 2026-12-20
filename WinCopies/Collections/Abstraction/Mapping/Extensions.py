@@ -19,10 +19,10 @@ from WinCopies.Collections.Extensions import (ICollectionMonitors, IEquatableCol
                                               ITuple, IEquatableTuple, IArray, IList,
                                               EquatableCollectionViewMonitor,
                                               ImmutableTuple, ImmutableEquatableTuple,
-                                              SequenceAbstract, MutableSequence,
-                                              GetViewString)
+                                              SequenceAbstract, MutableSequence)
 from WinCopies.Collections.Extensions.Collection import IImmutableEquatableProjectionProvider, IImmutableEquatableProjection, MutableList, CollectionAbstract
 from WinCopies.Collections.Extensions.Mapping import IReadOnlyOrderedSet, IReadOnlyKeyedSet, ISet, IOrderedSet, IKeyedSet
+from WinCopies.Collections.Extensions.Util import GetViewString
 from WinCopies.Collections.Iteration import Select
 from WinCopies.Collections.Linked.Singly import ICountableEnumerableQueue, CreateCountableEnumerableQueue
 from WinCopies.Collections.Loop import AreEquals

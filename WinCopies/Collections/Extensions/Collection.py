@@ -25,10 +25,10 @@ from WinCopies.Collections.Extensions import (ICollectionViewMonitor, IEquatable
                                               CollectionViewMonitor, EquatableCollectionViewMonitor, SortedCollectionViewMonitor,
                                               ImmutableTuple, ImmutableEquatableTuple, ImmutableSortedTuple,
                                               SequenceAbstract, MutableSequenceAbstract, Sequence, MutableSequence,
-                                              GetViewString, GetImmutableView, AreTuplesEqual, GetTupleHash,
+                                              AreTuplesEqual,
                                               CreateImmutableTuple, CreateImmutableEquatableTuple)
 from WinCopies.Collections.Extensions.Revocable import IRevocableViewRegistry, RevocableViewRegistry
-from WinCopies.Collections.Extensions.Util import GetEnumerator, GetResumableEnumerator
+from WinCopies.Collections.Extensions.Util import GetEnumerator, GetResumableEnumerator, GetViewString, GetImmutableView, GetTupleHash
 from WinCopies.Collections.Generation import IRemovable
 from WinCopies.Collections.Registry import IActivatableMonitor
 from WinCopies.Collections.Registry.Core import ActivatableMonitor

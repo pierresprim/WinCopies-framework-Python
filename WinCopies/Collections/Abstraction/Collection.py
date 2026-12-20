@@ -18,7 +18,7 @@ from WinCopies.Collections.Extensions import (IDefaultMutableSequence,
                                               IList, ISortedList, ISizedList,
                                               Sequence, MutableSequence,
                                               ImmutableTuple, ImmutableEquatableTuple, ImmutableSortedTuple,
-                                              GetTupleString, AreTuplesEqual,
+                                              AreTuplesEqual,
                                               CreateImmutableTuple, CreateImmutableEquatableTuple)
 from WinCopies.Collections.Extensions.Collection import (IManagedCollection,
                                                          IImmutableProjectionProvider, IImmutableSortedProjectionsProvider, IImmutableProjection, IImmutableSortedProjections,
@@ -27,7 +27,7 @@ from WinCopies.Collections.Extensions.Collection import (IManagedCollection,
                                                          ArrayAbstractBase as _ArrayAbstractBase, ArrayAbstract as _ArrayAbstract, ArrayBase as _ArrayBase, ArrayAbstractAbstract as _ArrayAbstractAbstract,
                                                          Array as _Array, ArrayCollection as _ArrayCollection,
                                                          List as _List, SortedList as _SortedList)
-from WinCopies.Collections.Extensions.Util import CountIterable
+from WinCopies.Collections.Extensions.Util import CountIterable, GetTupleString
 from WinCopies.Collections.Loop import AreEquals
 from WinCopies.Collections.Registry import IObjectMonitor
 from WinCopies.Collections.Registry.Collection import IViewProvider
