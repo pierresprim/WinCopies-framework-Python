@@ -11,11 +11,11 @@ from WinCopies.Collections.Core.Buffering.Collection import IReadOnlyCursorProvi
 from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumerator
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
 from WinCopies.Collections.Extensions import MutableSequence
+from WinCopies.Collections.Extensions.Collection import KeyableBase, CollectionAbstract
 from WinCopies.Collections.Extensions.Core import (ICollectionMonitors,
                                               ITuple, IArray, IList,
                                               ImmutableTuple,
                                               SequenceAbstract)
-from WinCopies.Collections.Extensions.Collection import KeyableBase, CollectionAbstract
 from WinCopies.Collections.Extensions.Util import GetViewString
 from WinCopies.Collections.Generation import IRemovable
 from WinCopies.Collections.Range import SetItems, RemoveItems

@@ -18,12 +18,6 @@ from WinCopies.Collections.Core import Mutability
 from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumerator
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
 from WinCopies.Collections.Extensions import Sequence, MutableSequence
-from WinCopies.Collections.Extensions.Core import (ICollectionMonitors,
-                                              ITuple, IEquatableTuple, IHashableTuple,
-                                              IArray, IList,
-                                              ImmutableTuple, ImmutableEquatableTuple,
-                                              AreTuplesEqual,
-                                              CreateImmutableTuple, CreateImmutableEquatableTuple)
 from WinCopies.Collections.Extensions.Collection import (IImmutableProjectionProvider, IImmutableEquatableProjectionsProvider,
                                                          IImmutableProjection, IImmutableEquatableProjections,
                                                          IManagedCollectionAbstract, IManagedCollectionBase, IManagedCollection, IMutableTupleCollection,
@@ -31,6 +25,12 @@ from WinCopies.Collections.Extensions.Collection import (IImmutableProjectionPro
                                                          ArrayBase,
                                                          Tuple, EquatableTuple, HashableTuple,
                                                          Array, List)
+from WinCopies.Collections.Extensions.Core import (ICollectionMonitors,
+                                              ITuple, IEquatableTuple, IHashableTuple,
+                                              IArray, IList,
+                                              ImmutableTuple, ImmutableEquatableTuple,
+                                              AreTuplesEqual,
+                                              CreateImmutableTuple, CreateImmutableEquatableTuple)
 from WinCopies.Collections.Extensions.Util import GetViewString, GetTupleHash
 from WinCopies.Collections.Linked.Singly import IReadOnlyCountableEnumerableQueue, IReadOnlyCountableEnumerableStack, ICountableEnumerableQueue, ICountableEnumerableStack
 from WinCopies.Collections.Range import GetItems, SetItems, RemoveItems

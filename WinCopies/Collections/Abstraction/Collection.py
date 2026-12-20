@@ -12,12 +12,6 @@ from WinCopies.Collections.Core.Buffering import IReadOnlyLinkedCursorProvider
 from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumerator
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
 from WinCopies.Collections.Extensions import IDefaultMutableSequence, ICollection, Sequence, MutableSequence
-from WinCopies.Collections.Extensions.Core import (ITuple, IEquatableTuple, IHashableTuple,
-                                                   IArray,
-                                                   IList, ISortedList, ISizedList,
-                                                   ImmutableTuple, ImmutableEquatableTuple, ImmutableSortedTuple,
-                                                   AreTuplesEqual,
-                                                   CreateImmutableTuple, CreateImmutableEquatableTuple)
 from WinCopies.Collections.Extensions.Collection import (IManagedCollection,
                                                          IImmutableProjectionProvider, IImmutableSortedProjectionsProvider, IImmutableProjection, IImmutableSortedProjections,
                                                          TupleAbstractBase as _TupleAbstractBase, TupleAbstract as _TupleAbstract, TupleBase as _TupleBase,
@@ -25,6 +19,12 @@ from WinCopies.Collections.Extensions.Collection import (IManagedCollection,
                                                          ArrayAbstractBase as _ArrayAbstractBase, ArrayAbstract as _ArrayAbstract, ArrayBase as _ArrayBase, ArrayAbstractAbstract as _ArrayAbstractAbstract,
                                                          Array as _Array, ArrayCollection as _ArrayCollection,
                                                          List as _List, SortedList as _SortedList)
+from WinCopies.Collections.Extensions.Core import (ITuple, IEquatableTuple, IHashableTuple,
+                                                   IArray,
+                                                   IList, ISortedList, ISizedList,
+                                                   ImmutableTuple, ImmutableEquatableTuple, ImmutableSortedTuple,
+                                                   AreTuplesEqual,
+                                                   CreateImmutableTuple, CreateImmutableEquatableTuple)
 from WinCopies.Collections.Extensions.Util import CountIterable, GetTupleString
 from WinCopies.Collections.Loop import AreEquals
 from WinCopies.Collections.Registry import IObjectMonitor
