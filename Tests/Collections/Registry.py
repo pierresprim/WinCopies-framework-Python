@@ -32,7 +32,7 @@ import unittest
 import weakref
 
 from abc import abstractmethod
-from collections.abc import Iterable, Iterator, Sequence, Collection, Generator
+from collections.abc import Iterable, Iterator, Sequence, MutableSequence, Collection, Generator
 from typing import cast, final, Any, Callable
 from unittest import mock
 
@@ -2654,6 +2654,130 @@ class TestConversionStratum(unittest.TestCase):
 
         self.assertTrue(_revoked(view))
 
+def _readersOfACollectionOfTheFramework() -> Iterator[tuple[str, Function[object], _ITuple[int]]]:
+    """Every collection of the abstraction that reads a collection of the framework without copying it, over each
+    collection of the framework that it accepts, and the forms built on such a collection: the name, a write made through
+    the framework on what it reads, and the collection that reads it (D-157)."""
+
+    def asMutableSequence(items: _IList[int]) -> MutableSequence[int]:
+        if isinstance(items, MutableSequence): return cast(MutableSequence[int], items)
+
+        raise AssertionError("a collection read is not a MutableSequence")
+    def asSequence(items: _ITuple[int]) -> Sequence[int]:
+        if isinstance(items, Sequence): return cast(Sequence[int], items)
+
+        raise AssertionError("a collection read is not a Sequence")
+    def sized(items: MutableSequence[int]) -> _ITuple[int]:
+        result: _ITuple[int]|None = TryCreateSizedList(8, items)
+
+        if result is None: raise AssertionError("the sized list could not be created")
+
+        return result
+    def setFirst(items: _IList[int]) -> Function[object]: return lambda: items.SetAt(0, 9)
+
+    converters: Converters[int, int] = Converters[int, int](int, int)
+    inners: ReadOnlyArray[tuple[str, Function[_IList[int]]]] = (
+        ("a list", _source),
+        ("a sized list", _sized),
+        ("the reversed form of a list", lambda: List[int]([3, 2, 1]).AsReversed()),
+        ("a circular list", lambda: CircularList[int](List[int]([3, 1, 2]), 1)),
+        ("a rotatable list", lambda: RotatableList[int](List[int]([3, 1, 2]), 1)),
+        ("a selection list", lambda: SelectionList[int, int](_source(), converters)),
+        ("an observable collection", lambda: ObservableCollection[int](_source())))
+    encapsulators: ReadOnlyArray[tuple[str, Callable[[MutableSequence[int]], _ITuple[int]]]] = (
+        ("a list", lambda items: List[int](items)),
+        ("an array", lambda items: Array[int](items)),
+        ("a sized list", sized))
+
+    for innerName, createInner in inners:
+        for outerName, encapsulate in encapsulators:
+            inner: _IList[int] = createInner()
+
+            yield (f"{outerName} over {innerName}", setFirst(inner), encapsulate(asMutableSequence(inner)))
+
+    tuples: ReadOnlyArray[tuple[str, Callable[[Sequence[int]], _ITuple[int]]]] = (
+        ("a tuple", lambda items: Tuple[int](items)),
+        ("an equatable tuple", lambda items: EquatableTuple[int](items)))
+
+    for tupleName, createTuple in tuples:
+        source: List[int] = _source()
+
+        yield (f"{tupleName} over a list", setFirst(source), createTuple(source))
+
+        source = _source()
+
+        yield (f"{tupleName} over the read-only form of a list", setFirst(source), createTuple(asSequence(source.AsReadOnly())))
+
+        array: Array[int] = Array[int]((1, 2, 3))
+
+        yield (f"{tupleName} over an array", lambda: array.SetAt(0, 9), createTuple(array))
+
+        sortedList: SortedList[int] = SortedList[int]((1, 2, 3))
+
+        yield (f"{tupleName} over a sorted list", lambda: sortedList.Add(9), createTuple(sortedList))
+
+    inner = _source()
+
+    yield ("a circular list over a list over a list", setFirst(inner), CircularList[int](List[int](inner), 1))
+
+    source = _source()
+
+    yield ("a circular tuple over a tuple over the read-only form of a list", setFirst(source), CircularTuple[int](Tuple[int](asSequence(source.AsReadOnly())), 1))
+
+    source = _source()
+
+    yield ("a selection tuple over a tuple over the read-only form of a list", setFirst(source), SelectionTuple[int, int](Tuple[int](asSequence(source.AsReadOnly())), int))
+
+class TestACollectionFollowsTheCollectionOfTheFrameworkThatItReads(unittest.TestCase):
+    """D-157: a list, an array, a sized list or a tuple of the abstraction reads without copying a sequence that it
+    receives, collections of the framework included, and a write made through the framework on such a collection reached
+    none of its registries. It now subscribes to the collection of the framework that it reads, through the collection
+    registry of the latter, as a circular list does: the write revokes its immutable view and invalidates its enumerators,
+    and those of the forms built on it. A Python sequence escapes the framework, and is not followed."""
+
+    def test_a_write_on_what_it_reads_revokes_its_view_and_invalidates_its_enumerators(self) -> None:
+        for name, write, reader in _readersOfACollectionOfTheFramework():
+            with self.subTest(collection = name):
+                view: _ITuple[int] = reader.AsImmutable()
+                enumerator: IEnumerator[int] = _assertIsNotNone(self, reader.TryGetEnumerator())
+
+                self.assertTrue(enumerator.MoveNext())
+
+                write()
+
+                self.assertTrue(_revoked(view), f"the write of what {name} reads left its immutable view live")
+                self.assertRaises(DiscardedError, enumerator.MoveNext)
+
+    def test_its_registries_do_not_outlive_it(self) -> None:
+        """The collection read may outlive the one that reads it: the subscription holds the registries of the latter
+        weakly, as for a circular list, so that they leave it once the collection that reads it is dropped. A write of
+        the collection read then still revokes its own view."""
+
+        readers: ReadOnlyArray[tuple[str, Callable[[List[int]], Any]]] = (
+            ("a list", lambda items: List[int](items)),
+            ("an array", lambda items: Array[int](items)),
+            ("a sized list", lambda items: TryCreateSizedList(8, items)),
+            ("a tuple", lambda items: Tuple[int](items)))
+
+        for name, read in readers:
+            with self.subTest(collection = name):
+                source: List[int] = _source()
+                reader: Any = read(source)
+                registries: weakref.ReferenceType[Any] = weakref.ref(reader._GetCollectionRegistries())
+
+                reader.AsImmutable()
+
+                del reader
+                gc.collect()
+
+                self.assertIsNone(registries(), f"the registries of {name} outlived it")
+
+                view: _ITuple[int] = source.AsImmutable()
+
+                source.Add(9)
+
+                self.assertTrue(_revoked(view), f"the write of the list read by {name} no longer revokes its own view")
+
 class TestStatusCarriesTheCause(unittest.TestCase):
     """G11', the half that belongs to this chantier.
 
@@ -3026,6 +3150,54 @@ class TestHarnessNonVacuity(unittest.TestCase):
                 reversedType: Any = getattr(collection, typeName)
 
                 stack.enter_context(mock.patch.object(reversedType, "AsImmutable", keepingTheFirstView(reversedType.AsImmutable)))
+
+            broken: unittest.TestResult = _runBenches(bench)
+
+        self.assertEqual(len(broken.errors), 0, f"{name} raised on the rebuilt defect")
+        self.assertTrue(_fellIn(broken, name), f"{name} did not fall on the rebuilt defect")
+
+    def test_the_encapsulation_bench_falls_without_the_subscription(self) -> None:
+        """As at 0cf68f5e: _RegisterMonitor is rebuilt to do nothing on TupleBase, MutableTupleBase and ListBase, through
+        which a collection of the abstraction subscribes to the collection of the framework that it reads. The circular
+        types, which subscribe through classes of their own, keep their subscription (D-157)."""
+
+        import WinCopies.Collections.Abstraction.Collection as collection
+
+        def unsubscribed(self: Any, container: Any) -> None: pass
+
+        name: str = "test_a_write_on_what_it_reads_revokes_its_view_and_invalidates_its_enumerators"
+        bench: ReadOnlyArray[tuple[type[unittest.TestCase], str]] = ((TestACollectionFollowsTheCollectionOfTheFrameworkThatItReads, name),)
+
+        self.assertEqual(_fallen(_runBenches(bench)), 0, f"{name} is expected to pass on the intact tree")
+
+        with contextlib.ExitStack() as stack:
+            for base in (collection.TupleBase, collection.MutableTupleBase, collection.ListBase): stack.enter_context(mock.patch.object(base, "_RegisterMonitor", unsubscribed))
+
+            broken: unittest.TestResult = _runBenches(bench)
+
+        self.assertEqual(len(broken.errors), 0, f"{name} raised on the rebuilt defect")
+        self.assertTrue(_fellIn(broken, name), f"{name} did not fall on the rebuilt defect")
+
+    def test_the_lifetime_bench_falls_when_the_subscription_holds_strongly(self) -> None:
+        """_RegisterMonitor is rebuilt, on the same three classes, to register the registries in the collection registry
+        of the collection read through its RegisterObject, which holds them strongly: the registries of a dropped
+        collection then stay in the collection it read. The collection monitors route RegisterObject to RegisterMonitor,
+        so _RegisterObject would not rebuild it."""
+
+        import WinCopies.Collections.Abstraction.Collection as collection
+
+        def strongly(self: Any, container: Any) -> None:
+            monitors: Any = container.TryGetCollectionMonitors()
+
+            if monitors is not None: monitors._GetRegistries().RegisterObject(self._GetCollectionRegistries())
+
+        name: str = "test_its_registries_do_not_outlive_it"
+        bench: ReadOnlyArray[tuple[type[unittest.TestCase], str]] = ((TestACollectionFollowsTheCollectionOfTheFrameworkThatItReads, name),)
+
+        self.assertEqual(_fallen(_runBenches(bench)), 0, f"{name} is expected to pass on the intact tree")
+
+        with contextlib.ExitStack() as stack:
+            for base in (collection.TupleBase, collection.MutableTupleBase, collection.ListBase): stack.enter_context(mock.patch.object(base, "_RegisterMonitor", strongly))
 
             broken: unittest.TestResult = _runBenches(bench)
 
