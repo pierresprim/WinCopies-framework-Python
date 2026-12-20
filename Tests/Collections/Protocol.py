@@ -30,7 +30,7 @@ from WinCopies.Collections.Abstraction.Collection import CreateArray, CreateList
 from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateOrderedSet
 from WinCopies.Collections.Abstraction.Selection import Converters
 from WinCopies.Collections.Abstraction.Selection.Collection import List as SelectionList
-from WinCopies.Collections.Circular import CircularList, CircularTuple
+from WinCopies.Collections.Circular import CircularList, CircularTuple, RotatableList
 from WinCopies.Collections.Core import Mutability
 from WinCopies.Collections.Extensions import IDefaultMutableSequence
 from WinCopies.Collections.ObjectModel.Collection import ObservableCollection
@@ -80,6 +80,8 @@ _CARRIERS: ReadOnlyArray[tuple[str, _Factory, tuple[Any, Any], tuple[bool, bool,
     ("CircularList over a full SizedList", lambda: CircularList[int](_sizedList(3, [2, 0, 1]), 1),                             (7, 9),     (True,  True,  False)),
     ("CircularList over OrderedSet.AsList()", lambda: CircularList[int](CreateOrderedSet([2, 0, 1]).AsList(), 1),              (7, 9),     (True,  True,  True)),
     ("CircularList.AsReversed()",          lambda: CircularList[int](CreateList([1, 0, 2]), 2).AsReversed(),                   (7, 9),     (True,  True,  True)),
+    ("RotatableList, start 1",             lambda: RotatableList[int](CreateList([2, 0, 1]), 1),                               (7, 9),     (True,  True,  True)),
+    ("RotatableList.AsCircular()",         lambda: RotatableList[int](CreateList([2, 0, 1]), 1).AsCircular(),                  (7, 9),     (True,  True,  True)),
     ("CreateArray",                        lambda: CreateArray([0, 1, 2]),                                                     (7, 9),     (False, False, False)),
     ("List.AsReadOnly()",                  lambda: CreateList([0, 1, 2]).AsReadOnly(),                                         (7, 9),     (False, False, False)),
     ("List.AsImmutable()",                 lambda: CreateList([0, 1, 2]).AsImmutable(),                                        (7, 9),     (False, False, False)),
@@ -102,7 +104,7 @@ def _sequence(carrier: Any) -> Any:
     return carrier.AsMutableSequence() if hasattr(carrier, "AsMutableSequence") else carrier.AsSequence()
 
 def _at(act: IndexedValueComparison[Any], index: int) -> _Act:
-    return lambda sequence: act(sequence, index)
+    return lambda sequence: act(index, sequence)
 
 def _scalarChanges(count: int, values: tuple[Any, Any], offers: tuple[bool, bool, bool]) -> Iterator[tuple[str, _Act]]:
     """Every scalar use of the Python path on a carrier of `count` items: indices from two before
@@ -148,7 +150,12 @@ def _divergeScalar(factory: _Factory, act: _Act) -> str|None:
 
 class TestAScalarIndexIsResolvedAsPythonDoes(unittest.TestCase):
     """D-53, closed: the Python path refused a negative scalar index, raised KeyError for one out of
-    range, and insert refused an index that list.insert brings back inside the sequence."""
+    range, and insert refused an index that list.insert brings back inside the sequence.
+
+    From cfd3fb40 to its repair on 2026-12-20, _at gave the act the sequence where it expects the
+    index: every use raised the same TypeError or AttributeError on both paths, and the bench
+    compared nothing, while its control counted that error as a fall. RotatableList and its circular
+    view joined the carriers then: until d15b4a97, the insert of the circular view did nothing."""
 
     def test_every_scalar_use_matches_python(self) -> None:
         for name, label, factory, act in _scalarCases():
@@ -220,6 +227,13 @@ _MEMBERS: ReadOnlyArray[tuple[str, _Factory, ReadOnlyArray[Any]]] = (
 """Converting collections, each asked for an item it holds, one it does not, and one of the source's
 type or the view's that it does not hold either."""
 
+def _answer(ask: Function[bool]) -> bool|str:
+    """What a membership question answers, a recursion being reported as an answer, so that a bench
+    falls on it by an assertion."""
+
+    try: return ask()
+    except RecursionError: return "RecursionError"
+
 class TestAConvertingCollectionAnswersMembership(unittest.TestCase):
     """D-80, closed: Contains asked `value in self.AsSequence()`, and the sequence is the collection
     itself, whose __contains__ asks Contains again. Contains and `in` raised RecursionError on every
@@ -232,8 +246,8 @@ class TestAConvertingCollectionAnswersMembership(unittest.TestCase):
                     collection: Any = factory()
                     expected: bool = value in list(collection.AsIterable())
 
-                    self.assertIs(collection.Contains(value), expected, f"{name}.Contains({value!r})")
-                    self.assertIs(value in collection.AsSequence(), expected, f"{value!r} in {name}")
+                    self.assertIs(_answer(lambda: collection.Contains(value)), expected, f"{name}.Contains({value!r})")
+                    self.assertIs(_answer(lambda: value in collection.AsSequence()), expected, f"{value!r} in {name}")
 
 def _run(bench: unittest.TestCase|unittest.TestSuite, failfast: bool = False) -> unittest.TestResult:
     result: unittest.TestResult = unittest.TestResult()
@@ -296,7 +310,8 @@ class TestTheProtocolBenchesCanFail(unittest.TestCase):
 
         with rebuild(): broken: unittest.TestResult = _run(bench(), True)
 
-        self.assertGreater(_fell(broken), 0, f"the {what} bench did not fall on the rebuilt tree")
+        self.assertEqual(len(broken.errors), 0, f"the {what} bench raised on the rebuilt tree")
+        self.assertGreater(len(broken.failures), 0, f"the {what} bench did not fall on the rebuilt tree")
 
     def test_the_scalar_bench_falls_when_the_index_is_taken_as_it_is(self) -> None:
         """Taking the index as it is, as both resolutions did before, rebuilds D-53."""
