@@ -36,8 +36,8 @@ from WinCopies.Collections.Circular import (CircularList, CircularTuple, Circula
                                             RotatableList, RotatableTuple, RotatableEquatableTuple, RotatableArray)
 from WinCopies.Collections.Extensions.Collection import _ReversedTuple, _ReversedEquatableTuple, _ReversedSortedTuple #pyright: ignore[reportPrivateUsage]
 from WinCopies.Collections.Extensions.Core import (ITuple, IList, ISortedTuple,
-                                              _ImmutableTuple, _ImmutableEquatableTuple, _ImmutableSortedTuple, #pyright: ignore[reportPrivateUsage]
-                                              ImmutableTuple, CreateImmutableTuple, CreateImmutableEquatableTuple)
+                                                   _ImmutableTuple, _ImmutableEquatableTuple, _ImmutableSortedTuple, #pyright: ignore[reportPrivateUsage]
+                                                   ImmutableTuple, CreateImmutableTuple, CreateImmutableEquatableTuple)
 from WinCopies.Collections.Iteration import Select
 from WinCopies.Collections.ObjectModel.Collection import ObservableCollection
 from WinCopies.Collections.Range import SetValues

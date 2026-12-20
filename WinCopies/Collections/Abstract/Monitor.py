@@ -1,9 +1,9 @@
 from typing import final
 
 from WinCopies.Collections.Extensions.Core import (ICollectionMonitors, IRevocableViewMonitor, IEquatableCollectionViewMonitor, IHashableCollectionViewMonitor,
-                                              IGenericCollectionViewMonitorImplementation,
-                                              ITuple, IEquatableTuple, IHashableTuple,
-                                              CollectionViewMonitorAbstract as _CollectionViewMonitorAbstract)
+                                                   IGenericCollectionViewMonitorImplementation,
+                                                   ITuple, IEquatableTuple, IHashableTuple,
+                                                   CollectionViewMonitorAbstract as _CollectionViewMonitorAbstract)
 from WinCopies.Typing.Delegate import Method
 from WinCopies.Typing.Discard import DiscardReason
 

@@ -60,9 +60,9 @@ from WinCopies.Collections.Enumeration import IterationResult
 from WinCopies.Collections.Enumeration.Core import IEnumerator
 from WinCopies.Collections.Extensions import IDefaultMutableSequence
 from WinCopies.Collections.Extensions.Core import (ITupleBase,
-                                              ITuple as _ITuple, ISortedTuple, IEquatableTuple, IHashableTuple,
-                                              IList as _IList, ISizedList,
-                                              CreateImmutableTuple)
+                                                   ITuple as _ITuple, ISortedTuple, IEquatableTuple, IHashableTuple,
+                                                   IList as _IList, ISizedList,
+                                                   CreateImmutableTuple)
 from WinCopies.Collections.Extensions.Mapping import IOrderedSet
 from WinCopies.Collections.Extensions.Revocable import RevocableViewRegistry
 from WinCopies.Collections.Linked.Singly import IReadOnlyCountableEnumerableList

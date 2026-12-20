@@ -19,12 +19,12 @@ from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
 from WinCopies.Collections.Extensions import Sequence, MutableSequence
 from WinCopies.Collections.Extensions.Collection import IImmutableProjectionProvider, IImmutableEquatableProjectionsProvider, IImmutableProjection, IImmutableEquatableProjections, ITupleBase, IArrayBase, CollectionBase, TupleAbstract as _TupleAbstract, TupleCollectionBase, EquatableTupleCollectionBase, HashableTupleCollectionBase, ArrayList
 from WinCopies.Collections.Extensions.Core import (ICollectionViewMonitor, IEquatableCollectionViewMonitor,
-                                              ICollectionMonitors,
-                                              ITuple, IEquatableTuple, IHashableTuple,
-                                              IArray, IList,
-                                              ImmutableTuple, ImmutableEquatableTuple,
-                                              AreTuplesEqual,
-                                              CreateImmutableTuple, CreateImmutableEquatableTuple)
+                                                   ICollectionMonitors,
+                                                   ITuple, IEquatableTuple, IHashableTuple,
+                                                   IArray, IList,
+                                                   ImmutableTuple, ImmutableEquatableTuple,
+                                                   AreTuplesEqual,
+                                                   CreateImmutableTuple, CreateImmutableEquatableTuple)
 from WinCopies.Collections.Extensions.Util import GetViewString, GetImmutableView, GetTupleHash
 from WinCopies.Collections.Iteration import Select
 from WinCopies.Collections.Iteration.Enumeration import AnyItem

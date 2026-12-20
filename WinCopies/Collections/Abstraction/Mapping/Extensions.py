@@ -17,10 +17,10 @@ from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumer
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
 from WinCopies.Collections.Extensions.Collection import IImmutableEquatableProjectionProvider, IImmutableEquatableProjection, MutableList, CollectionAbstract
 from WinCopies.Collections.Extensions.Core import (ICollectionMonitors, IEquatableCollectionViewMonitor,
-                                              ITuple, IEquatableTuple, IArray, IList,
-                                              EquatableCollectionViewMonitor,
-                                              ImmutableTuple, ImmutableEquatableTuple,
-                                              SequenceAbstract)
+                                                   ITuple, IEquatableTuple, IArray, IList,
+                                                   EquatableCollectionViewMonitor,
+                                                   ImmutableTuple, ImmutableEquatableTuple,
+                                                   SequenceAbstract)
 from WinCopies.Collections.Extensions.Mapping import IReadOnlyOrderedSet, IReadOnlyKeyedSet, ISet, IOrderedSet, IKeyedSet
 from WinCopies.Collections.Extensions.Util import GetViewString
 from WinCopies.Collections.Iteration import Select
