@@ -573,10 +573,25 @@ class IArray[T](ITuple[T], ICountableIndexable[T], ISwappableBase[int, T]):
         ...
 
 class IListAbstract[T](IInterface):
+    """
+    Inserts an item at a position of a list. IList implements it, and MutableSequence builds on it the insert of the Python protocol.
+    """
     def __init__(self) -> None: super().__init__()
 
     @abstractmethod
     def Insert(self, index: int, value: T) -> None:
+        """
+        Inserts the given value at the given position, which counts from the start of this list, the items from that position on moving one place further.
+
+        Args:
+            index: The position of the value once inserted, from 0 to the count of this list, which inserts it at the end.
+            value: The value to insert.
+
+        Raises:
+            IndexError: If index is negative or greater than the count of this list.
+
+        Remarks:
+            Unlike the insert of the Python protocol, a negative position is refused rather than counted from the end. A list can also refuse the value itself, as the list of an ordered set refuses an item that it already holds."""
         ...
 class IListBase[T](ITuple[T], ICountableList[T]):
     def __init__(self) -> None: super().__init__()
