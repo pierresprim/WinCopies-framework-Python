@@ -42,11 +42,18 @@ class CollectionAbstractor[T](MutableSequence[T], KeyableBase[int, T], IList[T])
     @final
     def __getitem__(self, index: SupportsIndex|slice) -> T|MutableSequenceBase[T]: return self.GetAt(GetSequenceIndex(index, self.GetCount())) if isinstance(index, SupportsIndex) else self.SliceAt(index).AsMutableSequence()
 
-class CollectionBase[TItem, TList](CollectionAbstractor[TItem], GenericConstraint[TList, IList[TItem]]):
+class CollectionBase[TItem, TList](CollectionAbstractor[TItem], ICursorProvider[TItem], GenericConstraint[TList, IList[TItem]]):
     def __init__(self, items: TList) -> None:
+        def updateCursorProvider(func: IFunction[ILinkedCursorProvider[TItem]]) -> None: self.__cursorProvider = func
+        
         super().__init__()
 
         self.__items: TList = items
+        
+        self.__cursorProvider: IFunction[ILinkedCursorProvider[TItem]] = self._CreateCursorProvider(updateCursorProvider) #type: ignore[no-redef]
+    
+    @final
+    def _GetCursorProvider(self) -> IFunction[ILinkedCursorProvider[TItem]]: return self.__cursorProvider
     
     @final
     def _GetContainer(self) -> TList: return self.__items
@@ -474,14 +481,12 @@ class _FixedSizeObservableCollectionUpdater[T](ValueFunctionUpdater[IFixedSizeOb
     
     def _GetValue(self) -> IFixedSizeObservableCollection[T]: return _FixedSizeObservableCollection[T](self.__items)
 
-class ObservableCollection[T](Collection[T], CollectionAbstract[T], IObservableCollection[T], ICursorProvider[T]):
+class ObservableCollection[T](Collection[T], CollectionAbstract[T], IObservableCollection[T]):
     def __init__(self, items: IList[T]) -> None:
         def updateReadOnly(func: IFunction[IReadOnlyObservableCollection[T]]) -> None: self.__readOnly = func
         def updateFixedSize(func: IFunction[IFixedSizeObservableCollection[T]]) -> None: self.__fixedSize = func
         
         def updateReversed(func: IFunction[IList[T]]) -> None: self.__reversed = func
-        
-        def updateCursorProvider(func: IFunction[ILinkedCursorProvider[T]]) -> None: self.__cursorProvider = func
         
         super().__init__(items)
 
@@ -495,11 +500,6 @@ class ObservableCollection[T](Collection[T], CollectionAbstract[T], IObservableC
         self.__fixedSize: IFunction[IFixedSizeObservableCollection[T]] = _FixedSizeObservableCollectionUpdater[T](self, updateFixedSize) #type: ignore[no-redef]
         
         self.__reversed: IFunction[IList[T]] = self._GetReversedUpdater(updateReversed) #type: ignore[no-redef]
-        
-        self.__cursorProvider: IFunction[ILinkedCursorProvider[T]] = self._CreateCursorProvider(updateCursorProvider) #type: ignore[no-redef]
-    
-    @final
-    def _GetCursorProvider(self) -> IFunction[ILinkedCursorProvider[T]]: return self.__cursorProvider
     
     @final
     def GetEventManager(self) -> IObservableCollectionEvents[T]: return self.__eventManager
