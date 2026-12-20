@@ -472,7 +472,7 @@ class ITuple[T](IReadOnlyCountableIndexableList[T]):
             NotSupportedError: If this collection is not immutable, but its implementation provides no view monitor to get a view from. This reveals an implementation error, described in ITupleBase._GetCollectionViewMonitor.
 
         Remarks:
-            The changes that revoke the view are those that this collection sees, whether they are made through its methods or through its Python protocol. A collection that subscribes to the collection that it reads, such as a circular tuple, sees the changes of the latter, whereas an abstractor that only encapsulates a sequence, such as Tuple, sees only its own. A change made directly to an encapsulated Python sequence is not seen, which is an assumed limitation."""
+            The changes that revoke the view are those that this collection sees, whether they are made through its methods or through its Python protocol. A collection that reads another collection of the framework sees the changes of the latter too. A change made directly to an encapsulated Python sequence is not seen, which is an assumed limitation."""
         ...
     
     @abstractmethod

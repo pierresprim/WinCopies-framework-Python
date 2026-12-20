@@ -67,6 +67,11 @@ class TupleBase[TItem, TSequence](TupleAbstract[TItem, TSequence], _TupleBase[TI
         super().__init__()
 
         self.__items: TSequence = items
+
+        # The registry of a collection of the framework read here holds the registries of this object weakly, so that its writes reach them, and that they leave it once this object is dropped. A Python sequence escapes the framework.
+        container: _Sequence[TItem] = self._GetInnerContainer()
+
+        if isinstance(container, ITuple): self._RegisterMonitor(container)
     
     @final
     def _GetContainer(self) -> TSequence: return self.__items
@@ -86,6 +91,11 @@ class MutableTupleBase[TItem, TSequence](TupleAbstract[TItem, TSequence], _Array
         super().__init__()
 
         self.__items: TSequence = items
+
+        # The registry of a collection of the framework read here holds the registries of this object weakly, so that its writes reach them, and that they leave it once this object is dropped. A Python sequence escapes the framework.
+        container: _Sequence[TItem] = self._GetInnerContainer()
+
+        if isinstance(container, ITuple): self._RegisterMonitor(container)
     
     @final
     def _GetContainer(self) -> TSequence: return self.__items
@@ -137,7 +147,7 @@ class PolymorphTuple[T](TupleBase[T, _Sequence[T]]):
     def TryGetSourceMutability(self) -> Mutability|None: return self.__mutability
 
     # Over a tuple, which cannot change, the immutable tuple shares it, and is kept as a view would be. Over a
-    # modifiable sequence, which this abstractor does not follow, a kept copy could be outdated: it copies at each call.
+    # modifiable sequence, which can be a Python sequence that this abstractor does not follow, a kept copy could be outdated: it copies at each call.
     @final
     def ToImmutable(self) -> ImmutableTuple[T]:
         immutable: ImmutableTuple[T]|None = self.__immutable
@@ -399,6 +409,11 @@ class ListBase[T](ListAbstract[T], ArrayBaseAbstract[T, _MutableSequence[T], ILi
         super().__init__(items)
 
         self.__readOnly: IFunction[ITuple[T]] = self._CreateReadOnlyUpdater(updateReadOnly) # type: ignore[no-redef]
+
+        # The registry of a collection of the framework read here holds the registries of this object weakly, so that its writes reach them, and that they leave it once this object is dropped. A Python sequence escapes the framework.
+        container: _MutableSequence[T] = self._GetContainer()
+
+        if isinstance(container, ITuple): self._RegisterMonitor(container)
     
     @final
     def _GetCollectionMonitors(self) -> IObjectMonitor: return self._GetCollectionRegistries()
