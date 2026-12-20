@@ -8,9 +8,9 @@ from WinCopies.Collections.Abstract.Collection import (Tuple as _Tuple, Equatabl
 from WinCopies.Collections.Abstract.Mapping import Set as _Set, Dictionary as _Dictionary
 from WinCopies.Collections.Abstraction.Selection import IConverters, ConverterBase, TwoWayConverter
 from WinCopies.Collections.Core import Mutability
-from WinCopies.Collections.Extensions import (IDefaultMutableSequence,
-                                              ITuple, IEquatableTuple, IHashableTuple,
-                                              IArray, IList)
+from WinCopies.Collections.Extensions import IDefaultMutableSequence
+from WinCopies.Collections.Extensions.Core import (ITuple, IEquatableTuple, IHashableTuple,
+                                                   IArray, IList)
 from WinCopies.Collections.Extensions.Mapping import ISet, IDictionary
 from WinCopies.Typing.Comparison import EquatableProtocol, HashableProtocol
 from WinCopies.Typing.Delegate import Converter as _Converter

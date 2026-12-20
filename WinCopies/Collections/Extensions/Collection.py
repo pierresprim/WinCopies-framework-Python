@@ -17,14 +17,15 @@ from WinCopies.Collections.Core.Buffering.Collection import IReadOnlyCursorProvi
 from WinCopies.Collections.Core.Enumeration import TupleEnumerator, ResumableTupleEnumerator, ResumableEnumeratorRegistry
 from WinCopies.Collections.Enumeration.Core import IInvalidatableEnumeratorBase, ICountableEnumerable, IEnumerator
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
-from WinCopies.Collections.Extensions import (ICollectionViewMonitor, IEquatableCollectionViewMonitor, IHashableCollectionViewMonitor, ISortedCollectionViewMonitor,
-                                              ICollectionMonitors, ICollectionMonitorsProvider, IRevocableViewMonitor, ICollection,
+from WinCopies.Collections.Extensions import ICollection, Sequence, MutableSequence
+from WinCopies.Collections.Extensions.Core import (ICollectionViewMonitor, IEquatableCollectionViewMonitor, IHashableCollectionViewMonitor, ISortedCollectionViewMonitor,
+                                              ICollectionMonitors, ICollectionMonitorsProvider, IRevocableViewMonitor,
                                               ITupleBase as ITupleAbstract, ITuple, IEquatableTuple, IHashableTuple, ISortedTuple,
                                               IArray,
                                               IListBase, IList, ISortedList, ISortedListCollection,
                                               CollectionViewMonitor, EquatableCollectionViewMonitor, SortedCollectionViewMonitor,
                                               ImmutableTuple, ImmutableEquatableTuple, ImmutableSortedTuple,
-                                              SequenceAbstract, MutableSequenceAbstract, Sequence, MutableSequence,
+                                              SequenceAbstract, MutableSequenceAbstract,
                                               AreTuplesEqual,
                                               CreateImmutableTuple, CreateImmutableEquatableTuple)
 from WinCopies.Collections.Extensions.Revocable import IRevocableViewRegistry, RevocableViewRegistry

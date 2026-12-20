@@ -13,7 +13,7 @@ from typing import Protocol, Type, final
 from WinCopies import IInterface, Abstract
 from WinCopies.Collections import Generator
 from WinCopies.Collections.Abstraction.Collection import Array
-from WinCopies.Collections.Extensions import IArray
+from WinCopies.Collections.Extensions.Core import IArray
 from WinCopies.Collections.Util import GetLastItem
 from WinCopies.String import TrySplit, SplitFromLast
 from WinCopies.Typing import INullable, GetNullable, GetNullValue, TryGetValue

@@ -15,11 +15,11 @@ from WinCopies.Collections.Enumeration import GetIterationContext
 from WinCopies.Collections.Enumeration.Buffering import BuildIterable
 from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumerator, CountableEnumerable
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
-from WinCopies.Collections.Extensions import (ICollectionMonitors, IEquatableCollectionViewMonitor,
+from WinCopies.Collections.Extensions.Core import (ICollectionMonitors, IEquatableCollectionViewMonitor,
                                               ITuple, IEquatableTuple, IArray, IList,
                                               EquatableCollectionViewMonitor,
                                               ImmutableTuple, ImmutableEquatableTuple,
-                                              SequenceAbstract, MutableSequence)
+                                              SequenceAbstract)
 from WinCopies.Collections.Extensions.Collection import IImmutableEquatableProjectionProvider, IImmutableEquatableProjection, MutableList, CollectionAbstract
 from WinCopies.Collections.Extensions.Mapping import IReadOnlyOrderedSet, IReadOnlyKeyedSet, ISet, IOrderedSet, IKeyedSet
 from WinCopies.Collections.Extensions.Util import GetViewString

@@ -6,7 +6,7 @@ from typing import final, Callable, Iterable
 from WinCopies import IInterface, Abstract
 from WinCopies.Collections.Abstraction.Collection import SortedList, CreateArrayList
 from WinCopies.Collections.Core import IArray
-from WinCopies.Collections.Extensions import ISortedList
+from WinCopies.Collections.Extensions.Core import ISortedList
 from WinCopies.Collections.Linked.Singly import IList, IQueue, IStack, IReadOnlyQueue, IReadOnlyStack, Queue, Stack, ReadOnlyQueueUpdater, ReadOnlyStackUpdater
 from WinCopies.Typing import INullable, GetNullValue
 from WinCopies.Typing.Delegate import Predicate, Converter, IFunction

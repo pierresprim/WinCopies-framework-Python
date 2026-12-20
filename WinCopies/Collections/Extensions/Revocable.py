@@ -12,7 +12,7 @@ from WinCopies.Collections.Core import Mutability
 from WinCopies.Collections.Core.Buffering import IReadOnlyLinkedCursorProvider
 from WinCopies.Collections.Enumeration.Core import IEnumerator
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
-from WinCopies.Collections.Extensions import (IRevocableViewMonitor, ICollectionViewMonitor, IEquatableCollectionViewMonitor, ISortedCollectionViewMonitor, ICollectionMonitors,
+from WinCopies.Collections.Extensions.Core import (IRevocableViewMonitor, ICollectionViewMonitor, IEquatableCollectionViewMonitor, ISortedCollectionViewMonitor, ICollectionMonitors,
                                               ITuple, IEquatableTuple, ISortedTuple,
                                               CollectionViewMonitor, EquatableCollectionViewMonitor, SortedCollectionViewMonitor,
                                               SequenceAbstract,

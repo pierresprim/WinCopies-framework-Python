@@ -7,7 +7,7 @@ from WinCopies.Collections.Core import Mutability, ICountable
 from WinCopies.Collections.Core.Enumeration import TupleEnumerator, ResumableTupleEnumerator
 from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumerator
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
-from WinCopies.Collections.Extensions import ITuple, IEquatableTuple, ICollectionViewMonitor, IEquatableCollectionViewMonitor
+from WinCopies.Collections.Extensions.Core import ITuple, IEquatableTuple, ICollectionViewMonitor, IEquatableCollectionViewMonitor
 from WinCopies.Collections.Loop import DoForEachAndFirst
 from WinCopies.Collections.Registry.Collection.Indexable import IResumableEnumeratorMonitor
 from WinCopies.Collections.Util import CreateSequence, CreateTuple

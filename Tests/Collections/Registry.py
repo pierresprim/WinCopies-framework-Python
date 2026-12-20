@@ -59,7 +59,8 @@ from WinCopies.Collections.Circular import (IRotatableTuple, CircularList, Circu
 from WinCopies.Collections.Core import Mutability, ICountable, ICollection, IWriteOnlyIndexable, ITuple, IArray, IList, ISortedList
 from WinCopies.Collections.Enumeration import IterationResult
 from WinCopies.Collections.Enumeration.Core import IEnumerator
-from WinCopies.Collections.Extensions import (IDefaultMutableSequence, ITupleBase,
+from WinCopies.Collections.Extensions import IDefaultMutableSequence
+from WinCopies.Collections.Extensions.Core import (ITupleBase,
                                               ITuple as _ITuple, ISortedTuple, IEquatableTuple, IHashableTuple,
                                               IList as _IList, ISizedList,
                                               CreateImmutableTuple)

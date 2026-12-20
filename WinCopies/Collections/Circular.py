@@ -17,11 +17,11 @@ from WinCopies.Collections.Abstraction.Selection.Enumeration import CreateCounta
 from WinCopies.Collections.Core import Mutability
 from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumerator
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
-from WinCopies.Collections.Extensions import (ICollectionMonitors,
+from WinCopies.Collections.Extensions import Sequence, MutableSequence
+from WinCopies.Collections.Extensions.Core import (ICollectionMonitors,
                                               ITuple, IEquatableTuple, IHashableTuple,
                                               IArray, IList,
                                               ImmutableTuple, ImmutableEquatableTuple,
-                                              Sequence, MutableSequence,
                                               AreTuplesEqual,
                                               CreateImmutableTuple, CreateImmutableEquatableTuple)
 from WinCopies.Collections.Extensions.Collection import (IImmutableProjectionProvider, IImmutableEquatableProjectionsProvider,

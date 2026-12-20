@@ -4,7 +4,7 @@ from typing import overload, SupportsIndex
 from WinCopies.Collections.Core import ICountable, ITuple as ITupleBase, IList as IListBase
 from WinCopies.Collections.Enumeration import GetIterationContext
 from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, CreateCountableIterable
-from WinCopies.Collections.Extensions import ITuple, IList
+from WinCopies.Collections.Extensions.Core import ITuple, IList
 from WinCopies.Collections.Iteration.Extensions import Count
 from WinCopies.Collections.Linked.Singly import ICountableEnumerableList, CreateEnumerableStack
 from WinCopies.Collections.Util import ReverseIndex, GetSequenceIndex, ThrowSliceLengthError, ThrowSpanRefusedError, ThrowZeroStepError

@@ -11,15 +11,13 @@ from WinCopies.Collections.Core import Mutability
 from WinCopies.Collections.Core.Buffering import IReadOnlyLinkedCursorProvider
 from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumerator
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
-from WinCopies.Collections.Extensions import (IDefaultMutableSequence,
-                                              ICollection,
-                                              ITuple, IEquatableTuple, IHashableTuple,
-                                              IArray,
-                                              IList, ISortedList, ISizedList,
-                                              Sequence, MutableSequence,
-                                              ImmutableTuple, ImmutableEquatableTuple, ImmutableSortedTuple,
-                                              AreTuplesEqual,
-                                              CreateImmutableTuple, CreateImmutableEquatableTuple)
+from WinCopies.Collections.Extensions import IDefaultMutableSequence, ICollection, Sequence, MutableSequence
+from WinCopies.Collections.Extensions.Core import (ITuple, IEquatableTuple, IHashableTuple,
+                                                   IArray,
+                                                   IList, ISortedList, ISizedList,
+                                                   ImmutableTuple, ImmutableEquatableTuple, ImmutableSortedTuple,
+                                                   AreTuplesEqual,
+                                                   CreateImmutableTuple, CreateImmutableEquatableTuple)
 from WinCopies.Collections.Extensions.Collection import (IManagedCollection,
                                                          IImmutableProjectionProvider, IImmutableSortedProjectionsProvider, IImmutableProjection, IImmutableSortedProjections,
                                                          TupleAbstractBase as _TupleAbstractBase, TupleAbstract as _TupleAbstract, TupleBase as _TupleBase,

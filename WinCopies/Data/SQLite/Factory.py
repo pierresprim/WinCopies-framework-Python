@@ -8,7 +8,7 @@ from typing import final
 import WinCopies.Data
 
 from WinCopies import Abstract, String
-from WinCopies.Collections.Extensions import IHashableTuple
+from WinCopies.Collections.Extensions.Core import IHashableTuple
 from WinCopies.Collections.Iteration import Select
 from WinCopies.Enum import HasFlag
 from WinCopies.String import CommaJoin

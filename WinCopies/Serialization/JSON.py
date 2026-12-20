@@ -13,7 +13,7 @@ from WinCopies.Collections.Enumeration.Abstraction import AbstractionEnumerator
 from WinCopies.Collections.Enumeration.Core import IEnumerable, ICountableEnumerable, IEnumerator, EnumeratorProvider, IteratorProvider, IterationContext, AsEnumerator
 from WinCopies.Collections.Enumeration.Recursive import IRecursivelyScannable
 from WinCopies.Collections.Enumeration.Recursive.Scannable import Events, IGeneratorProvider, RecursivelyIteratorProvider, ObjectGeneratorProvider
-from WinCopies.Collections.Extensions import ITuple
+from WinCopies.Collections.Extensions.Core import ITuple
 from WinCopies.Collections.Extensions.Mapping import IReadOnlyDictionary, IDictionary
 from WinCopies.Collections.Linked.Singly import IQueue, Queue
 from WinCopies.Delegates import BoolFalse

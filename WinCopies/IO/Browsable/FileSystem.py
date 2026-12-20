@@ -3,7 +3,7 @@ from typing import final
 
 from WinCopies import Abstract
 from WinCopies.Collections.Enumeration.Core import IEnumerable
-from WinCopies.Collections.Extensions import ISortedList
+from WinCopies.Collections.Extensions.Core import ISortedList
 from WinCopies.IO import IDirEntry
 from WinCopies.IO.Browsable import BrowsableUpdater, IBrowsableInfo, IBrowsableNameInfo, IBrowsablePathInfo, IExplorable, Browsable
 from WinCopies.Typing.Delegate import IFunction, Method

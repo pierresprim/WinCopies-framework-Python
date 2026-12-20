@@ -16,12 +16,12 @@ from WinCopies.Collections.Core import Mutability
 from WinCopies.Collections.Core.Buffering import IReadOnlyLinkedCursorProvider, ILinkedCursorProvider
 from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumerator, CountableEnumerable, Enumerator
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
-from WinCopies.Collections.Extensions import (ICollectionViewMonitor, IEquatableCollectionViewMonitor,
+from WinCopies.Collections.Extensions import Sequence, MutableSequence
+from WinCopies.Collections.Extensions.Core import (ICollectionViewMonitor, IEquatableCollectionViewMonitor,
                                               ICollectionMonitors,
                                               ITuple, IEquatableTuple, IHashableTuple,
                                               IArray, IList,
                                               ImmutableTuple, ImmutableEquatableTuple,
-                                              Sequence, MutableSequence,
                                               AreTuplesEqual,
                                               CreateImmutableTuple, CreateImmutableEquatableTuple)
 from WinCopies.Collections.Extensions.Collection import IImmutableProjectionProvider, IImmutableEquatableProjectionsProvider, IImmutableProjection, IImmutableEquatableProjections, ITupleBase, IArrayBase, CollectionBase, TupleAbstract as _TupleAbstract, TupleCollectionBase, EquatableTupleCollectionBase, HashableTupleCollectionBase, ArrayList

@@ -5,7 +5,7 @@ from WinCopies.Collections.Abstraction.Mapping import Set
 from WinCopies.Collections.Core import IList as IListBase
 from WinCopies.Collections.Enumeration import GetIterationContext
 from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, CreateCountableIterable
-from WinCopies.Collections.Extensions import IList
+from WinCopies.Collections.Extensions.Core import IList
 from WinCopies.Collections.Iteration.Extensions import Count
 from WinCopies.Collections.Mapping import ISet
 from WinCopies.Collections.Range import ResolveKey

@@ -4,7 +4,7 @@ from typing import final
 
 from WinCopies import Abstract
 from WinCopies.Collections.Enumeration.Core import IEnumerable, CreateIteratorProvider
-from WinCopies.Collections.Extensions import ISortedList
+from WinCopies.Collections.Extensions.Core import ISortedList
 from WinCopies.IO.Browsable import BrowsableUpdater, IBrowsableNameInfo, IBrowsablePathInfo, IExplorable, BrowsableBase, BrowsableNameInfo
 from WinCopies.Typing.Delegate import IFunction, Method
 from WinCopies.Typing.Reflection.Extensions import ModuleInfo

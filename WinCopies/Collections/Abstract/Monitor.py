@@ -1,6 +1,6 @@
 from typing import final
 
-from WinCopies.Collections.Extensions import (ICollectionMonitors, IRevocableViewMonitor, IEquatableCollectionViewMonitor, IHashableCollectionViewMonitor,
+from WinCopies.Collections.Extensions.Core import (ICollectionMonitors, IRevocableViewMonitor, IEquatableCollectionViewMonitor, IHashableCollectionViewMonitor,
                                               IGenericCollectionViewMonitorImplementation,
                                               ITuple, IEquatableTuple, IHashableTuple,
                                               CollectionViewMonitorAbstract as _CollectionViewMonitorAbstract)

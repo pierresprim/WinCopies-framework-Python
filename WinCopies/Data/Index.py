@@ -10,7 +10,8 @@ from WinCopies.Collections import Generator
 from WinCopies.Collections.Abstraction.Collection import CreateHashableTuple
 from WinCopies.Collections.Abstraction.Mapping.Extensions import OrderedSet
 from WinCopies.Collections.Enumeration.Core import IEnumerable, IHashableEnumerable, IEnumerator, GeneratorBase
-from WinCopies.Collections.Extensions import IReadOnlyCollection, IHashableTuple, ReadOnlyCollection
+from WinCopies.Collections.Extensions import IReadOnlyCollection, ReadOnlyCollection
+from WinCopies.Collections.Extensions.Core import IHashableTuple
 from WinCopies.Collections.Extensions.Mapping import IOrderedSet
 from WinCopies.Collections.Iteration import AppendIterableValues, PrependItem
 from WinCopies.Collections.Linked.Singly import ICountableEnumerableList, CountableEnumerableQueue
