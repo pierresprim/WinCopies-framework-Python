@@ -105,36 +105,20 @@ class RotatableArrayAbstract[TItem, TList](IRotatableArray[TItem], GenericConstr
 
     @final
     def _CreateCircularArray(self) -> ICircularArray[TItem]: return _CircularArray[TItem](self, self._GetInnerContainer())
-class RotatableListBase[T](IRotatableList[T]):
+class RotatableListBase[T](IRotatableList[T], IContainer[IList[T]]):
     def __init__(self) -> None: super().__init__()
-
-    @abstractmethod
-    def _GetSource(self) -> IList[T]:
-        ...
 
     @final
-    def _CreateCircularList(self) -> ICircularList[T]: return _CircularList[T](self, self._GetSource())
+    def _CreateCircularList(self) -> ICircularList[T]: return _CircularList[T](self, self._GetContainer())
 
-class _ICircularTuple[TItem, TSource](ICircularTuple[TItem]):
-    def __init__(self) -> None: super().__init__()
-
-    @abstractmethod
-    def _GetSourceAsTuple(self, source: TSource) -> ITuple[TItem]:
-        ...
-
-class _CircularTupleAbstract[TItem, TList, TSource](Abstract, _ICircularTuple[TItem, TSource], GenericConstraint[TList, ICircularTuple[TItem]]):
-    def __init__(self, items: TList, source: TSource) -> None:
+class _CircularTupleAbstract[TItem, TList](Abstract, ICircularTuple[TItem], GenericConstraint[TList, ICircularTuple[TItem]]):
+    def __init__(self, items: TList) -> None:
         super().__init__()
 
         self.__items: TList = items
-        self.__source: TSource = source
 
     @final
     def _GetContainer(self) -> TList: return self.__items
-
-    @final
-    def _GetSource(self) -> TSource:
-        return self.__source
 
     @final
     def TryGetCollectionMonitors(self) -> ICollectionMonitors|None: return self._GetInnerContainer().TryGetCollectionMonitors()
@@ -146,7 +130,7 @@ class _CircularTupleAbstract[TItem, TList, TSource](Abstract, _ICircularTuple[TI
     def TryGetSourceMutability(self) -> Mutability|None: return self._GetInnerContainer().TryGetSourceMutability()
 
     @final
-    def GetCount(self) -> int: return self._GetSourceAsTuple(self._GetSource()).GetCount()
+    def GetCount(self) -> int: return self._GetInnerContainer().GetCount()
 
     @final
     def Contains(self, value: TItem|object) -> bool: return self._GetInnerContainer().Contains(value)
@@ -167,7 +151,7 @@ class _CircularTupleAbstract[TItem, TList, TSource](Abstract, _ICircularTuple[TI
     @final
     def ToString(self) -> str: return GetViewString(self, self._GetInnerContainer())
 
-class _Sequence[TItem, TList](Sequence[TItem], _ICircularTuple[TItem, ITuple[TItem]], GenericConstraint[TList, ICircularTuple[TItem]]):
+class _Sequence[TItem, TList](Sequence[TItem], ICircularTuple[TItem], GenericConstraint[TList, ICircularTuple[TItem]]):
     def __init__(self) -> None: super().__init__()
 
     @final
@@ -188,13 +172,13 @@ class _Sequence[TItem, TList](Sequence[TItem], _ICircularTuple[TItem, ITuple[TIt
     @final
     def __getitem__(self, index: SupportsIndex|slice) -> TItem|SequenceBase[TItem]: return GetItems(self, index)
 
-class _CircularTupleBase[TItem, TList](_CircularTupleAbstract[TItem, TList, ITuple[TItem]], _Sequence[TItem, TList]):
-    def __init__(self, items: TList, source: ITuple[TItem]) -> None: super().__init__(items, source)
+class _CircularTupleBase[TItem, TList](_CircularTupleAbstract[TItem, TList], _Sequence[TItem, TList]):
+    def __init__(self, items: TList) -> None: super().__init__(items)
 
     @final
     def GetMutability(self) -> Mutability: return Mutability.ReadOnly
-class _CircularArrayAbstractBase[TItem, TList](_CircularTupleAbstract[TItem, TList, ITuple[TItem]], _Sequence[TItem, TList]):
-    def __init__(self, items: TList, source: ITuple[TItem]) -> None: super().__init__(items, source)
+class _CircularArrayAbstractBase[TItem, TList](_CircularTupleAbstract[TItem, TList], _Sequence[TItem, TList]):
+    def __init__(self, items: TList) -> None: super().__init__(items)
 
     @final
     def GetMutability(self) -> Mutability: return self._GetInnerContainer().GetMutability()
@@ -210,7 +194,7 @@ class _CircularTuple[T](_CircularTupleBase[T, IRotatableTuple[T]], IGenericConst
             
             return reversed
         
-        super().__init__(items, source)
+        super().__init__(items)
 
         self.__reversed: ITuple[T] = createReversed()
 
@@ -233,7 +217,7 @@ class _CircularEquatableTuple[T](_CircularTupleBase[T, IRotatableEquatableTuple[
             
             return reversed
 
-        super().__init__(items, source)
+        super().__init__(items)
 
         self.__reversed: IEquatableTuple[T] = createReversed()
     
@@ -274,7 +258,7 @@ class _CircularArray[T](_CircularArrayAbstractBase[T, IRotatableArray[T]], _ICir
         
         def updateReadOnly(func: IFunction[ITuple[T]]) -> None: self.__readOnly = func
 
-        super().__init__(items, source)
+        super().__init__(items)
 
         self.__reversed: IArray[T] = createReversed()
         self.__readOnly: IFunction[ITuple[T]] = self._CreateReadOnlyUpdater(updateReadOnly) # type: ignore[no-redef]
@@ -288,7 +272,7 @@ class _CircularArray[T](_CircularArrayAbstractBase[T, IRotatableArray[T]], _ICir
     def AsImmutable(self) -> ITuple[T]: return self._GetContainer().AsImmutable()
     def ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable()
 @final
-class _CircularList[T](_CircularTupleAbstract[T, IRotatableList[T], IList[T]], MutableSequence[T], _ICircularArray[T, IRotatableList[T]], ICircularList[T], IMutableTupleCollection[T], IGenericConstraintImplementation[ICircularList[T]]):
+class _CircularList[T](_CircularTupleAbstract[T, IRotatableList[T]], MutableSequence[T], _ICircularArray[T, IRotatableList[T]], ICircularList[T], IMutableTupleCollection[T], IGenericConstraintImplementation[ICircularList[T]]):
     def __init__(self, items: IRotatableList[T], source: IList[T], reversed: ICircularList[T]|None = None) -> None:
         def createViews() -> tuple[IArray[T], IList[T]]:
             if reversed is None:
@@ -301,7 +285,7 @@ class _CircularList[T](_CircularTupleAbstract[T, IRotatableList[T], IList[T]], M
         
         def updateReadOnly(func: IFunction[ITuple[T]]) -> None: self.__readOnly = func
 
-        super().__init__(items, source)
+        super().__init__(items)
 
         fixedSize, _reversed = createViews()
 
@@ -325,7 +309,7 @@ class _CircularList[T](_CircularTupleAbstract[T, IRotatableList[T], IList[T]], M
 
     def TryRemoveAt(self, index: int) -> bool|None: return self._GetContainer().TryRemoveAt(index)
 
-    def Clear(self) -> None: self._GetSource().Clear()
+    def Clear(self) -> None: self._GetContainer().Clear()
 
     def SliceAt(self, key: slice) -> IList[T]: return self._GetContainer().SliceAt(key)
 
@@ -891,9 +875,6 @@ class RotatableList[T](RotatableAbstract[T, IList[T]], _CircularListBase[T], Rot
 
         self.__reversed: IFunction[IList[T]] = self._GetReversedUpdater(updateReversed) # type: ignore[no-redef]
         self.__circular: ICircularList[T] = self._CreateCircularList()
-
-    @final
-    def _GetSource(self) -> IList[T]: return self._GetContainer()
 
     @final
     def _AsReversed(self) -> IList[T]: return self.__reversed.GetValue()
