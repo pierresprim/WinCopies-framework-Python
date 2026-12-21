@@ -104,12 +104,7 @@ class RotatableArrayAbstract[TItem, TList](IRotatableArray[TItem], GenericConstr
     def __init__(self) -> None: super().__init__()
 
     @final
-    def _CreateCircularArray(self) -> ICircularArray[TItem]: return _CircularArray[TItem](self, self._GetInnerContainer())
-class RotatableListBase[T](IRotatableList[T], IContainer[IList[T]]):
-    def __init__(self) -> None: super().__init__()
-
-    @final
-    def _CreateCircularList(self) -> ICircularList[T]: return _CircularList[T](self, self._GetContainer())
+    def _CreateCircularArray(self) -> ICircularArray[TItem]: return _CircularArray[TItem](self)
 
 class _CircularTupleAbstract[TItem, TList](Abstract, ICircularTuple[TItem], GenericConstraint[TList, ICircularTuple[TItem]]):
     def __init__(self, items: TList) -> None:
@@ -155,9 +150,6 @@ class _Sequence[TItem, TList](Sequence[TItem], ICircularTuple[TItem], GenericCon
     def __init__(self) -> None: super().__init__()
 
     @final
-    def _GetSourceAsTuple(self, source: ITuple[TItem]) -> ITuple[TItem]: return source
-
-    @final
     def AsQueuedCursor(self) -> IReadOnlyCountableEnumerableQueue[TItem]: return self._GetInnerContainer().AsQueuedCursor()
     @final
     def AsStackedCursor(self) -> IReadOnlyCountableEnumerableStack[TItem]: return self._GetInnerContainer().AsStackedCursor()
@@ -185,12 +177,12 @@ class _CircularArrayAbstractBase[TItem, TList](_CircularTupleAbstract[TItem, TLi
 
 @final
 class _CircularTuple[T](_CircularTupleBase[T, IRotatableTuple[T]], IGenericConstraintImplementation[ICircularTuple[T]]):
-    def __init__(self, items: IRotatableTuple[T], source: ITuple[T], reversed: ICircularTuple[T]|None = None) -> None:
+    def __init__(self, items: IRotatableTuple[T], reversed: ICircularTuple[T]|None = None) -> None:
         def createReversed() -> ITuple[T]:
             if reversed is None:
                 _reversed: ITuple[T] = items.AsReversed()
     
-                return _CircularTuple[T](_reversed, source, self) if isinstance(_reversed, IRotatableEquatableTuple) else _reversed # TODO: Reversed view should implement ICircularTuple
+                return _CircularTuple[T](_reversed, self) if isinstance(_reversed, IRotatableEquatableTuple) else _reversed # TODO: Reversed view should implement ICircularTuple
             
             return reversed
         
@@ -208,12 +200,12 @@ class _CircularTuple[T](_CircularTupleBase[T, IRotatableTuple[T]], IGenericConst
     def ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable()
 @final
 class _CircularEquatableTuple[T](_CircularTupleBase[T, IRotatableEquatableTuple[T]], ICircularEquatableTuple[T], IGenericConstraintImplementation[ICircularEquatableTuple[T]]):
-    def __init__(self, items: IRotatableEquatableTuple[T], source: ITuple[T], reversed: ICircularEquatableTuple[T]|None = None) -> None:
+    def __init__(self, items: IRotatableEquatableTuple[T], reversed: ICircularEquatableTuple[T]|None = None) -> None:
         def createReversed() -> IEquatableTuple[T]:
             if reversed is None:
                 _reversed: IEquatableTuple[T] = items.AsReversed()
     
-                return _CircularEquatableTuple[T](_reversed, source, self) if isinstance(_reversed, IRotatableEquatableTuple) else _reversed # TODO: Reversed view should implement ICircularEquatableTuple
+                return _CircularEquatableTuple[T](_reversed, self) if isinstance(_reversed, IRotatableEquatableTuple) else _reversed # TODO: Reversed view should implement ICircularEquatableTuple
             
             return reversed
 
@@ -247,12 +239,12 @@ class _ICircularArray[TItem, TList](ICircularArray[TItem], GenericSpecializedCon
 
 @final
 class _CircularArray[T](_CircularArrayAbstractBase[T, IRotatableArray[T]], _ICircularArray[T, IRotatableArray[T]], IMutableTupleCollection[T], IGenericSpecializedConstraintImplementation[ICircularTuple[T], IRotatableArray[T]]):
-    def __init__(self, items: IRotatableArray[T], source: ITuple[T], reversed: ICircularArray[T]|None = None) -> None:
+    def __init__(self, items: IRotatableArray[T], reversed: ICircularArray[T]|None = None) -> None:
         def createReversed() -> IArray[T]:
             if reversed is None:
                 _reversed: IArray[T] = items.AsReversed()
     
-                return _CircularArray[T](_reversed, source, self) if isinstance(_reversed, IRotatableArray) else _reversed # TODO: Reversed view should implement ICircularArray
+                return _CircularArray[T](_reversed, self) if isinstance(_reversed, IRotatableArray) else _reversed # TODO: Reversed view should implement ICircularArray
             
             return reversed
         
@@ -273,13 +265,13 @@ class _CircularArray[T](_CircularArrayAbstractBase[T, IRotatableArray[T]], _ICir
     def ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable()
 @final
 class _CircularList[T](_CircularTupleAbstract[T, IRotatableList[T]], MutableSequence[T], _ICircularArray[T, IRotatableList[T]], ICircularList[T], IMutableTupleCollection[T], IGenericConstraintImplementation[ICircularList[T]]):
-    def __init__(self, items: IRotatableList[T], source: IList[T], reversed: ICircularList[T]|None = None) -> None:
+    def __init__(self, items: IRotatableList[T], reversed: ICircularList[T]|None = None) -> None:
         def createViews() -> tuple[IArray[T], IList[T]]:
             if reversed is None:
                 fixedSize: IArray[T] = items.AsFixedSize()
                 _reversed: IList[T] = items.AsReversed()
     
-                return (_CircularArray[T](fixedSize, source, self) if isinstance(fixedSize, IRotatableArray) else fixedSize, _CircularList[T](_reversed, source, self) if isinstance(_reversed, IRotatableList) else _reversed) # TODO: Reversed view should implement ICircularList
+                return (_CircularArray[T](fixedSize, self) if isinstance(fixedSize, IRotatableArray) else fixedSize, _CircularList[T](_reversed, self) if isinstance(_reversed, IRotatableList) else _reversed) # TODO: Reversed view should implement ICircularList
             
             return (items.AsFixedSize(), reversed)
         
@@ -295,8 +287,6 @@ class _CircularList[T](_CircularTupleAbstract[T, IRotatableList[T]], MutableSequ
         self.__reversed: IList[T] = _reversed
 
     def _AsSpecialized(self, container: IRotatableList[T]) -> ICircularArray[T]: return container
-
-    def _GetSourceAsTuple(self, source: ITuple[T]) -> ITuple[T]: return source
 
     def _Insert(self, index: int, value: T) -> None: self._GetContainer().Insert(index, value)
     def _InsertRange(self, index: int, items: Iterable[T]) -> None: self._GetContainer().InsertRange(index, items)
@@ -502,7 +492,7 @@ class RotatableTuple[T](RotatableBase[T, ITuple[T]], MutableTupleBase[T], IImmut
     def __init__(self, items: ITuple[T], start: int) -> None:
         super().__init__(items, start)
         
-        self.__circular: ICircularTuple[T] = _CircularTuple[T](self, self._GetContainer())
+        self.__circular: ICircularTuple[T] = _CircularTuple[T](self)
         # Created once needed, so that building a collection builds nothing more.
         self.__immutableProjection: IImmutableProjection[T]|None = None
 
@@ -556,7 +546,7 @@ class RotatableEquatableTuple[T: EquatableProtocol](RotatableBase[T, IEquatableT
     def __init__(self, items: ICircularEquatableTuple[T], start: int) -> None:
         super().__init__(items, start)
         
-        self.__circular: ICircularEquatableTuple[T] = _CircularEquatableTuple[T](self, self._GetContainer())
+        self.__circular: ICircularEquatableTuple[T] = _CircularEquatableTuple[T](self)
         # Created once needed, so that building a tuple builds nothing more.
         self.__immutableProjections: IImmutableEquatableProjections[T]|None = None
 
@@ -867,14 +857,14 @@ class CircularList[T](CircularAbstract[T, IList[T]], _CircularListBase[T], IGene
     
     @final
     def GetMutability(self) -> Mutability: return Mutability.Mutable
-class RotatableList[T](RotatableAbstract[T, IList[T]], _CircularListBase[T], RotatableListBase[T], IGenericSpecializedConstraintImplementation[ITuple[T], IList[T]]):
+class RotatableList[T](RotatableAbstract[T, IList[T]], _CircularListBase[T], IRotatableList[T], IGenericSpecializedConstraintImplementation[ITuple[T], IList[T]]):
     def __init__(self, items: IList[T], start: int) -> None:
         def updateReversed(func: IFunction[IList[T]]) -> None: self.__reversed = func
 
         super().__init__(items, start)
 
         self.__reversed: IFunction[IList[T]] = self._GetReversedUpdater(updateReversed) # type: ignore[no-redef]
-        self.__circular: ICircularList[T] = self._CreateCircularList()
+        self.__circular: ICircularList[T] = _CircularList[T](self)
 
     @final
     def _AsReversed(self) -> IList[T]: return self.__reversed.GetValue()
