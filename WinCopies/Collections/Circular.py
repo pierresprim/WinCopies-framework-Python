@@ -100,12 +100,6 @@ class IRotatableList[T](ICircularList[T], IRotatableArray[T]):
     def AsCircular(self) -> ICircularList[T]:
         ...
 
-class RotatableArrayAbstract[TItem, TList](IRotatableArray[TItem], GenericConstraint[TList, ITuple[TItem]]):
-    def __init__(self) -> None: super().__init__()
-
-    @final
-    def _CreateCircularArray(self) -> ICircularArray[TItem]: return _CircularArray[TItem](self)
-
 class _CircularTupleAbstract[TItem, TList](Abstract, ICircularTuple[TItem], GenericConstraint[TList, ICircularTuple[TItem]]):
     def __init__(self, items: TList) -> None:
         super().__init__()
@@ -664,14 +658,14 @@ class CircularArray[T](CircularArrayBase[T, IArray[T]], Array[T], IGenericSpecia
     
     @final
     def SliceAt(self, key: slice) -> IArray[T]: return self._GetContainer().SliceAt(self._GetKey(key))
-class RotatableArray[T](RotatableArrayBase[T, IArray[T]], RotatableArrayAbstract[T, IArray[T]], Array[T], IGenericSpecializedConstraintImplementation[ITuple[T], IArray[T]]):
+class RotatableArray[T](RotatableArrayBase[T, IArray[T]], Array[T], IRotatableArray[T], IGenericSpecializedConstraintImplementation[ITuple[T], IArray[T]]):
     def __init__(self, items: IArray[T], start: int) -> None:
         def updateReversed(func: IFunction[IArray[T]]) -> None: self.__reversed = func
 
         super().__init__(items, start)
 
         self.__reversed: IFunction[IArray[T]] = self._GetReversedUpdater(updateReversed) # type: ignore[no-redef]
-        self.__circular: ICircularArray[T] = self._CreateCircularArray()
+        self.__circular: ICircularArray[T] = _CircularArray[T](self)
 
     @final
     def __Move(self, x: int, y: int, action: Converter[IArray[T], IndexedValueAction[int]]) -> None:
