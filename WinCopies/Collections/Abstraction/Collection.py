@@ -126,7 +126,7 @@ class _IStringableTuple[T](ITuple[T]):
     
     def ToString(self) -> str: return GetTupleString(self.AsIterable(), self.GetMutability())
 
-class PolymorphTuple[T](TupleBase[T, _Sequence[T]]):
+class PolymorphTuple[T](TupleBase[T, _Sequence[T]], IGenericConstraintImplementation[_Sequence[T]]):
     def __init__(self, items: _Sequence[T]|Iterable[T], copyIfNotTuple: bool = False) -> None:
         def getItems() -> tuple[_Sequence[T], Mutability|None]:
             return (CreateImmutableSequence(items), None) if copyIfNotTuple else ((items, None if AreSameClass(type(items), tuple) else Mutability.Mutable) if isinstance(items, _Sequence) else (CreateImmutableSequence(items), None))
@@ -157,12 +157,12 @@ class PolymorphTuple[T](TupleBase[T, _Sequence[T]]):
         
         return immutable
 
-class Tuple[T](PolymorphTuple[T], _Tuple[T], _IStringableTuple[T], IGenericConstraintImplementation[_Sequence[T]]):
+class Tuple[T](PolymorphTuple[T], _Tuple[T], _IStringableTuple[T]):
     def __init__(self, items: _Sequence[T]|Iterable[T]) -> None: super().__init__(items)
     
     @final
     def SliceAt(self, key: slice) -> ITuple[T]: return Tuple[T](self._GetContainer()[key])
-class EquatableTuple[T: EquatableProtocol](PolymorphTuple[T], _EquatableTuple[T], _IEquatableTuple[T], _IStringableTuple[T], IGenericConstraintImplementation[_Sequence[T]]):
+class EquatableTuple[T: EquatableProtocol](PolymorphTuple[T], _EquatableTuple[T], _IEquatableTuple[T], _IStringableTuple[T]):
     def __init__(self, items: _Sequence[T]|Iterable[T], copyIfNotTuple: bool = False) -> None:
         super().__init__(items, copyIfNotTuple)
 
