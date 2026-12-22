@@ -110,6 +110,13 @@ class ICollectionMonitorsProvider(IInterface):
             - None: this collection has no collection monitors, as a tuple that is immutable at its construction."""
         ...
 
+class ICollectionSource(IInterface):
+    def __init__(self) -> None: super().__init__()
+
+    @abstractmethod
+    def IsTracked(self) -> bool:
+        ...
+
 class ITupleBase[T](_ITuple[T], ICollectionMonitorsProvider):
     def __init__(self) -> None: super().__init__()
 
@@ -130,7 +137,7 @@ class ITupleBase[T](_ITuple[T], ICollectionMonitorsProvider):
         Remarks:
             A write made directly into a Python sequence that a collection encapsulates escapes the framework: a copy kept by that collection then stays the copy of an earlier state."""
         ...
-class ITuple[T](ITupleBase[T], ISequence[T], IReversableCountableEnumerable[T], IResumableCountableEnumerable[T], IReadOnlyLinkedCursorProvider[T], IStringable):
+class ITuple[T](ITupleBase[T], ISequence[T], IReversableCountableEnumerable[T], IResumableCountableEnumerable[T], IReadOnlyLinkedCursorProvider[T], ICollectionSource, IStringable):
     def __init__(self) -> None: super().__init__()
     
     @abstractmethod
@@ -491,7 +498,7 @@ class _ImmutableTupleUpdater[T](ValueFunctionUpdater[T]):
 
     def _GetValue(self) -> T: return self.__factory()
 
-class ImmutableTupleBase[TItem, TCollection](_SequenceAbstract[TItem], IReadOnlyCursorProvider[TItem]):
+class ImmutableTupleBase[TItem, TCollection](_SequenceAbstract[TItem], IReadOnlyCursorProvider[TItem], ICollectionSource):
     def __init__(self, items: ReadOnlyArray[TItem]|_Sequence[TItem]|Iterable[TItem], reversed: TCollection|None = None) -> None:
         def updateReversed(func: IFunction[TCollection]) -> None: self.__reversed = func
         def updateCursorProvider(func: IFunction[IReadOnlyLinkedCursorProvider[TItem]]) -> None: self.__cursorProvider = func
@@ -511,6 +518,9 @@ class ImmutableTupleBase[TItem, TCollection](_SequenceAbstract[TItem], IReadOnly
 
     @final
     def _GetItem(self, index: SupportsIndex|slice) -> TItem|_Sequence[TItem]: return self._GetItems()[index]
+
+    @final
+    def IsTracked(self) -> bool: return True
 
     @final
     def TryGetCollectionMonitors(self) -> ICollectionMonitors|None: return None

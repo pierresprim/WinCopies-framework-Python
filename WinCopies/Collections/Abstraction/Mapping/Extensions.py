@@ -55,6 +55,8 @@ class _OrderedSetList[T: HashableProtocol](Abstract, MutableList[T], CollectionA
     def _GetCursorProvider(self) -> IFunction[ILinkedCursorProvider[T]]: return self.__cursorProvider
 
     def _GetValueError(self, key: int, value: T) -> LookupError: return GetDuplicateItemError(value)
+
+    def IsTracked(self) -> bool: return self.__list.IsTracked()
     
     def GetMutability(self) -> Mutability: return Mutability.Mutable
     def TryGetSourceMutability(self) -> None: return None
@@ -198,6 +200,9 @@ class _ReadOnlyOrderedSetTupleBase[TItem: HashableProtocol, TCollection](Sequenc
     def _GetContainer(self) -> TCollection: return self.__items
     @final
     def _GetCursorProvider(self) -> IFunction[IReadOnlyLinkedCursorProvider[TItem]]: return self.__cursorProvider
+
+    @final
+    def IsTracked(self) -> bool: return self._GetInnerContainer().IsTracked()
     
     @final
     def GetMutability(self) -> Mutability: return Mutability.ReadOnly

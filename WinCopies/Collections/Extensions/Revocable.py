@@ -302,6 +302,9 @@ class RevocableViewAbstract[TItem, TCollection](SequenceAbstract[TItem], _IRevoc
         return self._AsContainer(self._GetSource())
 
     @final
+    def IsTracked(self) -> bool: return self._GetItems().IsTracked()
+
+    @final
     def GetMutability(self) -> Mutability: return Mutability.ReadOnly
     @final
     def TryGetSourceMutability(self) -> Mutability: return self._GetItems().GetSourceMutability()

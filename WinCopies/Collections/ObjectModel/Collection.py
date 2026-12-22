@@ -114,6 +114,9 @@ class CollectionBase[TItem, TList](CollectionAbstractor[TItem], ICursorProvider[
     
     def _ClearItems(self) -> None:
         self._GetInnerContainer().Clear()
+
+    @final
+    def IsTracked(self) -> bool: return self._GetInnerContainer().IsTracked()
     
     @final
     def TryGetSourceMutability(self) -> Mutability: return self._GetInnerContainer().GetSourceMutability()
@@ -406,6 +409,9 @@ class _ReadOnlyObservableCollectionBase[TItem, TList](SequenceAbstract[TItem], I
     def _GetContainer(self) -> TList: return self.__items
     @final
     def _GetCursorProvider(self) -> IFunction[IReadOnlyLinkedCursorProvider[TItem]]: return self.__cursorProvider
+
+    @final
+    def IsTracked(self) -> bool: return self._GetInnerContainer().IsTracked()
     
     @final
     def TryGetSourceMutability(self) -> Mutability: return self._GetInnerContainer().GetSourceMutability()

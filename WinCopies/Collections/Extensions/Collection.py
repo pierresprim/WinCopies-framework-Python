@@ -63,6 +63,9 @@ class _ReversedAbstract[TItem, TCollectionIn, TCollectionOut](SequenceBase[TItem
     @final
     def _ToSlicedAt(self, key: slice) -> TCollectionOut:
         return self._SliceAt(self.ReverseKey(key))
+
+    @final
+    def IsTracked(self) -> bool: return self._GetInnerContainer().IsTracked()
     
     @final
     def GetCount(self) -> int: return self._GetInnerContainer().GetCount()

@@ -16,6 +16,9 @@ class ReadOnlyCollectionBase[TItem, TList](SequenceAbstract[TItem], GenericConst
     
     @final
     def _GetContainer(self) -> TList: return self.__items
+
+    @final
+    def IsTracked(self) -> bool: return self._GetInnerContainer().IsTracked()
     
     @final
     def GetCount(self) -> int: return self._GetInnerContainer().GetCount()

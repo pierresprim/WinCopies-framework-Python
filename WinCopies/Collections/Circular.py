@@ -110,6 +110,9 @@ class _CircularTupleAbstract[TItem, TList](Abstract, ICircularTuple[TItem], Gene
     def _GetContainer(self) -> TList: return self.__items
 
     @final
+    def IsTracked(self) -> bool: return self._GetInnerContainer().IsTracked()
+
+    @final
     def TryGetCollectionMonitors(self) -> ICollectionMonitors|None: return self._GetInnerContainer().TryGetCollectionMonitors()
 
     @final
@@ -372,6 +375,9 @@ class _CircularAbstract[TItem, TList](TupleAbstract[TItem], ICircularTuple[TItem
     
     @final
     def _GetContainer(self) -> TList: return self.__list
+
+    @final
+    def IsTracked(self) -> bool: return self._GetInnerContainer().IsTracked()
     
     @final
     def _GetAt(self, key: int) -> TItem:

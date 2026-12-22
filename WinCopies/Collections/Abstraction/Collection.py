@@ -12,14 +12,16 @@ from WinCopies.Collections.Core.Buffering import IReadOnlyLinkedCursorProvider
 from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumerator
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
 from WinCopies.Collections.Extensions import IDefaultMutableSequence, ICollection, Sequence, MutableSequence
-from WinCopies.Collections.Extensions.Collection import (IManagedCollection,
+from WinCopies.Collections.Extensions.Collection import (IManagedCollection, ICollectionRegistries,
                                                          IImmutableProjectionProvider, IImmutableSortedProjectionsProvider, IImmutableProjection, IImmutableSortedProjections,
                                                          TupleAbstractBase as _TupleAbstractBase, TupleAbstract as _TupleAbstract, TupleBase as _TupleBase,
                                                          Tuple as _Tuple, EquatableTuple as _EquatableTuple, HashableTuple as _HashableTuple,
                                                          ArrayAbstractBase as _ArrayAbstractBase, ArrayAbstract as _ArrayAbstract, ArrayBase as _ArrayBase, ArrayAbstractAbstract as _ArrayAbstractAbstract,
                                                          Array as _Array, ArrayCollection as _ArrayCollectionBase,
-                                                         List as _List, SortedList as _SortedList)
-from WinCopies.Collections.Extensions.Core import (ITuple, IEquatableTuple, IHashableTuple,
+                                                         List as _List, SortedList as _SortedList,
+                                                         TryRegisterMonitor)
+from WinCopies.Collections.Extensions.Core import (ICollectionSource as _ICollectionSource,
+                                                   ITuple, IEquatableTuple, IHashableTuple,
                                                    IArray,
                                                    IList, ISortedList, ISizedList,
                                                    ImmutableTuple, ImmutableEquatableTuple, ImmutableSortedTuple,
@@ -41,12 +43,95 @@ from WinCopies.Collections.Util import (ThrowCapacityError, FindIndex, FindLastI
 from WinCopies.Delegates import GetEqualityComparison
 from WinCopies.Typing.Comparison import EquatableProtocol, HashableProtocol
 from WinCopies.Typing.Delegate import Action, Function, Method, Converter, EqualityComparison, IndexedValueAction, IFunction, IStruct, Struct, Handle
-from WinCopies.Typing.Generic import GenericConstraint, GenericSpecializedConstraint, IGenericConstraintImplementation, IGenericSpecializedConstraintImplementation
+from WinCopies.Typing.Generic import IGenericConstraint, GenericConstraint, GenericSpecializedConstraint, IGenericConstraintImplementation, IGenericSpecializedConstraintImplementation
 from WinCopies.Typing.Pairing import DualValueBool
 from WinCopies.Typing.Protocols import SupportsEqualityAndRichComparison
-from WinCopies.Typing.Reflection import AreSameClass
+from WinCopies.Typing.Reflection import AreSameClass, IsFromClass
 
-class TupleAbstractBase[TItem, TSequence](Sequence[TItem], _TupleAbstractBase[TItem], GenericConstraint[TSequence, _Sequence[TItem]], IStringable):
+class ICollectionSource(_ICollectionSource):
+    def __init__(self) -> None: super().__init__()
+
+    @final
+    def GetMutability(self) -> Mutability|None:
+        return None if self.IsTracked() else Mutability.Mutable
+
+class ITrackedCollectionSource(ICollectionSource):
+    def __init__(self) -> None: super().__init__()
+
+    @final
+    def IsTracked(self) -> bool: return True
+class IUntrackedCollectionSource(ICollectionSource):
+    def __init__(self) -> None: super().__init__()
+
+    @final
+    def IsTracked(self) -> bool: return False
+
+class CollectionSourceBase[TItem, TSequence](Abstract, Iterable[TItem], ICollectionSource, IGenericConstraint[TSequence, _Sequence[TItem]]):
+    def __init__(self, collection: TSequence) -> None:
+        super().__init__()
+
+        self.__collection: TSequence = collection
+
+    @final
+    def GetItems(self) -> TSequence: return self.__collection
+    @final
+    def _GetItems(self) -> _Sequence[TItem]: return self._AsContainer(self.GetItems())
+
+    @final
+    def TryRegisterMonitor(self, collectionRegistries: ICollectionRegistries|None) -> bool|None:
+        container: _Sequence[TItem] = self._GetItems()
+        
+        if isinstance(container, ITuple): return TryRegisterMonitor(container, collectionRegistries)
+
+        return None
+
+    @final
+    def ToImmutable(self) -> ImmutableTuple[TItem]:
+        return CreateImmutableTuple(self._GetItems())
+
+    @final
+    def __iter__(self) -> Iterator[TItem]: return iter(self._GetItems())
+
+class CollectionSource[T](CollectionSourceBase[T, _Sequence[T]]):
+    def __init__(self, collection: _Sequence[T]) -> None: super().__init__(collection)
+
+    def _AsContainer(self, container: _Sequence[T]) -> _Sequence[T]: return container
+class MutableCollectionSource[T](CollectionSourceBase[T, _MutableSequence[T]]):
+    def __init__(self, collection: _MutableSequence[T]) -> None: super().__init__(collection)
+
+    def _AsContainer(self, container: _MutableSequence[T]) -> _MutableSequence[T]: return container
+
+class SequenceSource[T](CollectionSource[T], IUntrackedCollectionSource):
+    def __init__(self, collection: _Sequence[T]) -> None: super().__init__(collection)
+
+class TupleSource[T](CollectionSource[T], ITrackedCollectionSource):
+    def __init__(self, items: Iterable[T]) -> None: super().__init__(CreateImmutableSequence(items))
+
+class MutableSequenceSource[T](MutableCollectionSource[T], IUntrackedCollectionSource):
+    def __init__(self, collection: _MutableSequence[T]) -> None: super().__init__(collection)
+class _TrackedMutableSequenceSource[T](MutableCollectionSource[T], ITrackedCollectionSource):
+    def __init__(self, items: Iterable[T]|None) -> None: super().__init__(CreateMutableSequence(items))
+
+def CreateImmutableSequenceSource[T](collection: _Sequence[T]) -> SequenceSource[T]:
+    return SequenceSource[T](collection)
+def CreateImmutableTupleSource[T](items: Iterable[T]) -> TupleSource[T]:
+    return TupleSource[T](items)
+
+def CreateMutableSequenceSource[T](collection: _MutableSequence[T]) -> MutableSequenceSource[T]:
+    return MutableSequenceSource[T](collection)
+def _CreateTrackedMutableSequenceSource[T](items: Iterable[T]|None = None) -> _TrackedMutableSequenceSource[T]:
+    return _TrackedMutableSequenceSource[T](items)
+
+def GetTupleSource[T](items: _Sequence[T]|Iterable[T], copyIfNotTuple: bool = False) -> CollectionSource[T]:
+    return CreateImmutableTupleSource(items) if copyIfNotTuple else ((CreateImmutableTupleSource(cast(ReadOnlyArray[T], items)) if IsFromClass(items, tuple) else CreateImmutableSequenceSource(items)) if isinstance(items, _Sequence) else CreateImmutableTupleSource(items))
+def GetListSource[T](items: _MutableSequence[T]|Iterable[T]|None = None) -> MutableCollectionSource[T]:
+    match items:
+        case None: return _CreateTrackedMutableSequenceSource()
+        case _MutableSequence(): return CreateMutableSequenceSource(items)
+        
+        case _: return _CreateTrackedMutableSequenceSource(items)
+
+class TupleAbstractBase[TItem, TSequence](Sequence[TItem], _TupleAbstractBase[TItem], IStringable, GenericConstraint[TSequence, _Sequence[TItem]]):
     def __init__(self) -> None: super().__init__()
     
     @final
@@ -62,9 +147,9 @@ class TupleAbstract[TItem, TSequence](TupleAbstractBase[TItem, TSequence], _Tupl
     def __init__(self) -> None: super().__init__()
 class TupleBase[TItem, TSequence](TupleAbstract[TItem, TSequence], _TupleBase[TItem]):
     def __init__(self, items: TSequence) -> None:
-        super().__init__()
-
         self.__items: TSequence = items
+
+        super().__init__()
 
         # The registry of a collection of the framework read here holds the registries of this object weakly, so that its writes reach them, and that they leave it once this object is dropped. A Python sequence escapes the framework.
         container: _Sequence[TItem] = self._GetInnerContainer()
@@ -85,18 +170,17 @@ class TupleBase[TItem, TSequence](TupleAbstract[TItem, TSequence], _TupleBase[TI
     def __getitem__(self, index: SupportsIndex|slice) -> TItem|_Sequence[TItem]: return self._GetInnerContainer()[int(index) if isinstance(index, SupportsIndex) else index]
 
 class MutableTupleBase[TItem, TSequence](TupleAbstract[TItem, TSequence], _ArrayAbstractAbstract[TItem]):
-    def __init__(self, items: TSequence) -> None:
+    def __init__(self, items: MutableCollectionSource[TItem]) -> None:
         super().__init__()
 
-        self.__items: TSequence = items
+        self.__items: MutableCollectionSource[TItem] = items
 
         # The registry of a collection of the framework read here holds the registries of this object weakly, so that its writes reach them, and that they leave it once this object is dropped. A Python sequence escapes the framework.
-        container: _Sequence[TItem] = self._GetInnerContainer()
-
-        if isinstance(container, ITuple): self._TryRegisterMonitor(container)
+        self._GetSource().TryRegisterMonitor(self._GetCollectionRegistries())
     
     @final
-    def _GetContainer(self) -> TSequence: return self.__items
+    def _GetSource(self) -> MutableCollectionSource[TItem]:
+        return self.__items
     
     @overload
     def __getitem__(self, index: SupportsIndex) -> TItem: ...
@@ -126,23 +210,22 @@ class _IStringableTuple[T](ITuple[T]):
     
     def ToString(self) -> str: return GetTupleString(self.AsIterable(), self.GetMutability())
 
-class PolymorphTuple[T](TupleBase[T, _Sequence[T]], IGenericConstraintImplementation[_Sequence[T]]):
+class PolymorphTuple[T](TupleBase[T, CollectionSource[T]]):
     def __init__(self, items: _Sequence[T]|Iterable[T], copyIfNotTuple: bool = False) -> None:
-        def getItems() -> tuple[_Sequence[T], Mutability|None]:
-            return (CreateImmutableSequence(items), None) if copyIfNotTuple else ((items, None if AreSameClass(type(items), tuple) else Mutability.Mutable) if isinstance(items, _Sequence) else (CreateImmutableSequence(items), None))
-
-        items, mutability = getItems()
-
-        self.__mutability: Mutability|None = mutability
-
-        super().__init__(items)
+        super().__init__(GetTupleSource(items, copyIfNotTuple))
 
         self.__immutable: ImmutableTuple[T]|None = None
+
+    @final
+    def _AsContainer(self, container: CollectionSource[T]) -> _Sequence[T]: return container.GetItems()
+
+    @final
+    def IsTracked(self) -> bool: return self._GetContainer().IsTracked()
     
     @final
     def GetMutability(self) -> Mutability: return Mutability.ReadOnly
     @final
-    def TryGetSourceMutability(self) -> Mutability|None: return self.__mutability
+    def TryGetSourceMutability(self) -> Mutability|None: return self._GetContainer().GetMutability()
 
     # Over a tuple, which cannot change, the immutable tuple shares it, and is kept as a view would be. Over a
     # modifiable sequence, which can be a Python sequence that this abstractor does not follow, a kept copy could be outdated: it copies at each call.
@@ -151,7 +234,7 @@ class PolymorphTuple[T](TupleBase[T, _Sequence[T]], IGenericConstraintImplementa
         immutable: ImmutableTuple[T]|None = self.__immutable
 
         if immutable is None:
-            immutable = CreateImmutableTuple(self._GetInnerContainer())
+            immutable = self._GetContainer().ToImmutable()
 
             if self.IsImmutable(): self.__immutable = immutable
         
@@ -161,7 +244,7 @@ class Tuple[T](PolymorphTuple[T], _Tuple[T], _IStringableTuple[T]):
     def __init__(self, items: _Sequence[T]|Iterable[T]) -> None: super().__init__(items)
     
     @final
-    def SliceAt(self, key: slice) -> ITuple[T]: return Tuple[T](self._GetContainer()[key])
+    def SliceAt(self, key: slice) -> ITuple[T]: return Tuple[T](self._GetInnerContainer()[key])
 class EquatableTuple[T: EquatableProtocol](PolymorphTuple[T], _EquatableTuple[T], _IEquatableTuple[T], _IStringableTuple[T]):
     def __init__(self, items: _Sequence[T]|Iterable[T], copyIfNotTuple: bool = False) -> None:
         super().__init__(items, copyIfNotTuple)
@@ -169,10 +252,10 @@ class EquatableTuple[T: EquatableProtocol](PolymorphTuple[T], _EquatableTuple[T]
         self.__immutableEquatable: ImmutableEquatableTuple[T]|None = None
 
     @final
-    def _GetItems(self) -> _Sequence[T]: return self._GetContainer()
+    def _GetItems(self) -> _Sequence[T]: return self._GetInnerContainer()
     
     @final
-    def SliceAt(self, key: slice) -> IEquatableTuple[T]: return EquatableTuple[T](self._GetContainer()[key])
+    def SliceAt(self, key: slice) -> IEquatableTuple[T]: return EquatableTuple[T](self._GetInnerContainer()[key])
 
     # Kept as ToImmutable is.
     @final
@@ -194,6 +277,9 @@ class HashableTuple[T: HashableProtocol](TupleBase[T, ReadOnlyArray[T]], _Hashab
 
     @final
     def _GetItems(self) -> _Sequence[T]: return self._GetContainer()
+
+    @final
+    def IsTracked(self) -> bool: return True
     
     def Hash(self) -> int: return hash(self._GetContainer())
     
@@ -256,7 +342,7 @@ class ArrayAbstract[TItem, TSequence](ArrayBaseAbstract[TItem, TSequence, IArray
     def __init__(self) -> None: super().__init__()
 
 class ArrayBase[TItem, TSequence](MutableTupleBase[TItem, TSequence], ArrayAbstract[TItem, TSequence], _ArrayBase[TItem, IArray[TItem]], GenericSpecializedConstraint[TSequence, _Sequence[TItem], _MutableSequence[TItem]]):
-    def __init__(self, items: TSequence) -> None:
+    def __init__(self, items: MutableCollectionSource[TItem]) -> None:
         def updateReversed(func: IFunction[IArray[TItem]]) -> None: self.__reversed = func
         def updateReadOnly(func: IFunction[ITuple[TItem]]) -> None: self.__readOnly = func
         
@@ -271,20 +357,18 @@ class ArrayBase[TItem, TSequence](MutableTupleBase[TItem, TSequence], ArrayAbstr
     @final
     def AsReadOnly(self) -> ITuple[TItem]: return self.__readOnly.GetValue()
 class Array[T](ArrayBase[T, _MutableSequence[T]], _Array[T], _IStringableTuple[T], IGenericSpecializedConstraintImplementation[_Sequence[T], _MutableSequence[T]]):
-    def __init__(self, items: _MutableSequence[T]|Iterable[T]) -> None:
-        def getItems() -> tuple[_MutableSequence[T], Mutability|None]:
-            return (items, Mutability.Mutable) if isinstance(items, _MutableSequence) else (CreateMutableSequence(items), None)
+    def __init__(self, items: _MutableSequence[T]|Iterable[T]) -> None: super().__init__(GetListSource(items))
+    
+    @final
+    def _GetContainer(self) -> _MutableSequence[T]: return self._GetSource().GetItems()
 
-        items, mutability = getItems()
-
-        self.__mutability: Mutability|None = mutability
-
-        super().__init__(items)
+    @final
+    def IsTracked(self) -> bool: return self._GetSource().IsTracked()
     
     @final
     def GetMutability(self) -> Mutability: return Mutability.FixedSize
     @final
-    def TryGetSourceMutability(self) -> Mutability|None: return self.__mutability
+    def TryGetSourceMutability(self) -> Mutability|None: return self._GetSource().GetMutability()
     
     @final
     def _Swap(self, x: int, y: int) -> None:
@@ -363,12 +447,15 @@ class ListAbstractBase[TItem, TCollection](ArrayAbstractAbstract[TItem, _Mutable
         
         super().__init__()
 
-        self.__items: _MutableSequence[TItem] = CreateMutableSequence(items)
-
+        self.__items: MutableCollectionSource[TItem] = GetListSource(items)
         self.__reversed: IFunction[TCollection] = self._GetReversedUpdater(updateReversed) # type: ignore[no-redef]
-    
+
     @final
-    def _GetContainer(self) -> _MutableSequence[TItem]: return self.__items
+    def _GetSource(self) -> MutableCollectionSource[TItem]:
+        return self.__items
+    @final
+    def _GetContainer(self) -> _MutableSequence[TItem]: return self._GetSource().GetItems()
+
     @abstractmethod
     def _GetCollectionMonitors(self) -> IObjectMonitor:
         ...
@@ -400,6 +487,12 @@ class ListAbstractBase[TItem, TCollection](ArrayAbstractAbstract[TItem, _Mutable
 
 class ListAbstract[T](ListAbstractBase[T, IList[T]]):
     def __init__(self, items: _MutableSequence[T]|Iterable[T]|None) -> None: super().__init__(items)
+
+    @final
+    def IsTracked(self) -> bool: return self._GetSource().IsTracked()
+    
+    @final
+    def TryGetSourceMutability(self) -> Mutability|None: return self._GetSource().GetMutability()
 class ListBase[T](ListAbstract[T], ArrayBaseAbstract[T, _MutableSequence[T], IList[T]], MutableSequence[T], _List[T], IDefaultMutableSequence[T]):
     def __init__(self, items: _MutableSequence[T]|Iterable[T]|None) -> None:
         def updateReadOnly(func: IFunction[ITuple[T]]) -> None: self.__readOnly = func
@@ -409,9 +502,7 @@ class ListBase[T](ListAbstract[T], ArrayBaseAbstract[T, _MutableSequence[T], ILi
         self.__readOnly: IFunction[ITuple[T]] = self._CreateReadOnlyUpdater(updateReadOnly) # type: ignore[no-redef]
 
         # The registry of a collection of the framework read here holds the registries of this object weakly, so that its writes reach them, and that they leave it once this object is dropped. A Python sequence escapes the framework.
-        container: _MutableSequence[T] = self._GetContainer()
-
-        if isinstance(container, ITuple): self._TryRegisterMonitor(container)
+        self._GetSource().TryRegisterMonitor(self._GetCollectionRegistries())
     
     @final
     def _GetCollectionMonitors(self) -> IObjectMonitor: return self._GetCollectionRegistries()
@@ -480,8 +571,6 @@ class List[T](ListBase[T]):
     
     @final
     def GetMutability(self) -> Mutability: return Mutability.Mutable
-    @final
-    def TryGetSourceMutability(self) -> None: return None
     
     @final
     def _Insert(self, index: int, value: T) -> None: self._InsertItem(index, value)
@@ -505,10 +594,6 @@ class _ISizedListInitializer[T](IInterface):
     def GetItems(self) -> _MutableSequence[T]|None:
         ...
 
-    @abstractmethod
-    def GetMutability(self) -> Mutability|None:
-        ...
-
 class _SizedListSequenceInitializer[T](Abstract, _ISizedListInitializer[T]):
     def __init__(self, items: _MutableSequence[T]) -> None:
         super().__init__()
@@ -520,9 +605,6 @@ class _SizedListSequenceInitializer[T](Abstract, _ISizedListInitializer[T]):
     
     @final
     def GetMaxLength(self) -> int: return len(self.GetItems())
-
-    @final
-    def GetMutability(self) -> Mutability|None: return Mutability.Mutable
 class _SizedListLengthInitializer[T](Abstract, _ISizedListInitializer[T]):
     def __init__(self, length: int) -> None:
         super().__init__()
@@ -534,9 +616,6 @@ class _SizedListLengthInitializer[T](Abstract, _ISizedListInitializer[T]):
     
     @final
     def GetMaxLength(self) -> int: return self.__length
-
-    @final
-    def GetMutability(self) -> Mutability|None: return None
 
 class _SizedListInitializer[T](Abstract, _ISizedListInitializer[T]):
     def __init__(self, length: int, items: _MutableSequence[T]) -> None:
@@ -551,16 +630,12 @@ class _SizedListInitializer[T](Abstract, _ISizedListInitializer[T]):
     @final
     def GetItems(self) -> _MutableSequence[T]: return self.__items
 
-    @final
-    def GetMutability(self) -> Mutability|None: return Mutability.Mutable
-
 def _Throw(succeeded: bool) -> None:
     if not succeeded: ThrowCapacityError()
 
 class SizedList[T](ListBase[T], ISizedList[T]):
     def __init__(self, initializer: _ISizedListInitializer[T]) -> None:
         self.__maxLength: int = initializer.GetMaxLength()
-        self.__mutability: Mutability|None = initializer.GetMutability()
 
         super().__init__(initializer.GetItems())
 
@@ -572,8 +647,6 @@ class SizedList[T](ListBase[T], ISizedList[T]):
     
     @final
     def GetMutability(self) -> Mutability: return Mutability.FixedSize
-    @final
-    def TryGetSourceMutability(self) -> Mutability|None: return self.__mutability
     
     @final
     def GetMaxLength(self) -> int: return self.__maxLength
@@ -724,6 +797,9 @@ class _ArrayCollection[T](Sequence[T], _ArrayCollectionBase[T], IArray[T], _IStr
 
         # A cell takes whatever it is given; there is no refusal to report.
         return True
+
+    @final
+    def IsTracked(self) -> bool: return True
     
     @final
     def GetMutability(self) -> Mutability: return Mutability.FixedSize
@@ -801,6 +877,9 @@ class SortedList[T: SupportsEqualityAndRichComparison](ListAbstractBase[T, ISort
     
     @final
     def _GetCollectionMonitors(self) -> IObjectMonitor: return self._GetCollectionRegistries()
+
+    @final
+    def IsTracked(self) -> bool: return True
     
     @final
     def FindFirstIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return self._FindIndex(self.TryBisect(item), False) if predicate is None else FindIndex(self.AsSequence(), item, predicate)

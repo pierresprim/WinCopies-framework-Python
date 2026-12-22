@@ -406,6 +406,9 @@ class Tuple[TIn, TOut](TupleCollectionBase[TOut], TupleBase[TIn, TOut, ITuple[TI
     
     @final
     def _GetContainer(self) -> ITuple[TIn]: return self.__items
+
+    @final
+    def IsTracked(self) -> bool: return self._GetContainer().IsTracked()
     
     @final
     def TryGetSourceMutability(self) -> Mutability: return self.__items.GetSourceMutability()
@@ -447,6 +450,9 @@ class EquatableTuple[TIn: EquatableProtocol, TOut: EquatableProtocol](EquatableT
     
     @final
     def _GetContainer(self) -> IEquatableTuple[TIn]: return self.__items
+
+    @final
+    def IsTracked(self) -> bool: return self._GetContainer().IsTracked()
     
     @final
     def TryGetSourceMutability(self) -> Mutability: return self.__items.GetSourceMutability()
@@ -488,6 +494,9 @@ class HashableTuple[TIn: HashableProtocol, TOut: HashableProtocol](HashableTuple
     
     @final
     def _GetContainer(self) -> IHashableTuple[TIn]: return self.__items
+
+    @final
+    def IsTracked(self) -> bool: return self._GetContainer().IsTracked()
     
     @final
     def TryGetSourceMutability(self) -> Mutability: return self.__items.GetSourceMutability()
@@ -581,6 +590,9 @@ class Array[TIn, TOut](ArrayBase[TIn, TOut, IArray[TIn]], ArrayList[TOut], _IRea
     
     @final
     def _GetContainer(self) -> IArray[TIn]: return self.__items
+
+    @final
+    def IsTracked(self) -> bool: return self._GetContainer().IsTracked()
     
     @final
     def TryGetSourceMutability(self) -> Mutability: return self.__items.GetSourceMutability()
@@ -632,6 +644,9 @@ class List[TIn, TOut](ArrayAbstract[TIn, TOut, IList[TIn]], CollectionBase[TOut]
     
     @final
     def _GetContainer(self) -> IList[TIn]: return self.__items
+
+    @final
+    def IsTracked(self) -> bool: return self._GetContainer().IsTracked()
     
     @final
     def TryGetSourceMutability(self) -> Mutability: return self.__items.GetSourceMutability()
