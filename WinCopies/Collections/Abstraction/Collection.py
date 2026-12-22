@@ -69,7 +69,7 @@ class TupleBase[TItem, TSequence](TupleAbstract[TItem, TSequence], _TupleBase[TI
         # The registry of a collection of the framework read here holds the registries of this object weakly, so that its writes reach them, and that they leave it once this object is dropped. A Python sequence escapes the framework.
         container: _Sequence[TItem] = self._GetInnerContainer()
 
-        if isinstance(container, ITuple): self._RegisterMonitor(container)
+        if isinstance(container, ITuple): self._TryRegisterMonitor(container)
     
     @final
     def _GetContainer(self) -> TSequence: return self.__items
@@ -93,7 +93,7 @@ class MutableTupleBase[TItem, TSequence](TupleAbstract[TItem, TSequence], _Array
         # The registry of a collection of the framework read here holds the registries of this object weakly, so that its writes reach them, and that they leave it once this object is dropped. A Python sequence escapes the framework.
         container: _Sequence[TItem] = self._GetInnerContainer()
 
-        if isinstance(container, ITuple): self._RegisterMonitor(container)
+        if isinstance(container, ITuple): self._TryRegisterMonitor(container)
     
     @final
     def _GetContainer(self) -> TSequence: return self.__items
@@ -411,7 +411,7 @@ class ListBase[T](ListAbstract[T], ArrayBaseAbstract[T, _MutableSequence[T], ILi
         # The registry of a collection of the framework read here holds the registries of this object weakly, so that its writes reach them, and that they leave it once this object is dropped. A Python sequence escapes the framework.
         container: _MutableSequence[T] = self._GetContainer()
 
-        if isinstance(container, ITuple): self._RegisterMonitor(container)
+        if isinstance(container, ITuple): self._TryRegisterMonitor(container)
     
     @final
     def _GetCollectionMonitors(self) -> IObjectMonitor: return self._GetCollectionRegistries()

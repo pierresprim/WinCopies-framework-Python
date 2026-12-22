@@ -3182,7 +3182,7 @@ class TestHarnessNonVacuity(unittest.TestCase):
         self.assertTrue(_fellIn(broken, name), f"{name} did not fall on the rebuilt defect")
 
     def test_the_encapsulation_bench_falls_without_the_subscription(self) -> None:
-        """As at 0cf68f5e: _RegisterMonitor is rebuilt to do nothing on TupleBase, MutableTupleBase and ListBase, through
+        """As at 0cf68f5e: _TryRegisterMonitor is rebuilt to do nothing on TupleBase, MutableTupleBase and ListBase, through
         which a collection of the abstraction subscribes to the collection of the framework that it reads. The circular
         types, which subscribe through classes of their own, keep their subscription (D-157)."""
 
@@ -3196,7 +3196,7 @@ class TestHarnessNonVacuity(unittest.TestCase):
         self.assertEqual(_fallen(_runBenches(bench)), 0, f"{name} is expected to pass on the intact tree")
 
         with contextlib.ExitStack() as stack:
-            for base in (collection.TupleBase, collection.MutableTupleBase, collection.ListBase): stack.enter_context(mock.patch.object(base, "_RegisterMonitor", unsubscribed))
+            for base in (collection.TupleBase, collection.MutableTupleBase, collection.ListBase): stack.enter_context(mock.patch.object(base, "_TryRegisterMonitor", unsubscribed))
 
             broken: unittest.TestResult = _runBenches(bench)
 
@@ -3204,10 +3204,10 @@ class TestHarnessNonVacuity(unittest.TestCase):
         self.assertTrue(_fellIn(broken, name), f"{name} did not fall on the rebuilt defect")
 
     def test_the_lifetime_bench_falls_when_the_subscription_holds_strongly(self) -> None:
-        """_RegisterMonitor is rebuilt, on the same three classes, to register the registries in the collection registry
+        """_TryRegisterMonitor is rebuilt, on the same three classes, to register the registries in the collection registry
         of the collection read through its RegisterObject, which holds them strongly: the registries of a dropped
         collection then stay in the collection it read. The collection monitors route RegisterObject to RegisterMonitor,
-        so _RegisterObject would not rebuild it."""
+        so _TryRegisterObject would not rebuild it."""
 
         import WinCopies.Collections.Abstraction.Collection as collection
 
@@ -3222,7 +3222,7 @@ class TestHarnessNonVacuity(unittest.TestCase):
         self.assertEqual(_fallen(_runBenches(bench)), 0, f"{name} is expected to pass on the intact tree")
 
         with contextlib.ExitStack() as stack:
-            for base in (collection.TupleBase, collection.MutableTupleBase, collection.ListBase): stack.enter_context(mock.patch.object(base, "_RegisterMonitor", strongly))
+            for base in (collection.TupleBase, collection.MutableTupleBase, collection.ListBase): stack.enter_context(mock.patch.object(base, "_TryRegisterMonitor", strongly))
 
             broken: unittest.TestResult = _runBenches(bench)
 

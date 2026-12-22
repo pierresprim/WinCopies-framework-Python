@@ -368,7 +368,7 @@ class _CircularAbstract[TItem, TList](TupleAbstract[TItem], ICircularTuple[TItem
         self.__start: int = start % count if count > 0 else 0
 
         # The registry of the container holds the registries of this object weakly, so that they leave it once this object is dropped.
-        self._RegisterMonitor(container)
+        self._TryRegisterMonitor(container)
     
     @final
     def _GetContainer(self) -> TList: return self.__list
