@@ -86,7 +86,7 @@ class Container[T](ContainerBase[T], IContainer[T]):
     @final
     def __contains__(self, x: object) -> bool: return self.Contains(x)
 
-class ReadOnlySequence[T](_Sequence[T], ReadOnlyCollectionBase[T]):
+class ReadOnlySequenceBase[T](_Sequence[T]):
     def __init__(self) -> None: super().__init__()
 
     @final
@@ -94,13 +94,18 @@ class ReadOnlySequence[T](_Sequence[T], ReadOnlyCollectionBase[T]):
         return super().count(value)
     @final
     def index(self, value: Any, start: int = 0, stop: int|None = None) -> int:
-        return super().index(value, start, self.GetCount() if stop is None else stop)
+        return super().index(value, start, len(self) if stop is None else stop)
+class ReadOnlySequence[T](ReadOnlySequenceBase[T], ReadOnlyCollectionBase[T]):
+    def __init__(self) -> None: super().__init__()
     
     @final
     def __contains__(self, x: object) -> bool: return self.Contains(x)
     
     @final
     def __iter__(self) -> Iterator[T]: return GetIterator(self._TryGetIterator())
+
+class MutableSequenceBase[T](_MutableSequence[T], ReadOnlySequenceBase[T]):
+    def __init__(self) -> None: super().__init__()
 
 class _IMutableSequence[T](IMutableSequence[T]):
     def __init__(self) -> None: super().__init__()
@@ -118,7 +123,7 @@ class Sequence[T](ReadOnlySequence[T], ISequence[T]):
     
     @final
     def AsSequence(self) -> _Sequence[T]: return self
-class MutableSequence[T](_MutableSequence[T], Sequence[T], _IMutableSequence[T], IListAbstract[T]):
+class MutableSequence[T](MutableSequenceBase[T], Sequence[T], _IMutableSequence[T], IListAbstract[T]):
     def __init__(self) -> None: super().__init__()
 
     @final
