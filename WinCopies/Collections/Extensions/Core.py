@@ -129,13 +129,10 @@ class ITupleBase[T](_ITuple[T], ICollectionMonitorsProvider):
         """
         Returns an immutable copy of this tuple, which later changes of this tuple do not affect.
 
-        The copy returned is the same for as long as this tuple does not change and the copy returned before is held somewhere. A tuple that cannot ensure that a kept copy would never be outdated returns a new copy at each call: one that reads a modifiable sequence it does not follow, such as Tuple over a list, and one that reads a modifiable tuple without knowing whether that tuple follows all its own changes, such as CircularTuple. An immutable tuple returns itself.
+        The copy returned is the same for as long as this tuple does not change and the copy returned before is held somewhere, if this tuple is tracked, as IsTracked tells. A tuple that is not tracked returns a new copy at each call, so that a write made outside the framework into what it reads, such as a Python sequence that it encapsulates, is never missed. An immutable tuple returns itself.
 
         Returns:
-            An immutable copy of this tuple.
-
-        Remarks:
-            A write made directly into a Python sequence that a collection encapsulates escapes the framework: a copy kept by that collection then stays the copy of an earlier state."""
+            An immutable copy of this tuple."""
         ...
 class ITuple[T](ITupleBase[T], ISequence[T], IReversableCountableEnumerable[T], IResumableCountableEnumerable[T], IReadOnlyLinkedCursorProvider[T], ICollectionSource, IStringable):
     def __init__(self) -> None: super().__init__()

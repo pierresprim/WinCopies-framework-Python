@@ -14,7 +14,7 @@ from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumer
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
 from WinCopies.Collections.Extensions import IDefaultMutableSequence, ICollection, Sequence, MutableSequence
 from WinCopies.Collections.Extensions.Collection import (IManagedCollection,
-                                                         IImmutableProjectionProvider, IImmutableSortedProjectionsProvider, IImmutableProjection, IImmutableSortedProjections,
+                                                         IImmutableProjectionProvider, IImmutableEquatableProjectionProvider, IImmutableSortedProjectionsProvider, IImmutableProjection, IImmutableEquatableProjection, IImmutableSortedProjections,
                                                          TupleAbstractBase as _TupleAbstractBase, TupleAbstract as _TupleAbstract, TupleBase as _TupleBase,
                                                          Tuple as _Tuple, EquatableTuple as _EquatableTuple, HashableTuple as _HashableTuple,
                                                          ArrayAbstractBase as _ArrayAbstractBase, ArrayAbstract as _ArrayAbstract, ArrayBase as _ArrayBase, ArrayAbstractAbstract as _ArrayAbstractAbstract,
@@ -141,8 +141,8 @@ class PolymorphTuple[T](TupleBase[T, IterableCollectionSource[T]]):
     @final
     def TryGetSourceMutability(self) -> Mutability|None: return self._GetContainer().GetMutability()
 
-    # Over a tuple, which cannot change, the immutable tuple shares it, and is kept as a view would be. Over a
-    # modifiable sequence, which can be a Python sequence that this abstractor does not follow, a kept copy could be outdated: it copies at each call.
+    # Over a source that cannot change, the immutable tuple is kept as a view would be. Otherwise, the source gives it: a
+    # collection of the framework gives its own, which it keeps if it is tracked, and a Python sequence is copied at each call.
     @final
     def ToImmutable(self) -> ImmutableTuple[T]:
         immutable: ImmutableTuple[T]|None = self.__immutable
@@ -159,11 +159,18 @@ class Tuple[T](PolymorphTuple[T], _Tuple[T], _IStringableTuple[T]):
     
     @final
     def SliceAt(self, key: slice) -> ITuple[T]: return Tuple[T](self._GetInnerContainer()[key])
-class EquatableTuple[T: EquatableProtocol](PolymorphTuple[T], _EquatableTuple[T], _IEquatableTuple[T], _IStringableTuple[T]):
+class EquatableTuple[T: EquatableProtocol](PolymorphTuple[T], _EquatableTuple[T], _IEquatableTuple[T], _IStringableTuple[T], IImmutableEquatableProjectionProvider[T]):
     def __init__(self, items: _Sequence[T]|Iterable[T], copyIfNotTuple: bool = False) -> None:
         super().__init__(items, copyIfNotTuple)
 
         self.__immutableEquatable: ImmutableEquatableTuple[T]|None = None
+        # Created once needed, so that building a collection builds nothing more.
+        self.__immutableProjection: IImmutableEquatableProjection[T]|None = None
+
+    @final
+    def _GetImmutableProjectionOverride(self) -> IImmutableEquatableProjection[T]|None: return self.__immutableProjection
+    @final
+    def _SetImmutableProjection(self, projection: IImmutableEquatableProjection[T]) -> None: self.__immutableProjection = projection
 
     @final
     def _GetItems(self) -> _Sequence[T]: return self._GetInnerContainer()
@@ -171,15 +178,16 @@ class EquatableTuple[T: EquatableProtocol](PolymorphTuple[T], _EquatableTuple[T]
     @final
     def SliceAt(self, key: slice) -> IEquatableTuple[T]: return EquatableTuple[T](self._GetInnerContainer()[key])
 
-    # Kept as ToImmutable is.
+    # Kept strongly over a source that cannot change, as ToImmutable is. Otherwise, kept by this tuple if it is tracked, and
+    # copied at each call if not.
     @final
     def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]:
         immutable: ImmutableEquatableTuple[T]|None = self.__immutableEquatable
 
         if immutable is None:
-            immutable = CreateImmutableEquatableTuple(self._GetInnerContainer())
+            if not self.IsImmutable(): return self._GetImmutableProjection().GetImmutableEquatable(self._GetInnerContainer()) if self.IsTracked() else CreateImmutableEquatableTuple(self._GetInnerContainer())
 
-            if self.IsImmutable(): self.__immutableEquatable = immutable
+            self.__immutableEquatable = (immutable := CreateImmutableEquatableTuple(self._GetInnerContainer()))
         
         return immutable
 class HashableTuple[T: HashableProtocol](TupleBase[T, ReadOnlyArray[T]], _HashableTuple[T], _IEquatableTuple[T], _IStringableTuple[T], IGenericConstraintImplementation[ReadOnlyArray[T]]):
@@ -250,8 +258,10 @@ class ArrayBaseAbstract[TItem, TSequence, TCollection](ArrayAbstractAbstract[TIt
 
         return True # The sequence protocol writes or raises; it has no refusal to report.
     
+    # Kept only if this collection is tracked: a Python sequence that it encapsulates can be written outside the framework,
+    # and a kept copy could then be outdated.
     @final
-    def ToImmutable(self) -> ImmutableTuple[TItem]: return self._GetImmutableProjection().GetImmutable(self._GetInnerContainer())
+    def ToImmutable(self) -> ImmutableTuple[TItem]: return self._GetImmutableProjection().GetImmutable(self._GetInnerContainer()) if self.IsTracked() else CreateImmutableTuple(self._GetInnerContainer())
 class ArrayAbstract[TItem, TSequence](ArrayBaseAbstract[TItem, TSequence, IArray[TItem]]):
     def __init__(self) -> None: super().__init__()
 

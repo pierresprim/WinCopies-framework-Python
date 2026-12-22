@@ -484,10 +484,10 @@ class CircularTuple[T](CircularBase[T, ITuple[T]], Tuple[T], IImmutableProjectio
     @final
     def SliceAt(self, key: slice) -> ITuple[T]: return self._GetContainer().SliceAt(self._GetKey(key))
 
-    # The copy is kept only over an immutable container. A modifiable one can be an abstractor, or read one, whose changes
-    # the collection monitors do not see, and a kept copy could then be outdated.
+    # The copy is kept only if this tuple is tracked. Otherwise, what it reads can be written outside the framework, as a
+    # Python sequence that an abstractor encapsulates, and a kept copy could then be outdated.
     @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetImmutableProjection().GetImmutable(self) if self._GetContainer().IsImmutable() else CreateImmutableTuple(self)
+    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetImmutableProjection().GetImmutable(self) if self.IsTracked() else CreateImmutableTuple(self)
 class RotatableTuple[T](RotatableBase[T, ITuple[T]], MutableTupleBase[T], IImmutableProjectionProvider[T], IGenericConstraintImplementation[ITuple[T]]):
     def __init__(self, items: ITuple[T], start: int) -> None:
         super().__init__(items, start)
@@ -513,9 +513,9 @@ class RotatableTuple[T](RotatableBase[T, ITuple[T]], MutableTupleBase[T], IImmut
     @final
     def AsCircular(self) -> ICircularTuple[T]: return self.__circular
 
-    # Kept only over an immutable container, as for CircularTuple.
+    # Kept only if this tuple is tracked, as for CircularTuple.
     @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetImmutableProjection().GetImmutable(self) if self._GetContainer().IsImmutable() else CreateImmutableTuple(self)
+    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetImmutableProjection().GetImmutable(self) if self.IsTracked() else CreateImmutableTuple(self)
 
 class CircularEquatableTuple[T: EquatableProtocol](CircularBase[T, IEquatableTuple[T]], EquatableTuple[T], ICircularEquatableTuple[T], IImmutableEquatableProjectionsProvider[T], IGenericConstraintImplementation[IEquatableTuple[T]]):
     def __init__(self, items: IEquatableTuple[T], start: int) -> None:
@@ -537,11 +537,11 @@ class CircularEquatableTuple[T: EquatableProtocol](CircularBase[T, IEquatableTup
     
     def Equals(self, item: object) -> bool: return AreTuplesEqual(self, item)
 
-    # Kept only over an immutable container, as for CircularTuple.
+    # Kept only if this tuple is tracked, as for CircularTuple.
     @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetImmutableProjection().GetImmutable(self) if self._GetContainer().IsImmutable() else CreateImmutableTuple(self)
+    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetImmutableProjection().GetImmutable(self) if self.IsTracked() else CreateImmutableTuple(self)
     @final
-    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._GetImmutableProjection().GetImmutableEquatable(self) if self._GetContainer().IsImmutable() else CreateImmutableEquatableTuple(self)
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._GetImmutableProjection().GetImmutableEquatable(self) if self.IsTracked() else CreateImmutableEquatableTuple(self)
 class RotatableEquatableTuple[T: EquatableProtocol](RotatableBase[T, IEquatableTuple[T]], EquatableTupleBase[T], IRotatableEquatableTuple[T], IImmutableEquatableProjectionsProvider[T], IGenericConstraintImplementation[IEquatableTuple[T]]):
     def __init__(self, items: ICircularEquatableTuple[T], start: int) -> None:
         super().__init__(items, start)
@@ -569,11 +569,11 @@ class RotatableEquatableTuple[T: EquatableProtocol](RotatableBase[T, IEquatableT
     @final
     def AsCircular(self) -> ICircularEquatableTuple[T]: return self.__circular
 
-    # Kept only over an immutable container, as for CircularTuple.
+    # Kept only if this tuple is tracked, as for CircularTuple.
     @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetImmutableProjection().GetImmutable(self) if self._GetContainer().IsImmutable() else CreateImmutableTuple(self)
+    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetImmutableProjection().GetImmutable(self) if self.IsTracked() else CreateImmutableTuple(self)
     @final
-    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._GetImmutableProjection().GetImmutableEquatable(self) if self._GetContainer().IsImmutable() else CreateImmutableEquatableTuple(self)
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._GetImmutableProjection().GetImmutableEquatable(self) if self.IsTracked() else CreateImmutableEquatableTuple(self)
 
 class CircularHashableTuple[T: HashableProtocol](_ReadOnlyCircularBase[T, IHashableTuple[T]], HashableTuple[T], ICircularHashableTuple[T], IImmutableEquatableProjectionsProvider[T], IGenericConstraintImplementation[IHashableTuple[T]]):
     def __init__(self, items: IHashableTuple[T], start: int) -> None:
@@ -608,8 +608,9 @@ class _CircularArrayBase[TItem, TList](ArrayBase[TItem, TList], ICircularArray[T
 
         return IsTrue((items.SetAt if throwOnError else items.TrySetAt)(self.GetCircularIndex(key), value))
 
+    # Kept only if this array is tracked, as for CircularTuple.
     @final
-    def ToImmutable(self) -> ImmutableTuple[TItem]: return self._GetImmutableProjection().GetImmutable(self.AsSequence())
+    def ToImmutable(self) -> ImmutableTuple[TItem]: return self._GetImmutableProjection().GetImmutable(self.AsSequence()) if self.IsTracked() else CreateImmutableTuple(self.AsSequence())
 
 class CircularArrayBase[TItem, TList](MutableCircularBase[TItem, TList], _CircularArrayBase[TItem, TList]):
     def __init__(self, items: TList, start: int) -> None:
@@ -815,8 +816,9 @@ class _CircularListBase[T](List[T], MutableSequence[T], ICircularList[T], IImmut
     @final
     def Clear(self) -> None: self._GetContainer().Clear()
 
+    # Kept only if this list is tracked, as for CircularTuple.
     @final
-    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetImmutableProjection().GetImmutable(self.AsSequence())
+    def ToImmutable(self) -> ImmutableTuple[T]: return self._GetImmutableProjection().GetImmutable(self.AsSequence()) if self.IsTracked() else CreateImmutableTuple(self.AsSequence())
     
     @overload
     def __getitem__(self, index: SupportsIndex) -> T: ...

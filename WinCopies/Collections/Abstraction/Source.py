@@ -93,9 +93,14 @@ class IterableCollectionSourceBase[TItem, TSequence](Iterable[TItem], ICollectio
     @final
     def _GetItems(self) -> _Sequence[TItem]: return self._AsContainer(self.GetItems())
 
-    @final
+    @abstractmethod
     def ToImmutable(self) -> ImmutableTuple[TItem]:
-        return CreateImmutableTuple(self._GetItems())
+        """
+        Returns an immutable tuple of the items that this source reads, as they are at the time of the call.
+
+        Returns:
+            An immutable tuple of the items that this source reads."""
+        ...
 
     @final
     def __iter__(self) -> Iterator[TItem]: return iter(self._GetItems())
@@ -115,6 +120,9 @@ class CollectionSourceBase[TItem, TSequence](CollectionSourceAbstract[TItem, TSe
 
     @final
     def GetItems(self) -> TSequence: return self.__collection
+
+    @final
+    def ToImmutable(self) -> ImmutableTuple[TItem]: return CreateImmutableTuple(self._GetItems())
 
 class CollectionSource[T](CollectionSourceBase[T, _Sequence[T]], IterableCollectionSource[T]):
     def __init__(self, collection: _Sequence[T]) -> None: super().__init__(collection)
@@ -136,8 +144,14 @@ class _IForwardingSource[TItem, TSequence](IForwardingCollectionSource[TItem], I
 
 class IterableForwardingCollectionSource[T](IterableCollectionSource[T], _IForwardingSource[T, _Sequence[T]]):
     def __init__(self) -> None: super().__init__()
+
+    @final
+    def ToImmutable(self) -> ImmutableTuple[T]: return self.GetCollection().ToImmutable()
 class MutableIterableForwardingCollectionSource[T](MutableIterableCollectionSource[T], _IForwardingSource[T, _MutableSequence[T]]):
     def __init__(self) -> None: super().__init__()
+
+    @final
+    def ToImmutable(self) -> ImmutableTuple[T]: return self.GetCollection().ToImmutable()
 
 class ForwardingSourceBase[T](CollectionSourceAbstract[T, _Sequence[T]], IterableForwardingCollectionSource[T]):
     def __init__(self) -> None: super().__init__()

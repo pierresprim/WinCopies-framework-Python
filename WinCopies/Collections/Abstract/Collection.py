@@ -419,10 +419,10 @@ class Tuple[TIn, TOut](TupleCollectionBase[TOut], TupleBase[TIn, TOut, ITuple[TI
     @final
     def SliceAt(self, key: slice) -> ITuple[TOut]: return self._Clone(self._GetContainer().SliceAt(key))
 
-    # The copy is kept only over an immutable container. A modifiable one can be an abstractor, or read one, whose
-    # changes the collection monitors do not see, and a kept copy could then be outdated.
+    # The copy is kept only if this tuple is tracked. Otherwise, what it reads can be written outside the framework, as a
+    # Python sequence that an abstractor encapsulates, and a kept copy could then be outdated.
     @final
-    def ToImmutable(self) -> ImmutableTuple[TOut]: return self._GetImmutableProjection().GetImmutable(self) if self._GetContainer().IsImmutable() else CreateImmutableTuple(self)
+    def ToImmutable(self) -> ImmutableTuple[TOut]: return self._GetImmutableProjection().GetImmutable(self) if self.IsTracked() else CreateImmutableTuple(self)
 class EquatableTuple[TIn: EquatableProtocol, TOut: EquatableProtocol](EquatableTupleCollectionBase[TOut], TupleBase[TIn, TOut, IEquatableTuple[TIn]], _IReadOnlyCursorProvider[TIn, TOut], IImmutableEquatableProjectionsProvider[TOut], IGenericConstraintImplementation[IEquatableTuple[TIn]]):
     def __init__(self, items: IEquatableTuple[TIn]|Sequence[TIn]|Iterable[TIn]) -> None:
         def update(func: IFunction[IReadOnlyLinkedCursorProvider[TOut]]) -> None: self.__cursorProvider = func
@@ -465,11 +465,11 @@ class EquatableTuple[TIn: EquatableProtocol, TOut: EquatableProtocol](EquatableT
     @final
     def AsImmutable(self) -> IEquatableTuple[TOut]: return GetImmutableView(self, self._GetCollectionViewMonitor())
     
-    # Kept only over an immutable container, as for Tuple.
+    # Kept only if this tuple is tracked, as for Tuple.
     @final
-    def ToImmutable(self) -> ImmutableTuple[TOut]: return self._GetImmutableProjection().GetImmutable(self) if self._GetContainer().IsImmutable() else CreateImmutableTuple(self)
+    def ToImmutable(self) -> ImmutableTuple[TOut]: return self._GetImmutableProjection().GetImmutable(self) if self.IsTracked() else CreateImmutableTuple(self)
     @final
-    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[TOut]: return self._GetImmutableProjection().GetImmutableEquatable(self) if self._GetContainer().IsImmutable() else CreateImmutableEquatableTuple(self)
+    def ToImmutableEquatable(self) -> ImmutableEquatableTuple[TOut]: return self._GetImmutableProjection().GetImmutableEquatable(self) if self.IsTracked() else CreateImmutableEquatableTuple(self)
 class HashableTuple[TIn: HashableProtocol, TOut: HashableProtocol](HashableTupleCollectionBase[TOut], TupleAbstract[TIn, TOut, IHashableTuple[TIn]], _IReadOnlyCursorProvider[TIn, TOut], IImmutableEquatableProjectionsProvider[TOut], IGenericConstraintImplementation[IHashableTuple[TIn]]):
     def __init__(self, items: IHashableTuple[TIn]|Sequence[TIn]|Iterable[TIn]) -> None:
         def update(func: IFunction[IReadOnlyLinkedCursorProvider[TOut]]) -> None: self.__cursorProvider = func
@@ -544,8 +544,10 @@ class ArrayAbstract[TIn, TOut, TSequence: IStringable](ArrayCollectionAbstract[T
 
     @final
     def AsImmutable(self) -> ITuple[TOut]: return self._GetCollectionViewMonitor().GetImmutableView()
+
+    # Kept only if this collection is tracked, as for Tuple.
     @final
-    def ToImmutable(self) -> ImmutableTuple[TOut]: return self._GetImmutableProjection().GetImmutable(self)
+    def ToImmutable(self) -> ImmutableTuple[TOut]: return self._GetImmutableProjection().GetImmutable(self) if self.IsTracked() else CreateImmutableTuple(self)
 class ArrayBase[TIn, TOut, TSequence: IStringable](TupleBase[TIn, TOut, TSequence], ArrayAbstract[TIn, TOut, TSequence]):
     def __init__(self) -> None:
         super().__init__()

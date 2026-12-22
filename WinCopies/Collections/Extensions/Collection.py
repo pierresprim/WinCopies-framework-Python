@@ -749,7 +749,7 @@ class IImmutableProjectionProviderBase[T: IActivatableMonitor](ICollectionMonito
         """
         Returns the monitor that keeps the immutable tuples of this collection, and creates it, through _CreateImmutableProjection, on the first call.
 
-        A collection calls it only if its copy can never be outdated while it is kept. One that reads a source whose changes its collection monitors may not see, such as an abstractor over a modifiable sequence, or a tuple that reads a modifiable container, copies at each call instead.
+        A collection calls it only if its copy can never be outdated while it is kept, which IsTracked tells. One that is not tracked, such as an abstractor over a Python sequence that it encapsulates, copies at each call instead.
 
         Returns:
             The monitor that keeps the immutable tuples of this collection.
