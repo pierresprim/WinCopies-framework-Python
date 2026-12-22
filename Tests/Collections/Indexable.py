@@ -29,7 +29,7 @@ import WinCopies.Collections.Util as Util
 import WinCopies.Typing.Weak as TypingWeak
 
 from WinCopies.Collections import ReadOnlyArray
-from WinCopies.Collections.Abstraction.Collection import Tuple, EquatableTuple, Array, List, SortedList, CreateTuple, CreateEquatableTuple, CreateHashableTuple, CreateArray, CreateArrayList, CreateList, CreateSizedList, TryCreateSizedList, CreateSortedList
+from WinCopies.Collections.Abstraction.Collection import Tuple, EquatableTuple, Array, List, SortedList, SizedList, CreateTuple, CreateEquatableTuple, CreateHashableTuple, CreateArray, CreateArrayList, CreateList, MakeList, MakeArray, CreateSizedList, TryCreateSizedList, CreateSortedList
 from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateOrderedSet
 from WinCopies.Collections.Abstraction.Selection import Converters
 from WinCopies.Collections.Abstraction.Selection.Collection import Tuple as SelectionTuple, EquatableTuple as SelectionEquatableTuple, HashableTuple as SelectionHashableTuple, Array as SelectionArray, List as SelectionList
@@ -604,10 +604,23 @@ type _Kept = tuple[str, Any, str, Function[object]|None]
 
 def _then[T](items: T, change: Callable[[T], object]) -> Function[object]: return lambda: change(items)
 
+def _makeSizedList(*items: int) -> IList[int]:
+    """A sized list that creates its own list, and so is tracked, holding the given items. CreateSizedList encapsulates
+    the list that it receives, and is not tracked (6d4e2b7f)."""
+
+    result: IList[int] = SizedList[int].Create(len(items))
+
+    result.AddRange(items)
+
+    return result
+
 def _keptWeakly() -> Iterator[_Kept]:
     """The collections whose immutable copies are projections, kept weakly (fa519e5e, 0a37ae3b), each with the
     method that returns a copy, and a change that must drop the copy kept, or None for one that cannot change. The
-    changes go through every kind of write: the collection's own, its source's, and the rotation."""
+    changes go through every kind of write: the collection's own, its source's, and the rotation. Each collection is
+    tracked: one that encapsulates a Python sequence copies at each call (6d4e2b7f), so the lists and the arrays are
+    built through MakeList and MakeArray rather than over a list. A tuple over a list of the framework gives the copy
+    of that list (6d4e2b7f), and the tuples that read a modifiable container keep their copy if it is tracked."""
 
     changes: ReadOnlyArray[tuple[str, Callable[[IList[int]], object]]] = (
         ("Add", lambda items: items.Add(3)),
@@ -616,14 +629,14 @@ def _keptWeakly() -> Iterator[_Kept]:
         ("Clear", lambda items: items.Clear()))
 
     for name, change in changes:
-        aList: IList[int] = CreateList([0, 1, 2])
+        aList: IList[int] = MakeList(0, 1, 2)
 
         yield (f"a list, {name}", aList, "ToImmutable", _then(aList, change))
 
-    array: Any = CreateArray([0, 1, 2])
-    sized: Any = CreateSizedList([0, 1, 2])
+    array: Any = MakeArray(0, 1, 2)
+    sized: Any = _makeSizedList(0, 1, 2)
     arrayList: Any = CreateArrayList(3, ValueFunction[int](7))
-    reversedSource: IList[int] = CreateList([0, 1, 2])
+    reversedSource: IList[int] = MakeList(0, 1, 2)
 
     yield ("an array", array, "ToImmutable", _then(array, lambda items: items.SetAt(0, 9)))
     yield ("a sized list", sized, "ToImmutable", _then(sized, lambda items: items.SetAt(0, 9)))
@@ -635,13 +648,13 @@ def _keptWeakly() -> Iterator[_Kept]:
 
         yield ("a sorted list", sortedList, method, _then(sortedList, lambda items: items.Add(3)))
 
-    source: IList[int] = CreateList([0, 1, 2])
+    source: IList[int] = MakeList(0, 1, 2)
     circular: CircularList[int] = CircularList[int](source, 1)
-    ownWrite: CircularList[int] = CircularList[int](CreateList([0, 1, 2]), 1)
-    rotatableList: RotatableList[int] = RotatableList[int](CreateList([0, 1, 2]), 1)
-    arraySource: Any = CreateArray([0, 1, 2])
+    ownWrite: CircularList[int] = CircularList[int](MakeList(0, 1, 2), 1)
+    rotatableList: RotatableList[int] = RotatableList[int](MakeList(0, 1, 2), 1)
+    arraySource: Any = MakeArray(0, 1, 2)
     circularArray: CircularArray[int] = CircularArray[int](arraySource, 1)
-    rotatableArray: RotatableArray[int] = RotatableArray[int](CreateArray([0, 1, 2]), 1)
+    rotatableArray: RotatableArray[int] = RotatableArray[int](MakeArray(0, 1, 2), 1)
     rotatableTuple: RotatableTuple[int] = RotatableTuple[int](CreateTuple((0, 1, 2)), 1)
 
     yield ("a circular list, a write of its source", circular, "ToImmutable", _then(source, lambda items: items.Add(3)))
@@ -663,13 +676,35 @@ def _keptWeakly() -> Iterator[_Kept]:
         yield ("a selection hashable tuple", SelectionHashableTuple[int, int](CreateHashableTuple((0, 1, 2)), _tenfold), method, None)
         yield ("the tuple of an ordered set, a write of the set", orderedSet.AsTuple(), method, _then(orderedSet, lambda items: items.Add(3)))
 
-    selectionSource: IList[int] = CreateList([0, 1, 2])
+    selectionSource: IList[int] = MakeList(0, 1, 2)
     selection: SelectionList[int, int] = SelectionList[int, int](selectionSource, Converters[int, int](_tenfold, lambda item: item // 10))
-    ownSelection: SelectionList[int, int] = SelectionList[int, int](CreateList([0, 1, 2]), Converters[int, int](_tenfold, lambda item: item // 10))
+    ownSelection: SelectionList[int, int] = SelectionList[int, int](MakeList(0, 1, 2), Converters[int, int](_tenfold, lambda item: item // 10))
 
     yield ("a selection tuple over a tuple", SelectionTuple[int, int](CreateTuple((0, 1, 2)), _tenfold), "ToImmutable", None)
     yield ("a selection list, a write of its source", selection, "ToImmutable", _then(selectionSource, lambda items: items.Add(3)))
     yield ("a selection list, its own write", ownSelection, "ToImmutable", _then(ownSelection, lambda items: items.Add(30)))
+
+    readers: ReadOnlyArray[tuple[str, Callable[[IList[int]], Any]]] = (
+        ("a tuple", lambda items: Tuple[int](items.AsSequence())),
+        ("a circular tuple", lambda items: CircularTuple[int](items, 1)),
+        ("a rotatable tuple", lambda items: RotatableTuple[int](items, 1)),
+        ("a selection tuple", lambda items: SelectionTuple[int, int](items, _tenfold)))
+    equatableReaders: ReadOnlyArray[tuple[str, Callable[[IList[int]], Any]]] = (
+        ("an equatable tuple", lambda items: EquatableTuple[int](items.AsSequence())),
+        ("a circular equatable tuple", lambda items: CircularEquatableTuple[int](EquatableTuple[int](items.AsSequence()), 1)),
+        ("a rotatable equatable tuple", lambda items: RotatableEquatableTuple[int](CircularEquatableTuple[int](EquatableTuple[int](items.AsSequence()), 0), 1)),
+        ("a selection equatable tuple", lambda items: SelectionEquatableTuple[int, int](EquatableTuple[int](items.AsSequence()), _tenfold)))
+
+    for name, read in readers:
+        listRead: IList[int] = MakeList(0, 1, 2)
+
+        yield (f"{name} over a list of the framework, a write of the list", read(listRead), "ToImmutable", _then(listRead, lambda items: items.Add(3)))
+
+    for method in ("ToImmutable", "ToImmutableEquatable"):
+        for name, read in equatableReaders:
+            listRead = MakeList(0, 1, 2)
+
+            yield (f"{name} over a list of the framework, a write of the list", read(listRead), method, _then(listRead, lambda items: items.Add(3)))
 
 def _keptStrongly() -> Iterator[tuple[str, Any, str]]:
     """The tuples immutable in fact, which share their tuple with their immutable copies and keep these as views."""
@@ -708,7 +743,9 @@ def _readersOfAnAbstractor() -> Iterator[tuple[str, Function[Any], str, list[int
 def _encapsulations() -> Iterator[tuple[str, IList[int], ITuple[int]]]:
     """Every collection of the framework that encapsulates a MutableSequence without copying it, over each collection of
     the framework that is one, and the forms built on an encapsulating list and array, each over (0, 1, 2): the name, the
-    collection read, and the collection that reads it (D-157)."""
+    collection read, and the collection that reads it (D-157). The collections read are tracked, built through MakeList:
+    over one that encapsulates a Python list, the collection that reads it would copy at each call (6d4e2b7f), and the
+    bench would no longer depend on the subscription."""
 
     def asMutableSequence(items: IList[int]) -> MutableSequence[int]:
         if isinstance(items, MutableSequence): return cast(MutableSequence[int], items)
@@ -723,13 +760,13 @@ def _encapsulations() -> Iterator[tuple[str, IList[int], ITuple[int]]]:
 
     converters: Converters[int, int] = Converters[int, int](int, int)
     inners: ReadOnlyArray[tuple[str, Function[IList[int]]]] = (
-        ("a list", lambda: CreateList(CreatePyList((0, 1, 2)))),
-        ("a sized list", lambda: CreateSizedList(CreatePyList((0, 1, 2)))),
-        ("the reversed form of a list", lambda: List[int](CreatePyList((2, 1, 0))).AsReversed()),
-        ("a circular list", lambda: CircularList[int](CreateList(CreatePyList((2, 0, 1))), 1)),
-        ("a rotatable list", lambda: RotatableList[int](CreateList(CreatePyList((2, 0, 1))), 1)),
-        ("a selection list", lambda: SelectionList[int, int](CreateList(CreatePyList((0, 1, 2))), converters)),
-        ("an observable collection", lambda: ObservableCollection[int](CreateList(CreatePyList((0, 1, 2))))))
+        ("a list", lambda: MakeList(0, 1, 2)),
+        ("a sized list", lambda: _makeSizedList(0, 1, 2)),
+        ("the reversed form of a list", lambda: MakeList(2, 1, 0).AsReversed()),
+        ("a circular list", lambda: CircularList[int](MakeList(2, 0, 1), 1)),
+        ("a rotatable list", lambda: RotatableList[int](MakeList(2, 0, 1), 1)),
+        ("a selection list", lambda: SelectionList[int, int](MakeList(0, 1, 2), converters)),
+        ("an observable collection", lambda: ObservableCollection[int](MakeList(0, 1, 2))))
     outers: ReadOnlyArray[tuple[str, Callable[[MutableSequence[int]], ITuple[int]]]] = (
         ("List", lambda items: List[int](items)),
         ("CreateList", CreateList),
@@ -751,6 +788,37 @@ def _encapsulations() -> Iterator[tuple[str, IList[int], ITuple[int]]]:
         inner = createInner()
 
         yield (f"a selection array over CreateArray over {innerName}", inner, SelectionArray[int, int](CreateArray(asMutableSequence(inner)), converters))
+
+def _encapsulationsOfAPythonList() -> Iterator[tuple[str, Any, list[int]]]:
+    """Every collection of the abstraction that encapsulates a Python list without copying it, and the forms built on
+    an encapsulating list or array, each over its own list [0, 1, 2]: the name, the collection, and the list. None of
+    them is tracked: a write made directly to the list reaches none of their collection monitors (6d4e2b7f)."""
+
+    def sized(items: MutableSequence[int]) -> Any:
+        result: ITuple[int]|None = TryCreateSizedList(8, items)
+
+        if result is None: raise AssertionError("the sized list could not be created")
+
+        return result
+
+    converters: Converters[int, int] = Converters[int, int](int, int)
+    encapsulations: ReadOnlyArray[tuple[str, Callable[[list[int]], Any]]] = (
+        ("List", lambda items: List[int](items)),
+        ("CreateList", CreateList),
+        ("Array", lambda items: Array[int](items)),
+        ("CreateArray", CreateArray),
+        ("CreateSizedList", CreateSizedList),
+        ("TryCreateSizedList", sized),
+        ("the reversed form of CreateList", lambda items: CreateList(items).AsReversed()),
+        ("a circular list over CreateList", lambda items: CircularList[int](CreateList(items), 1)),
+        ("a rotatable array over CreateArray", lambda items: RotatableArray[int](CreateArray(items), 1)),
+        ("a selection list over CreateList", lambda items: SelectionList[int, int](CreateList(items), converters)),
+        ("a tuple over CreateList", lambda items: Tuple[int](CreateList(items).AsSequence())))
+
+    for name, encapsulate in encapsulations:
+        source: list[int] = [0, 1, 2]
+
+        yield (name, encapsulate(source), source)
 
 class _Copying(ActivatableMonitor):
     """A monitor of a collection, always active, that takes an immutable copy of the collection when it is
@@ -902,11 +970,11 @@ class TestToImmutableCopiesWhatTheCollectionReads(unittest.TestCase):
                 self.assertIs(get(), copy(), f"{method} of {name} did not give back its copy")
 
     def test_a_copy_is_never_outdated_behind_an_abstractor(self) -> None:
-        """A tuple that reads a modifiable container cannot tell whether its collection monitors see all the changes of
-        what it reads: an abstractor over a Python sequence, such as Tuple over a list, does not follow it, and a write
-        made directly to the list reaches none of them. Such a tuple keeps no copy, and gives the content that it reads
-        after that write (Immuabilité 6.12 §2). Since D-157, an abstractor follows a collection of the framework that it
-        reads: the source is a Python list."""
+        """A tuple that reads an abstractor over a Python sequence, such as Tuple over a list, is not tracked: the
+        abstractor does not follow the list, and a write made directly to the list reaches none of its collection
+        monitors. Such a tuple keeps no copy, and gives the content that it reads after that write (Immuabilité 6.12 §2,
+        then IsTracked, 6d4e2b7f). Since D-157, an abstractor follows a collection of the framework that it reads: the
+        source is a Python list."""
 
         for name, read, method, source in _readersOfAnAbstractor():
             with self.subTest(collection = name, method = method):
@@ -917,6 +985,41 @@ class TestToImmutableCopiesWhatTheCollectionReads(unittest.TestCase):
 
                 self.assertEqual(CreatePyTuple(getattr(reader, method)()), CreatePyTuple(reader), f"{method} of {name} over an abstractor gave an outdated copy")
                 self.assertNotEqual(CreatePyTuple(before), CreatePyTuple(reader), f"the write of the list did not reach {name}")
+
+    def test_a_copy_is_never_outdated_behind_a_python_list_that_it_encapsulates(self) -> None:
+        """A collection that encapsulates a Python list is not tracked: a write made directly to the list reaches none
+        of its collection monitors, nor those of the forms built on it. Such a collection keeps no copy, and gives the
+        content that it reads after that write (6d4e2b7f). Every subtest but the tuple's falls on c40e57e1, where the
+        lists and the arrays kept their copy whatever they read; the tuple copied at each call there."""
+
+        for name, collection, source in _encapsulationsOfAPythonList():
+            with self.subTest(collection = name):
+                before: Any = collection.ToImmutable()
+
+                source[0] = 9
+
+                self.assertEqual(CreatePyTuple(collection.ToImmutable()), CreatePyTuple(collection), f"ToImmutable of {name} gave an outdated copy")
+                self.assertNotEqual(CreatePyTuple(before), CreatePyTuple(collection), f"the write of the list did not reach {name}")
+
+    def test_a_tuple_over_a_collection_of_the_framework_gives_its_copy(self) -> None:
+        """A tuple or an equatable tuple over a collection of the framework returns, from ToImmutable, the copy of that
+        collection, which that collection keeps if it is tracked, rather than a copy of its own (6d4e2b7f). Every
+        subtest falls on c40e57e1, where such a tuple copied at each call. An immutable tuple is left out: its
+        AsSequence returns its Python tuple, which the tuple over it shares as a Python tuple."""
+
+        collections: ReadOnlyArray[tuple[str, Function[ITuple[int]]]] = (
+            ("a list", lambda: MakeList(0, 1, 2)),
+            ("an array", lambda: MakeArray(0, 1, 2)),
+            ("a sorted list", lambda: CreateSortedList((0, 1, 2))))
+        readers: ReadOnlyArray[tuple[str, Callable[[ITuple[int]], ITuple[int]]]] = (
+            ("a tuple", lambda items: Tuple[int](items.AsSequence())),
+            ("an equatable tuple", lambda items: EquatableTuple[int](items.AsSequence())))
+
+        for (collectionName, create), (readerName, read) in product(collections, readers):
+            with self.subTest(collection = collectionName, reader = readerName):
+                items: ITuple[int] = create()
+
+                self.assertIs(read(items).ToImmutable(), items.ToImmutable(), f"{readerName} over {collectionName} did not give its copy")
 
     def test_a_copy_is_never_outdated_behind_a_collection_of_the_framework_that_it_encapsulates(self) -> None:
         """D-157: a list, an array or a sized list encapsulates without copying a MutableSequence that it receives,
@@ -941,7 +1044,7 @@ class TestToImmutableCopiesWhatTheCollectionReads(unittest.TestCase):
 
         for first in ("the cache", "the monitor"):
             with self.subTest(registered = first):
-                items: IList[int] = CreateList([0, 1, 2])
+                items: IList[int] = MakeList(0, 1, 2)
                 monitor: _Copying = _Copying(items)
                 monitors: Any = items.TryGetCollectionMonitors()
 
@@ -1404,12 +1507,13 @@ class TestTheseBenchesCanFail(unittest.TestCase):
 
         self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_tuple_immutable_in_fact_keeps_its_copies_as_views",), mock.patch.object(AbstractionCollection.PolymorphTuple, "IsImmutable", mutable))
     def test_the_abstractor_bench_falls_when_a_copy_is_kept_over_a_modifiable_container(self) -> None:
-        """Option 1 of Immuabilité 6.12 §2, which kept the copy of every tuple that has collection monitors: IsImmutable
-        of the abstractors is rebuilt to answer True, so that the tuples that read them keep their copy."""
+        """Option 1 of Immuabilité 6.12 §2, which kept the copy of every tuple that has collection monitors: IsTracked
+        of the abstractors, which the tuples that read them have tested since 6d4e2b7f, in place of IsImmutable, is
+        rebuilt to answer True, so that these tuples keep their copy."""
 
-        def immutable(self: Any) -> bool: return True
+        def tracked(self: Any) -> bool: return True
 
-        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_copy_is_never_outdated_behind_an_abstractor",), mock.patch.object(AbstractionCollection.PolymorphTuple, "IsImmutable", immutable))
+        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_copy_is_never_outdated_behind_an_abstractor",), mock.patch.object(AbstractionCollection.PolymorphTuple, "IsTracked", tracked))
     def test_the_encapsulation_bench_falls_without_the_subscription(self) -> None:
         """As at 0cf68f5e: the way through which a collection of the abstraction subscribes to the collection of the
         framework that it reads, TryRegisterMonitor of the forwarding source that holds that collection, is rebuilt to do
@@ -1419,6 +1523,21 @@ class TestTheseBenchesCanFail(unittest.TestCase):
         def unsubscribed(self: Any, received: Any) -> None: pass
 
         self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_copy_is_never_outdated_behind_a_collection_of_the_framework_that_it_encapsulates",), mock.patch.object(AbstractionSource.IForwardingCollectionSource, "TryRegisterMonitor", unsubscribed))
+    def test_the_python_list_bench_falls_when_an_untracked_collection_keeps_its_copy(self) -> None:
+        """As at c40e57e1, where the lists and the arrays kept their copy whatever they read: IsTracked of the untracked
+        sources is rebuilt to answer True, so that a collection that encapsulates a Python list, and the forms built on
+        it, keep their copy."""
+
+        def tracked(self: Any) -> bool: return True
+
+        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_copy_is_never_outdated_behind_a_python_list_that_it_encapsulates",), mock.patch.object(AbstractionSource.IUntrackedCollectionSource, "IsTracked", tracked))
+    def test_the_forwarding_bench_falls_when_a_tuple_copies_what_it_reads(self) -> None:
+        """As at c40e57e1, where a tuple over a collection of the framework copied it: ToImmutable of the forwarding
+        sources in their sequence form is rebuilt to copy what they read."""
+
+        def copying(self: Any) -> Any: return CreateImmutableTuple(self._GetItems())
+
+        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_tuple_over_a_collection_of_the_framework_gives_its_copy",), mock.patch.object(AbstractionSource.IterableForwardingCollectionSource, "ToImmutable", copying))
     def test_the_refill_bench_falls_when_a_filled_cache_does_not_make_itself_active(self) -> None:
         """_Get and _GetCollection of the projections are rebuilt without _Activate: a cache filled again is not reached
         by the invalidation under way, nor by the following ones."""
