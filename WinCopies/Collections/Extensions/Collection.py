@@ -866,7 +866,7 @@ class ICollectionRegistries(_ICollectionRegistries):
     def GetRevocableViewRegistry(self) -> IRevocableViewRegistry:
         ...
 
-def _TryRegisterMonitor[U](container: ITuple[U], collectionRegistries: ICollectionRegistries, registrar: Converter[ICollectionMonitors, NullableConverter[IActivatableMonitor, IRemovable]]) -> bool|None:
+def _TryRegisterMonitor[U](container: ITuple[U], collectionRegistries: ICollectionRegistries, registrar: Converter[ICollectionMonitors, NullableConverter[IActivatableMonitor, IRemovable]]) -> bool:
     collectionMonitors: ICollectionMonitors|None = container.TryGetCollectionMonitors()
     
     if collectionMonitors is None: return False
@@ -895,9 +895,9 @@ class IManagedCollectionBase[T](ITupleBase[T], IManagedCollectionAbstract[T], IM
     def __init__(self) -> None: super().__init__()
 
     @final
-    def _TryRegisterMonitor[U](self, container: ITuple[U]) -> None: TryRegisterMonitor(container, self._GetCollectionRegistries())
+    def _TryRegisterMonitor[U](self, container: ITuple[U]) -> bool|None: return TryRegisterMonitor(container, self._GetCollectionRegistries())
     @final
-    def _TryRegisterObject[U](self, container: ITuple[U]) -> None: TryRegisterObject(container, self._GetCollectionRegistries())
+    def _TryRegisterObject[U](self, container: ITuple[U]) -> bool|None: return TryRegisterObject(container, self._GetCollectionRegistries())
     
     @final
     def TryGetCollectionMonitors(self) -> ICollectionMonitors|None:
@@ -907,13 +907,13 @@ class IManagedCollectionBase[T](ITupleBase[T], IManagedCollectionAbstract[T], IM
 class IManagedCollection[T](IArrayBase[T], _IManagedCollection[ICollectionRegistries], IManagedCollectionAbstract[T]):
     def __init__(self) -> None: super().__init__()
 
-    def __Register[U](self, container: ITuple[U], registrar: Converter[ICollectionMonitors, NullableConverter[IActivatableMonitor, IRemovable]]) -> None:
-        _TryRegisterMonitor(container, self._GetCollectionRegistries(), registrar)
+    def __Register[U](self, container: ITuple[U], registrar: Converter[ICollectionMonitors, NullableConverter[IActivatableMonitor, IRemovable]]) -> bool:
+        return _TryRegisterMonitor(container, self._GetCollectionRegistries(), registrar)
     
     @final
-    def _TryRegisterMonitor[U](self, container: ITuple[U]) -> None: self.__Register(container, lambda collectionMonitors: collectionMonitors.RegisterMonitor)
+    def _TryRegisterMonitor[U](self, container: ITuple[U]) -> bool: return self.__Register(container, lambda collectionMonitors: collectionMonitors.RegisterMonitor)
     @final
-    def _TryRegisterObject[U](self, container: ITuple[U]) -> None: self.__Register(container, lambda collectionMonitors: collectionMonitors.RegisterObject)
+    def _TryRegisterObject[U](self, container: ITuple[U]) -> bool: return self.__Register(container, lambda collectionMonitors: collectionMonitors.RegisterObject)
     
     @final
     def TryGetCollectionMonitors(self) -> ICollectionMonitors: return self._GetCollectionRegistries().AsMonitors()
