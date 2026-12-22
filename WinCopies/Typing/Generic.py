@@ -53,11 +53,9 @@ class IGenericConstraintImplementation[T](_IGenericConstraint[T, T]):
     def __init__(self) -> None: super().__init__()
     
     @final
-    def _AsContainer(self, container: T) -> T:
-        return container
+    def _AsContainer(self, container: T) -> T: return container
 class IGenericSpecializedConstraintImplementation[TInterface, TSpecialized](IGenericConstraintImplementation[TInterface], _IGenericSpecializedConstraint[TInterface, TSpecialized, TInterface, TSpecialized]):
     def __init__(self) -> None: super().__init__()
     
     @final
-    def _AsSpecialized(self, container: TSpecialized) -> TSpecialized:
-        return container
+    def _AsSpecialized(self, container: TSpecialized) -> TSpecialized: return container

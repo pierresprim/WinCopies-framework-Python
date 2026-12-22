@@ -52,7 +52,6 @@ class _OrderedSetList[T: HashableProtocol](Abstract, MutableList[T], CollectionA
         self.__fixedSize: IFunction[IArray[T]] = self._GetFixedSizeUpdater(updateFixedSize) # type: ignore[no-redef]
         self.__cursorProvider: IFunction[ILinkedCursorProvider[T]] = self._CreateCursorProvider(updateCursorProvider) # type: ignore[no-redef]
 
-    @final
     def _GetCursorProvider(self) -> IFunction[ILinkedCursorProvider[T]]: return self.__cursorProvider
 
     def _GetValueError(self, key: int, value: T) -> LookupError: return GetDuplicateItemError(value)

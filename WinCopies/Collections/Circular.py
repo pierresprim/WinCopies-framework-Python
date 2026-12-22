@@ -658,7 +658,7 @@ class CircularArray[T](CircularArrayBase[T, IArray[T]], Array[T], IGenericSpecia
     
     @final
     def SliceAt(self, key: slice) -> IArray[T]: return self._GetContainer().SliceAt(self._GetKey(key))
-class RotatableArray[T](RotatableArrayBase[T, IArray[T]], Array[T], IRotatableArray[T], IGenericSpecializedConstraintImplementation[ITuple[T], IArray[T]]):
+class RotatableArray[T](RotatableArrayBase[T, IArray[T]], Array[T], IGenericSpecializedConstraintImplementation[ITuple[T], IArray[T]]):
     def __init__(self, items: IArray[T], start: int) -> None:
         def updateReversed(func: IFunction[IArray[T]]) -> None: self.__reversed = func
 

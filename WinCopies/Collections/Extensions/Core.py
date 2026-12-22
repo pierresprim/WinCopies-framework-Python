@@ -651,7 +651,6 @@ class _ImmutableSortedTuple[T: SupportsEqualityAndRichComparison](ImmutableTuple
 
     def _ToReversed(self, items: ReadOnlyArray[T]) -> _ImmutableSortedTuple[T]: return _ImmutableSortedTuple[T](items, self, self.__order.Reverse())
 
-    @final
     def __TryBisect(self, bisect: Callable[[_Sequence[T], bool], DualValueBool[int]|None], right: bool) -> DualValueBool[int]: return self._Bisect(self.__order.TryBisect(self, bisect, right))
     
     def FindFirstIndex(self, item: T, predicate: EqualityComparison[T]|None = None) -> int: return self._FindIndex(self.TryBisect(item), False) if predicate is None else self._FindFirstIndex(item, predicate)
