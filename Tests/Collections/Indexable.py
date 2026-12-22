@@ -22,6 +22,7 @@ from unittest import mock
 
 import WinCopies.Collections.Abstraction.Collection as AbstractionCollection
 import WinCopies.Collections.Abstraction.Mapping.Extensions as MappingExtensions
+import WinCopies.Collections.Abstraction.Source as AbstractionSource
 import WinCopies.Collections.Extensions.Collection as ExtensionsCollection
 import WinCopies.Collections.Extensions.Core as ExtensionsCore
 import WinCopies.Collections.Util as Util
@@ -1417,7 +1418,7 @@ class TestTheseBenchesCanFail(unittest.TestCase):
 
         def unsubscribed(self: Any, received: Any) -> None: pass
 
-        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_copy_is_never_outdated_behind_a_collection_of_the_framework_that_it_encapsulates",), mock.patch.object(AbstractionCollection.IForwardingCollectionSource, "TryRegisterMonitor", unsubscribed))
+        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_copy_is_never_outdated_behind_a_collection_of_the_framework_that_it_encapsulates",), mock.patch.object(AbstractionSource.IForwardingCollectionSource, "TryRegisterMonitor", unsubscribed))
     def test_the_refill_bench_falls_when_a_filled_cache_does_not_make_itself_active(self) -> None:
         """_Get and _GetCollection of the projections are rebuilt without _Activate: a cache filled again is not reached
         by the invalidation under way, nor by the following ones."""

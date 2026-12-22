@@ -3187,7 +3187,7 @@ class TestHarnessNonVacuity(unittest.TestCase):
         nothing. The tuples, the arrays and the lists all subscribe through it since the forwarding sources (292954e0);
         the circular types, which subscribe through classes of their own, keep their subscription (D-157)."""
 
-        import WinCopies.Collections.Abstraction.Collection as collection
+        import WinCopies.Collections.Abstraction.Source as source
 
         def unsubscribed(self: Any, received: Any) -> None: pass
 
@@ -3196,7 +3196,7 @@ class TestHarnessNonVacuity(unittest.TestCase):
 
         self.assertEqual(_fallen(_runBenches(bench)), 0, f"{name} is expected to pass on the intact tree")
 
-        with mock.patch.object(collection.IForwardingCollectionSource, "TryRegisterMonitor", unsubscribed):
+        with mock.patch.object(source.IForwardingCollectionSource, "TryRegisterMonitor", unsubscribed):
             broken: unittest.TestResult = _runBenches(bench)
 
         self.assertEqual(len(broken.errors), 0, f"{name} raised on the rebuilt defect")
@@ -3208,7 +3208,7 @@ class TestHarnessNonVacuity(unittest.TestCase):
         the collection it read. The collection monitors route RegisterObject to RegisterMonitor, so TryRegisterObject
         would not rebuild it."""
 
-        import WinCopies.Collections.Abstraction.Collection as collection
+        import WinCopies.Collections.Abstraction.Source as source
 
         def register(container: Any, collectionRegistries: Any) -> None:
             monitors: Any = container.TryGetCollectionMonitors()
@@ -3221,7 +3221,7 @@ class TestHarnessNonVacuity(unittest.TestCase):
 
         self.assertEqual(_fallen(_runBenches(bench)), 0, f"{name} is expected to pass on the intact tree")
 
-        with mock.patch.object(collection.IForwardingCollectionSource, "TryRegisterMonitor", strongly):
+        with mock.patch.object(source.IForwardingCollectionSource, "TryRegisterMonitor", strongly):
             broken: unittest.TestResult = _runBenches(bench)
 
         self.assertEqual(len(broken.errors), 0, f"{name} raised on the rebuilt defect")
