@@ -5,7 +5,7 @@ from inspect import FrameInfo, getfile, stack
 from os import path, sep
 from sys import modules, builtin_module_names
 from types import ModuleType, FrameType
-from typing import overload, final, Any, Callable, Literal, List, Type
+from typing import overload, final, Any, Callable, Literal, List, Type, TypeGuard
 
 from WinCopies import IInterface, Abstract
 from WinCopies.Assertion import TryEnsureTrue, EnsureTrue
@@ -486,12 +486,12 @@ def AreFromSameClass[T](x: T, y: T) -> bool:
     return AreSameClass(type(x), type(y))
 
 @overload
-def IsFromClass[T](obj: T, t: Type[T], cast: Literal[False] = False) -> bool: ...
+def IsFromClass[T](obj: object, t: Type[T], cast: Literal[False] = False) -> TypeGuard[T]: ...
 @overload
-def IsFromClass[T](obj: T, t: Type[T], cast: Literal[True]) -> T|None: ...
+def IsFromClass[T](obj: object, t: Type[T], cast: Literal[True]) -> INullable[T]: ...
 
-def IsFromClass[T](obj: T, t: Type[T], cast: bool = False) -> bool|T|None:
-    return (obj if cast else True) if type(obj) is t else (None if cast else False)
+def IsFromClass[T](obj: object, t: Type[T], cast: bool = False) -> TypeGuard[T]|INullable[T]:
+    return (GetNullable(obj) if cast else True) if type(obj) is t else (GetNullValue() if cast else False)
 
 def IsSubclass[T](cls: Type[T], types: Iterable[Type[T]]) -> bool:
     """
