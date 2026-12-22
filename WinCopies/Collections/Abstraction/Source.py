@@ -1,0 +1,237 @@
+from abc import abstractmethod
+from collections.abc import Iterable, Iterator, Sequence as _Sequence, MutableSequence as _MutableSequence
+from typing import cast, final
+
+from WinCopies import Abstract
+from WinCopies.Collections import ReadOnlyArray
+from WinCopies.Collections.Core import Mutability
+from WinCopies.Collections.Extensions.Collection import ICollectionRegistries, TryRegisterMonitor
+from WinCopies.Collections.Extensions.Core import (ICollectionSource as _ICollectionSource,
+                                                   ITuple,
+                                                   IList,
+                                                   ImmutableTuple,
+                                                   CreateImmutableTuple)
+from WinCopies.Collections.Util import CreateTuple as CreateImmutableSequence, CreateList as CreateMutableSequence
+from WinCopies.Typing.Generic import IGenericConstraint, IGenericConstraintImplementation
+from WinCopies.Typing.Reflection import IsFromClass
+
+class ICollectionSource(_ICollectionSource):
+    def __init__(self) -> None: super().__init__()
+
+    @abstractmethod
+    def GetMutability(self) -> Mutability|None:
+        """
+        Gets the mutability of what this source holds, as the source mutability of the collection that reads it.
+
+        Returns:
+            - None: what this source holds cannot change, or changes only through the collection that reads it, whose own mutability then applies.
+            - Otherwise, the mutability of what this source holds."""
+        ...
+    @abstractmethod
+    def TryRegisterMonitor(self, collectionRegistries: ICollectionRegistries|None) -> bool|None:
+        """
+        Registers the given registries in the collection monitors of the collection of the framework that this source holds, weakly, so that the writes of that collection reach them, and that they leave it once nothing else holds them.
+
+        Args:
+            collectionRegistries: The registries to register, or None.
+
+        Returns:
+            - None: this source holds no collection of the framework, or collectionRegistries is None.
+            - False: the collection of the framework that this source holds has no collection monitors.
+            - True: collectionRegistries is registered."""
+        ...
+
+class IStandaloneCollectionSource(ICollectionSource):
+    def __init__(self) -> None: super().__init__()
+
+    @final
+    def TryRegisterMonitor(self, collectionRegistries: ICollectionRegistries|None) -> None: return None
+
+class ITrackedCollectionSource(IStandaloneCollectionSource):
+    def __init__(self) -> None: super().__init__()
+
+    @final
+    def IsTracked(self) -> bool: return True
+
+    @final
+    def GetMutability(self) -> None: return None
+class IUntrackedCollectionSource(IStandaloneCollectionSource):
+    def __init__(self) -> None: super().__init__()
+
+    @final
+    def IsTracked(self) -> bool: return False
+
+    @final
+    def GetMutability(self) -> Mutability: return Mutability.Mutable
+
+class IForwardingCollectionSource[T](ICollectionSource):
+    """A source that holds a collection of the framework, and answers as that collection does. IsTracked returns what it returns, GetMutability returns its source mutability, and TryRegisterMonitor registers in its collection monitors."""
+
+    def __init__(self) -> None: super().__init__()
+
+    @abstractmethod
+    def GetCollection(self) -> ITuple[T]:
+        """Gets the collection of the framework that this source holds."""
+        ...
+
+    @final
+    def IsTracked(self) -> bool: return self.GetCollection().IsTracked()
+
+    @final
+    def GetMutability(self) -> Mutability: return self.GetCollection().GetSourceMutability()
+
+    @final
+    def TryRegisterMonitor(self, collectionRegistries: ICollectionRegistries|None) -> bool|None: return TryRegisterMonitor(self.GetCollection(), collectionRegistries)
+
+class IterableCollectionSourceBase[TItem, TSequence](Iterable[TItem], ICollectionSource, IGenericConstraint[TSequence, _Sequence[TItem]]):
+    def __init__(self) -> None: super().__init__()
+
+    @abstractmethod
+    def GetItems(self) -> TSequence:
+        """Gets the sequence that this source reads."""
+        ...
+    @final
+    def _GetItems(self) -> _Sequence[TItem]: return self._AsContainer(self.GetItems())
+
+    @final
+    def ToImmutable(self) -> ImmutableTuple[TItem]:
+        return CreateImmutableTuple(self._GetItems())
+
+    @final
+    def __iter__(self) -> Iterator[TItem]: return iter(self._GetItems())
+
+class IterableCollectionSource[T](IterableCollectionSourceBase[T, _Sequence[T]], IGenericConstraintImplementation[_Sequence[T]]):
+    def __init__(self) -> None: super().__init__()
+class MutableIterableCollectionSource[T](IterableCollectionSourceBase[T, _MutableSequence[T]], IGenericConstraintImplementation[_MutableSequence[T]]):
+    def __init__(self) -> None: super().__init__()
+
+class CollectionSourceAbstract[TItem, TSequence](Abstract, IterableCollectionSourceBase[TItem, TSequence]):
+    def __init__(self) -> None: super().__init__()
+class CollectionSourceBase[TItem, TSequence](CollectionSourceAbstract[TItem, TSequence]):
+    def __init__(self, collection: TSequence) -> None:
+        super().__init__()
+
+        self.__collection: TSequence = collection
+
+    @final
+    def GetItems(self) -> TSequence: return self.__collection
+
+class CollectionSource[T](CollectionSourceBase[T, _Sequence[T]], IterableCollectionSource[T]):
+    def __init__(self, collection: _Sequence[T]) -> None: super().__init__(collection)
+class MutableCollectionSource[T](CollectionSourceBase[T, _MutableSequence[T]], MutableIterableCollectionSource[T]):
+    def __init__(self, collection: _MutableSequence[T]) -> None: super().__init__(collection)
+
+class SequenceSource[T](CollectionSource[T], IUntrackedCollectionSource):
+    def __init__(self, collection: _Sequence[T]) -> None: super().__init__(collection)
+class TupleSource[T](CollectionSource[T], ITrackedCollectionSource):
+    def __init__(self, items: Iterable[T]) -> None: super().__init__(CreateImmutableSequence(items))
+
+class MutableSequenceSource[T](MutableCollectionSource[T], IUntrackedCollectionSource):
+    def __init__(self, collection: _MutableSequence[T]) -> None: super().__init__(collection)
+class _TrackedMutableSequenceSource[T](MutableCollectionSource[T], ITrackedCollectionSource):
+    def __init__(self, items: Iterable[T]|None) -> None: super().__init__(CreateMutableSequence(items))
+
+class _IForwardingSource[TItem, TSequence](IForwardingCollectionSource[TItem], IGenericConstraintImplementation[TSequence]):
+    def __init__(self) -> None: super().__init__()
+
+class IterableForwardingCollectionSource[T](IterableCollectionSource[T], _IForwardingSource[T, _Sequence[T]]):
+    def __init__(self) -> None: super().__init__()
+class MutableIterableForwardingCollectionSource[T](MutableIterableCollectionSource[T], _IForwardingSource[T, _MutableSequence[T]]):
+    def __init__(self) -> None: super().__init__()
+
+class ForwardingSourceBase[T](CollectionSourceAbstract[T, _Sequence[T]], IterableForwardingCollectionSource[T]):
+    def __init__(self) -> None: super().__init__()
+class MutableForwardingSourceBase[T](CollectionSourceAbstract[T, _MutableSequence[T]], MutableIterableForwardingCollectionSource[T]):
+    def __init__(self) -> None: super().__init__()
+
+class ForwardingSource[T](ForwardingSourceBase[T]):
+    """Holds a collection of the framework, which it reads as a sequence, through AsSequence."""
+
+    def __init__(self, collection: ITuple[T]) -> None:
+        super().__init__()
+
+        self.__collection: ITuple[T] = collection
+
+    @final
+    def GetCollection(self) -> ITuple[T]: return self.__collection
+    @final
+    def GetItems(self) -> _Sequence[T]: return self.GetCollection().AsSequence()
+class MutableForwardingSource[T](MutableForwardingSourceBase[T]):
+    """Holds a list of the framework, which it reads as a mutable sequence, through AsMutableSequence."""
+
+    def __init__(self, collection: IList[T]) -> None:
+        super().__init__()
+
+        self.__collection: IList[T] = collection
+
+    @final
+    def GetCollection(self) -> IList[T]: return self.__collection
+    @final
+    def GetItems(self) -> _MutableSequence[T]: return self.GetCollection().AsMutableSequence()
+
+def CreateImmutableSequenceSource[T](collection: _Sequence[T]) -> SequenceSource[T]:
+    return SequenceSource[T](collection)
+def CreateImmutableTupleSource[T](items: Iterable[T]) -> TupleSource[T]:
+    return TupleSource[T](items)
+def CreateForwardingSource[T](collection: ITuple[T]) -> ForwardingSource[T]:
+    """
+    Creates a source that holds the given collection of the framework, and answers as it does.
+
+    Args:
+        collection: The collection of the framework to hold.
+
+    Returns:
+        A source that holds collection.
+    """
+    return ForwardingSource[T](collection)
+
+def CreateMutableSequenceSource[T](collection: _MutableSequence[T]) -> MutableSequenceSource[T]:
+    return MutableSequenceSource[T](collection)
+def _CreateTrackedMutableSequenceSource[T](items: Iterable[T]|None = None) -> _TrackedMutableSequenceSource[T]:
+    return _TrackedMutableSequenceSource[T](items)
+def CreateMutableForwardingSource[T](collection: IList[T]) -> MutableForwardingSource[T]:
+    """
+    Creates a source that holds the given list of the framework, and answers as it does.
+
+    Args:
+        collection: The list of the framework to hold.
+
+    Returns:
+        A source that holds collection.
+    """
+    return MutableForwardingSource[T](collection)
+
+def GetTupleSource[T](items: _Sequence[T]|Iterable[T], copyIfNotTuple: bool = False) -> IterableCollectionSource[T]:
+    """
+    Gets a source that reads the given items as a sequence.
+
+    Args:
+        items: The items to read.
+        copyIfNotTuple: Whether to copy items into a tuple whatever they are, unless they are a tuple already.
+
+    Returns:
+        - If copyIfNotTuple is True, a tracked source that holds items if they are a tuple, or a copy of them in a tuple otherwise.
+        - Otherwise, a source that holds items and answers as they do, if they are an ITuple.
+        - Otherwise, a tracked source that holds items, if their class is exactly tuple.
+        - Otherwise, an untracked source that holds items, if they are a sequence.
+        - Otherwise, a tracked source that copies items into a tuple.
+    """
+    return CreateImmutableTupleSource(items) if copyIfNotTuple else (CreateForwardingSource(items) if isinstance(items, ITuple) else ((CreateImmutableTupleSource(cast(ReadOnlyArray[T], items)) if IsFromClass(items, tuple) else CreateImmutableSequenceSource(items)) if isinstance(items, _Sequence) else CreateImmutableTupleSource(items)))
+def GetListSource[T](items: _MutableSequence[T]|Iterable[T]|None = None) -> MutableIterableCollectionSource[T]:
+    """
+    Gets a source that reads the given items as a mutable sequence.
+
+    Args:
+        items: The items to read, or None for none.
+
+    Returns:
+        - A tracked source that holds a new list, if items is None.
+        - Otherwise, a source that holds items and answers as they do, if they are a mutable sequence and an IList.
+        - Otherwise, an untracked source that holds items, if they are a mutable sequence.
+        - Otherwise, a tracked source that copies items into a new list.
+    """
+    match items:
+        case None: return _CreateTrackedMutableSequenceSource()
+        case _MutableSequence(): return CreateMutableForwardingSource(items) if isinstance(items, IList) else CreateMutableSequenceSource(items)
+        
+        case _: return _CreateTrackedMutableSequenceSource(items)
