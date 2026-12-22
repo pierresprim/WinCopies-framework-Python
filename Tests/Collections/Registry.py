@@ -3182,13 +3182,14 @@ class TestHarnessNonVacuity(unittest.TestCase):
         self.assertTrue(_fellIn(broken, name), f"{name} did not fall on the rebuilt defect")
 
     def test_the_encapsulation_bench_falls_without_the_subscription(self) -> None:
-        """As at 0cf68f5e: _TryRegisterMonitor is rebuilt to do nothing on TupleBase, MutableTupleBase and ListBase, through
-        which a collection of the abstraction subscribes to the collection of the framework that it reads. The circular
-        types, which subscribe through classes of their own, keep their subscription (D-157)."""
+        """As at 0cf68f5e: the two ways through which a collection of the abstraction subscribes to the collection of the
+        framework that it reads are rebuilt to do nothing, _TryRegisterMonitor of TupleBase for the tuples, and
+        TryRegisterMonitor of the source for the arrays and the lists (35d9d9a9). The circular types, which subscribe
+        through classes of their own, keep their subscription (D-157)."""
 
         import WinCopies.Collections.Abstraction.Collection as collection
 
-        def unsubscribed(self: Any, container: Any) -> None: pass
+        def unsubscribed(self: Any, received: Any) -> None: pass
 
         name: str = "test_a_write_on_what_it_reads_revokes_its_view_and_invalidates_its_enumerators"
         bench: ReadOnlyArray[tuple[type[unittest.TestCase], str]] = ((TestACollectionFollowsTheCollectionOfTheFrameworkThatItReads, name),)
@@ -3196,7 +3197,8 @@ class TestHarnessNonVacuity(unittest.TestCase):
         self.assertEqual(_fallen(_runBenches(bench)), 0, f"{name} is expected to pass on the intact tree")
 
         with contextlib.ExitStack() as stack:
-            for base in (collection.TupleBase, collection.MutableTupleBase, collection.ListBase): stack.enter_context(mock.patch.object(base, "_TryRegisterMonitor", unsubscribed))
+            stack.enter_context(mock.patch.object(collection.TupleBase, "_TryRegisterMonitor", unsubscribed))
+            stack.enter_context(mock.patch.object(collection.CollectionSourceBase, "TryRegisterMonitor", unsubscribed))
 
             broken: unittest.TestResult = _runBenches(bench)
 
@@ -3204,17 +3206,22 @@ class TestHarnessNonVacuity(unittest.TestCase):
         self.assertTrue(_fellIn(broken, name), f"{name} did not fall on the rebuilt defect")
 
     def test_the_lifetime_bench_falls_when_the_subscription_holds_strongly(self) -> None:
-        """_TryRegisterMonitor is rebuilt, on the same three classes, to register the registries in the collection registry
-        of the collection read through its RegisterObject, which holds them strongly: the registries of a dropped
-        collection then stay in the collection it read. The collection monitors route RegisterObject to RegisterMonitor,
-        so _TryRegisterObject would not rebuild it."""
+        """The same two ways of subscribing are rebuilt to register the registries in the collection registry of the
+        collection read through its RegisterObject, which holds them strongly: the registries of a dropped collection
+        then stay in the collection it read. The collection monitors route RegisterObject to RegisterMonitor, so
+        _TryRegisterObject would not rebuild it."""
 
         import WinCopies.Collections.Abstraction.Collection as collection
 
-        def strongly(self: Any, container: Any) -> None:
+        def register(container: Any, collectionRegistries: Any) -> None:
             monitors: Any = container.TryGetCollectionMonitors()
 
-            if monitors is not None: monitors._GetRegistries().RegisterObject(self._GetCollectionRegistries())
+            if monitors is not None and collectionRegistries is not None: monitors._GetRegistries().RegisterObject(collectionRegistries)
+        def strongly(self: Any, container: Any) -> None: register(container, self._GetCollectionRegistries())
+        def stronglyThroughTheSource(self: Any, collectionRegistries: Any) -> None:
+            container: Any = self.GetItems()
+
+            if isinstance(container, _ITuple): register(container, collectionRegistries)
 
         name: str = "test_its_registries_do_not_outlive_it"
         bench: ReadOnlyArray[tuple[type[unittest.TestCase], str]] = ((TestACollectionFollowsTheCollectionOfTheFrameworkThatItReads, name),)
@@ -3222,7 +3229,8 @@ class TestHarnessNonVacuity(unittest.TestCase):
         self.assertEqual(_fallen(_runBenches(bench)), 0, f"{name} is expected to pass on the intact tree")
 
         with contextlib.ExitStack() as stack:
-            for base in (collection.TupleBase, collection.MutableTupleBase, collection.ListBase): stack.enter_context(mock.patch.object(base, "_TryRegisterMonitor", strongly))
+            stack.enter_context(mock.patch.object(collection.TupleBase, "_TryRegisterMonitor", strongly))
+            stack.enter_context(mock.patch.object(collection.CollectionSourceBase, "TryRegisterMonitor", stronglyThroughTheSource))
 
             broken: unittest.TestResult = _runBenches(bench)
 

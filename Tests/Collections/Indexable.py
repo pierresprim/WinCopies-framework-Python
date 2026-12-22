@@ -1410,13 +1410,14 @@ class TestTheseBenchesCanFail(unittest.TestCase):
 
         self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_copy_is_never_outdated_behind_an_abstractor",), mock.patch.object(AbstractionCollection.PolymorphTuple, "IsImmutable", immutable))
     def test_the_encapsulation_bench_falls_without_the_subscription(self) -> None:
-        """As at 0cf68f5e: _TryRegisterMonitor is rebuilt to do nothing on the three classes through which a collection of the
-        abstraction subscribes to the collection of the framework that it reads, TupleBase, MutableTupleBase and ListBase.
-        The circular types, which subscribe through classes of their own, keep their subscription (D-157)."""
+        """As at 0cf68f5e: the two ways through which a collection of the abstraction subscribes to the collection of the
+        framework that it reads are rebuilt to do nothing, _TryRegisterMonitor of TupleBase for the tuples, and
+        TryRegisterMonitor of the source for the arrays and the lists (35d9d9a9). The circular types, which subscribe
+        through classes of their own, keep their subscription (D-157)."""
 
-        def unsubscribed(self: Any, container: Any) -> None: pass
+        def unsubscribed(self: Any, received: Any) -> None: pass
 
-        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_copy_is_never_outdated_behind_a_collection_of_the_framework_that_it_encapsulates",), *(mock.patch.object(base, "_TryRegisterMonitor", unsubscribed) for base in (AbstractionCollection.TupleBase, AbstractionCollection.MutableTupleBase, AbstractionCollection.ListBase)))
+        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_copy_is_never_outdated_behind_a_collection_of_the_framework_that_it_encapsulates",), mock.patch.object(AbstractionCollection.TupleBase, "_TryRegisterMonitor", unsubscribed), mock.patch.object(AbstractionCollection.CollectionSourceBase, "TryRegisterMonitor", unsubscribed))
     def test_the_refill_bench_falls_when_a_filled_cache_does_not_make_itself_active(self) -> None:
         """_Get and _GetCollection of the projections are rebuilt without _Activate: a cache filled again is not reached
         by the invalidation under way, nor by the following ones."""
