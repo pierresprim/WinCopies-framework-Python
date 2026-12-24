@@ -111,10 +111,17 @@ class ICollectionMonitorsProvider(IInterface):
         ...
 
 class ICollectionSource(IInterface):
+    """An object that a collection can read, and that tells whether every write of what it reads goes through the framework."""
+
     def __init__(self) -> None: super().__init__()
 
     @abstractmethod
     def IsTracked(self) -> bool:
+        """
+        Returns whether every write of what this object reads goes through the framework, so that its collection monitors see it.
+
+        Returns:
+            True if what this object reads cannot change, or changes only through the framework, and False otherwise."""
         ...
 
 class ITupleBase[T](_ITuple[T], ICollectionMonitorsProvider):

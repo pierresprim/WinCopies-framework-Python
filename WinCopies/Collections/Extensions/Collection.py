@@ -881,8 +881,38 @@ def _TryRegister[U](container: ITuple[U], collectionRegistries: ICollectionRegis
     return None if collectionRegistries is None else _TryRegisterMonitor(container, collectionRegistries, registrar)
 
 def TryRegisterMonitor[U](container: ITuple[U], collectionRegistries: ICollectionRegistries|None) -> bool|None:
+    """
+    Registers the given registries in the collection monitors of the given collection, through their RegisterMonitor method.
+
+    Args:
+        container: The collection in whose collection monitors to register.
+        collectionRegistries: The registries to register, or None.
+
+    Returns:
+        - None: collectionRegistries is None.
+        - False: container has no collection monitors.
+        - True: collectionRegistries is registered.
+
+    Raises:
+        InvalidOperationError: If collectionRegistries already received an activation object, as when they are registered already.
+    """
     return _TryRegister(container, collectionRegistries, lambda collectionMonitors: collectionMonitors.RegisterMonitor)
 def TryRegisterObject[U](container: ITuple[U], collectionRegistries: ICollectionRegistries|None) -> bool|None:
+    """
+    Registers the given registries in the collection monitors of the given collection, through their RegisterObject method.
+
+    Args:
+        container: The collection in whose collection monitors to register.
+        collectionRegistries: The registries to register, or None.
+
+    Returns:
+        - None: collectionRegistries is None.
+        - False: container has no collection monitors.
+        - True: collectionRegistries is registered.
+
+    Raises:
+        InvalidOperationError: If collectionRegistries already received an activation object, as when they are registered already.
+    """
     return _TryRegister(container, collectionRegistries, lambda collectionMonitors: collectionMonitors.RegisterObject)
 
 class IManagedCollectionAbstract[T](ITupleAbstract[T], _ICollection[ICollectionRegistries]):
