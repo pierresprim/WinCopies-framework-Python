@@ -258,10 +258,16 @@ class ArrayBaseAbstract[TItem, TSequence, TCollection](ArrayAbstractAbstract[TIt
 
         return True # The sequence protocol writes or raises; it has no refusal to report.
     
-    # Kept only if this collection is tracked: a Python sequence that it encapsulates can be written outside the framework,
-    # and a kept copy could then be outdated.
+    @abstractmethod
+    def _GetSource(self) -> MutableIterableCollectionSource[TItem]:
+        """Returns the source that holds what this collection reads."""
+        ...
+
+    # The source decides. Over a Python sequence, the copy is kept only if the source is tracked, since a sequence that
+    # this collection encapsulates can be written outside the framework; over a list of the framework, it is the copy of
+    # that list, which every write of this collection reaches through the list.
     @final
-    def ToImmutable(self) -> ImmutableTuple[TItem]: return self._GetImmutableProjection().GetImmutable(self._GetInnerContainer()) if self.IsTracked() else CreateImmutableTuple(self._GetInnerContainer())
+    def ToImmutable(self) -> ImmutableTuple[TItem]: return self._GetSource().GetImmutable(self._GetImmutableProjection)
 class ArrayAbstract[TItem, TSequence](ArrayBaseAbstract[TItem, TSequence, IArray[TItem]]):
     def __init__(self) -> None: super().__init__()
 

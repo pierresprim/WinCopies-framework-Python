@@ -5,13 +5,14 @@ from typing import cast, final
 from WinCopies import Abstract
 from WinCopies.Collections import ReadOnlyArray
 from WinCopies.Collections.Core import Mutability
-from WinCopies.Collections.Extensions.Collection import ICollectionRegistries, TryRegisterMonitor
+from WinCopies.Collections.Extensions.Collection import ICollectionRegistries, IImmutableProjection, TryRegisterMonitor
 from WinCopies.Collections.Extensions.Core import (ICollectionSource as _ICollectionSource,
                                                    ITuple,
                                                    IList,
                                                    ImmutableTuple,
                                                    CreateImmutableTuple)
 from WinCopies.Collections.Util import CreateTuple as CreateImmutableSequence, CreateList as CreateMutableSequence
+from WinCopies.Typing.Delegate import Function
 from WinCopies.Typing.Generic import IGenericConstraint, IGenericConstraintImplementation
 from WinCopies.Typing.Reflection import IsFromClass
 
@@ -110,6 +111,20 @@ class IterableCollectionSource[T](IterableCollectionSourceBase[T, _Sequence[T]],
 class MutableIterableCollectionSource[T](IterableCollectionSourceBase[T, _MutableSequence[T]], IGenericConstraintImplementation[_MutableSequence[T]]):
     def __init__(self) -> None: super().__init__()
 
+    @abstractmethod
+    def GetImmutable(self, getProjection: Function[IImmutableProjection[T]]) -> ImmutableTuple[T]:
+        """
+        Returns the immutable tuple that the collection that holds this source returns from ToImmutable.
+
+        Args:
+            getProjection: Returns the monitor that keeps the immutable tuple of the collection, created on its first call.
+
+        Returns:
+            - The immutable tuple that the monitor keeps for what this source reads, if this source is tracked and holds a Python sequence.
+            - A copy of what this source reads, if it is untracked.
+            - The immutable tuple of the collection of the framework that this source holds, if it holds one."""
+        ...
+
 class CollectionSourceAbstract[TItem, TSequence](Abstract, IterableCollectionSourceBase[TItem, TSequence]):
     def __init__(self) -> None: super().__init__()
 class CollectionSourceBase[TItem, TSequence](CollectionSourceAbstract[TItem, TSequence]):
@@ -136,8 +151,14 @@ class TupleSource[T](CollectionSource[T], ITrackedCollectionSource):
 
 class MutableSequenceSource[T](MutableCollectionSource[T], IUntrackedCollectionSource):
     def __init__(self, collection: _MutableSequence[T]) -> None: super().__init__(collection)
+
+    @final
+    def GetImmutable(self, getProjection: Function[IImmutableProjection[T]]) -> ImmutableTuple[T]: return self.ToImmutable()
 class _TrackedMutableSequenceSource[T](MutableCollectionSource[T], ITrackedCollectionSource):
     def __init__(self, items: Iterable[T]|None) -> None: super().__init__(CreateMutableSequence(items))
+
+    @final
+    def GetImmutable(self, getProjection: Function[IImmutableProjection[T]]) -> ImmutableTuple[T]: return getProjection().GetImmutable(self._GetItems())
 
 class _IForwardingSource[TItem, TSequence](IForwardingCollectionSource[TItem], IGenericConstraintImplementation[TSequence]):
     def __init__(self) -> None: super().__init__()
@@ -152,6 +173,9 @@ class MutableIterableForwardingCollectionSource[T](MutableIterableCollectionSour
 
     @final
     def ToImmutable(self) -> ImmutableTuple[T]: return self.GetCollection().ToImmutable()
+
+    @final
+    def GetImmutable(self, getProjection: Function[IImmutableProjection[T]]) -> ImmutableTuple[T]: return self.GetCollection().ToImmutable()
 
 class ForwardingSourceBase[T](CollectionSourceAbstract[T, _Sequence[T]], IterableForwardingCollectionSource[T]):
     def __init__(self) -> None: super().__init__()
