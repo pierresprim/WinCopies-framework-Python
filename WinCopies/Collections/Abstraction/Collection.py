@@ -548,17 +548,17 @@ class _SizedListLengthInitializer[T](Abstract, _ISizedListInitializer[T]):
     def GetMaxLength(self) -> int: return self.__length
 
 class _SizedListInitializer[T](Abstract, _ISizedListInitializer[T]):
-    def __init__(self, length: int, items: _MutableSequence[T]) -> None:
+    def __init__(self, length: int, items: _MutableSequence[T]|_Sequence[T]) -> None:
         super().__init__()
 
         self.__length: int = length
-        self.__items: _MutableSequence[T] = items
+        self.__items: _MutableSequence[T]|_Sequence[T] = items
     
     @final
     def GetMaxLength(self) -> int: return self.__length
     
     @final
-    def GetItems(self) -> _MutableSequence[T]: return self.__items
+    def GetItems(self) -> _MutableSequence[T]|_Sequence[T]: return self.__items
 
 def _Throw(succeeded: bool) -> None:
     if not succeeded: ThrowCapacityError()
@@ -893,7 +893,7 @@ def MakeList[T](*items: T) -> IList[T]:
 
 def CreateSizedList[T](items: _MutableSequence[T]|_Sequence[T]) -> ISizedList[T]:
     return SizedList[T](_SizedListSequenceInitializer[T](items))
-def TryCreateSizedList[T](length: int, items: _MutableSequence[T]|None) -> ISizedList[T]|None:
+def TryCreateSizedList[T](length: int, items: _MutableSequence[T]|_Sequence[T]|None) -> ISizedList[T]|None:
     return SizedList[T].Create(length) if items is None else (None if length < len(items) else SizedList[T](_SizedListInitializer[T](length, items)))
 
 def MakeSizedList[T](*items: T) -> ISizedList[T]:
@@ -926,7 +926,7 @@ def GetArray[T](items: IArray[T]|_MutableSequence[T]|Iterable[T]) -> IArray[T]:
 
 def GetList[T](items: IList[T]|_MutableSequence[T]|Iterable[T]|None = None) -> IList[T]:
     return items if isinstance(items, IList) else CreateList(items)
-def GetSizedList[T](items: ISizedList[T]|_MutableSequence[T]) -> ISizedList[T]:
+def GetSizedList[T](items: ISizedList[T]|_MutableSequence[T]|_Sequence[T]) -> ISizedList[T]:
     return items if isinstance(items, ISizedList) else CreateSizedList(items)
 def GetSortedList[T: SupportsEqualityAndRichComparison](items: ISortedList[T]|Iterable[T]) -> ISortedList[T]:
     return items if isinstance(items, ISortedList) else CreateSortedList(items)
