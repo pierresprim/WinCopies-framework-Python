@@ -17,7 +17,7 @@ import weakref
 from collections.abc import Callable, Iterable, Iterator, Sequence, MutableSequence
 from contextlib import ExitStack
 from itertools import chain, product
-from typing import cast, Any
+from typing import cast, overload, Any
 from unittest import mock
 
 import WinCopies.Collections.Abstraction.Collection as AbstractionCollection
@@ -29,7 +29,7 @@ import WinCopies.Collections.Util as Util
 import WinCopies.Typing.Weak as TypingWeak
 
 from WinCopies.Collections import ReadOnlyArray
-from WinCopies.Collections.Abstraction.Collection import Tuple, EquatableTuple, Array, List, SortedList, CreateTuple, CreateEquatableTuple, CreateHashableTuple, CreateArray, CreateArrayList, CreateList, MakeList, MakeArray, MakeSizedList, CreateSizedList, TryCreateSizedList, CreateSortedList
+from WinCopies.Collections.Abstraction.Collection import Tuple, EquatableTuple, Array, List, SortedList, SizedArray, CreateTuple, CreateEquatableTuple, CreateHashableTuple, CreateArray, CreateArrayList, CreateList, MakeList, MakeArray, MakeSizedList, CreateSizedList, TryCreateSizedList, CreateSortedList
 from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateOrderedSet
 from WinCopies.Collections.Abstraction.Selection import Converters
 from WinCopies.Collections.Abstraction.Selection.Collection import Tuple as SelectionTuple, EquatableTuple as SelectionEquatableTuple, HashableTuple as SelectionHashableTuple, Array as SelectionArray, List as SelectionList
@@ -612,7 +612,9 @@ def _keptWeakly() -> Iterator[_Kept]:
     sized lists are built through MakeList, MakeArray and MakeSizedList, or over a tuple, rather than over a list. A
     sized list built over a sequence that is not mutable copies it into a list of its own, and so is tracked (4c4c2408).
     A tuple over a list of the framework gives the copy of that list (6d4e2b7f), and the tuples that read a modifiable
-    container keep their copy if it is tracked."""
+    container keep their copy if it is tracked. The slice that a list or an array creates over a list, and the list of a
+    sized array, are handed over to the collection that holds them, which is tracked (3e121a4d); the slice of a sorted
+    list by a negative step is the reversed form of a new sorted list (fa5a2318)."""
 
     changes: ReadOnlyArray[tuple[str, Callable[[IList[int]], object]]] = (
         ("Add", lambda items: items.Add(3)),
@@ -634,13 +636,25 @@ def _keptWeakly() -> Iterator[_Kept]:
     yield ("an array", array, "ToImmutable", _then(array, lambda items: items.SetAt(0, 9)))
     yield ("a sized list", sized, "ToImmutable", _then(sized, lambda items: items.SetAt(0, 9)))
     yield ("a sized list over a tuple", sizedOverATuple, "ToImmutable", _then(sizedOverATuple, lambda items: items.SetAt(0, 9)))
+
+    listSlice: Any = MakeList(0, 1, 2, 3).SliceAt(slice(1, 4))
+    arraySlice: Any = MakeArray(0, 1, 2, 3).SliceAt(slice(1, 4))
+    pythonListSlice: Any = CreateList([0, 1, 2, 3]).SliceAt(slice(1, 4))
+    sizedArray: Any = SizedArray[int](3, 7)
+
+    yield ("the slice of a list", listSlice, "ToImmutable", _then(listSlice, lambda items: items.SetAt(0, 9)))
+    yield ("the slice of an array", arraySlice, "ToImmutable", _then(arraySlice, lambda items: items.SetAt(0, 9)))
+    yield ("the slice of a list over a Python list", pythonListSlice, "ToImmutable", _then(pythonListSlice, lambda items: items.SetAt(0, 9)))
+    yield ("a sized array", sizedArray, "ToImmutable", _then(sizedArray, lambda items: items.SetAt(0, 9)))
     yield ("an array list", arrayList, "ToImmutable", _then(arrayList, lambda items: items.SetAt(0, 8)))
     yield ("the reversed form of a list", reversedSource.AsReversed(), "ToImmutable", _then(reversedSource, lambda items: items.Add(3)))
 
     for method in ("ToImmutable", "ToImmutableSorted"):
         sortedList: Any = CreateSortedList([2, 0, 1])
+        descendingSlice: Any = CreateSortedList([2, 0, 1, 3]).SliceAt(slice(None, None, -1))
 
         yield ("a sorted list", sortedList, method, _then(sortedList, lambda items: items.Add(3)))
+        yield ("the slice of a sorted list by a negative step", descendingSlice, method, _then(descendingSlice, lambda items: items.Add(4)))
 
     source: IList[int] = MakeList(0, 1, 2)
     circular: CircularList[int] = CircularList[int](source, 1)
@@ -701,13 +715,16 @@ def _keptWeakly() -> Iterator[_Kept]:
             yield (f"{name} over a list of the framework, a write of the list", read(listRead), method, _then(listRead, lambda items: items.Add(3)))
 
 def _keptStrongly() -> Iterator[tuple[str, Any, str]]:
-    """The tuples immutable in fact, which share their tuple with their immutable copies and keep these as views."""
+    """The tuples immutable in fact, which share their tuple with their immutable copies and keep these as views. The
+    slice of a tuple or an equatable tuple over a list holds a tuple of its own (3e121a4d)."""
 
     for method in ("ToImmutable", "ToImmutableEquatable"):
         yield ("an equatable tuple over a tuple", CreateEquatableTuple((0, 1, 2)), method)
         yield ("a hashable tuple", CreateHashableTuple((0, 1, 2)), method)
+        yield ("the slice of an equatable tuple over a list", CreateEquatableTuple([0, 1, 2, 3]).SliceAt(slice(1, 4)), method)
 
     yield ("a tuple over a tuple", CreateTuple((0, 1, 2)), "ToImmutable")
+    yield ("the slice of a tuple over a list", CreateTuple([0, 1, 2, 3]).SliceAt(slice(1, 4)), "ToImmutable")
 
 def _readersOfAnAbstractor() -> Iterator[tuple[str, Function[Any], str, list[int]]]:
     """The tuples that read a modifiable container, each over an abstractor of a Python list, whose collection
@@ -814,6 +831,37 @@ def _encapsulationsOfAPythonList() -> Iterator[tuple[str, Any, list[int]]]:
 
         yield (name, encapsulate(source), source)
 
+class _Window(MutableSequence[int]):
+    """A mutable sequence whose slices are views over the same storage, as a sequence of a third party may slice: the
+    slice of a collection over it is not a new list that nothing else holds."""
+
+    def __init__(self, storage: list[int], indices: range|None = None) -> None:
+        super().__init__()
+
+        self.__storage: list[int] = storage
+        self.__indices: range = range(len(storage)) if indices is None else indices
+
+    def __len__(self) -> int: return len(self.__indices)
+
+    @overload
+    def __getitem__(self, index: int) -> int: ...
+    @overload
+    def __getitem__(self, index: slice) -> "_Window": ...
+    def __getitem__(self, index: int|slice) -> "int|_Window": return _Window(self.__storage, self.__indices[index]) if isinstance(index, slice) else self.__storage[self.__indices[index]]
+
+    @overload
+    def __setitem__(self, index: int, value: int) -> None: ...
+    @overload
+    def __setitem__(self, index: slice, value: Iterable[int]) -> None: ...
+    def __setitem__(self, index: int|slice, value: int|Iterable[int]) -> None:
+        if isinstance(index, slice) or not isinstance(value, int): raise NotImplementedError("a window writes one item at a time")
+
+        self.__storage[self.__indices[index]] = value
+
+    def __delitem__(self, index: int|slice) -> None: raise NotImplementedError("a window does not change its length")
+
+    def insert(self, index: int, value: int) -> None: raise NotImplementedError("a window does not change its length")
+
 class _Copying(ActivatableMonitor):
     """A monitor of a collection, always active, that takes an immutable copy of the collection when it is
     invalidated, as consumer code may."""
@@ -917,7 +965,8 @@ class TestToImmutableCopiesWhatTheCollectionReads(unittest.TestCase):
         """A collection keeps the immutable copy that it returned, and gives it back for as long as it does not change
         and the copy is held (fa519e5e, 0a37ae3b): every write that its registry sees drops it, the cascade from a
         source and the rotation included, and the next call returns a new copy of what the collection reads. Each
-        subtest falls on 1f2404a9, which copied at each call."""
+        subtest falls on 1f2404a9, which copied at each call. The slices of a list or an array, and the sized array,
+        fall on 845a864c, where they encapsulated a list that nobody else held, and so copied at each call."""
 
         for name, collection, method, change in _keptWeakly():
             with self.subTest(collection = name, method = method):
@@ -951,7 +1000,8 @@ class TestToImmutableCopiesWhatTheCollectionReads(unittest.TestCase):
     def test_a_tuple_immutable_in_fact_keeps_its_copies_as_views(self) -> None:
         """A tuple over a Python tuple, an equatable tuple over a tuple and a hashable tuple share their tuple with
         their immutable copies, which are comparable to views, and keep them (Immuabilité 6.11 §2). Each subtest falls
-        on 1f2404a9, which built a new copy at each call."""
+        on 1f2404a9, which built a new copy at each call. The slices of tuples over a list fall on 845a864c, where they
+        encapsulated a list, and so copied at each call."""
 
         for name, collection, method in _keptStrongly():
             with self.subTest(collection = name, method = method):
@@ -994,6 +1044,29 @@ class TestToImmutableCopiesWhatTheCollectionReads(unittest.TestCase):
 
                 self.assertEqual(CreatePyTuple(collection.ToImmutable()), CreatePyTuple(collection), f"ToImmutable of {name} gave an outdated copy")
                 self.assertNotEqual(CreatePyTuple(before), CreatePyTuple(collection), f"the write of the list did not reach {name}")
+
+    def test_the_slice_of_a_sequence_that_may_share_its_items_is_never_outdated(self) -> None:
+        """A slice is handed over as owned only if the collection sliced reads a list of exactly that class, whose
+        slices are new lists (3e121a4d). The slices of another sequence may share their items with it, as views do:
+        the collection that holds such a slice is not tracked, and gives the content that it reads after a write made
+        directly to the storage of the sequence."""
+
+        slicers: ReadOnlyArray[tuple[str, Callable[[_Window], Any]]] = (
+            ("List", lambda window: List[int](window)),
+            ("Array", lambda window: Array[int](window)),
+            ("CreateSizedList", CreateSizedList))
+
+        for name, create in slicers:
+            with self.subTest(collection = name):
+                storage: list[int] = [0, 1, 2, 3]
+                taken: Any = create(_Window(storage)).SliceAt(slice(1, 3))
+                before: Any = taken.ToImmutable()
+
+                storage[1] = 9
+
+                self.assertFalse(taken.IsTracked(), f"the slice of {name} over a window is tracked")
+                self.assertEqual(CreatePyTuple(taken.ToImmutable()), CreatePyTuple(taken), f"ToImmutable of the slice of {name} gave an outdated copy")
+                self.assertNotEqual(CreatePyTuple(before), CreatePyTuple(taken), f"the write of the storage did not reach the slice of {name}")
 
     def test_a_tuple_over_a_collection_of_the_framework_gives_its_copy(self) -> None:
         """A tuple or an equatable tuple over a collection of the framework returns, from ToImmutable, the copy of that
@@ -1552,6 +1625,13 @@ class TestTheseBenchesCanFail(unittest.TestCase):
         def unsubscribed(self: Any, received: Any) -> None: pass
 
         self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_copy_is_never_outdated_behind_a_collection_of_the_framework_that_it_encapsulates",), mock.patch.object(AbstractionSource.IForwardingCollectionSource, "TryRegisterMonitor", unsubscribed))
+    def test_the_window_bench_falls_when_every_slice_is_owned(self) -> None:
+        """Rebuilds a slice handed over as owned whatever the sequence sliced, so that the collection that holds the
+        slice of a window is tracked and keeps a copy that a write of the storage outdates."""
+
+        def ownEverySlice(items: MutableSequence[int], key: slice) -> Any: return AbstractionCollection._OwnedListSource[int](items[key]) # pyright: ignore[reportPrivateUsage]
+
+        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_the_slice_of_a_sequence_that_may_share_its_items_is_never_outdated",), mock.patch.object(AbstractionCollection, "_GetListSlice", ownEverySlice))
     def test_the_python_list_bench_falls_when_an_untracked_collection_keeps_its_copy(self) -> None:
         """As at c40e57e1, where the lists and the arrays kept their copy whatever they read: IsTracked of the untracked
         sources is rebuilt to answer True, so that a collection that encapsulates a Python list, and the forms built on

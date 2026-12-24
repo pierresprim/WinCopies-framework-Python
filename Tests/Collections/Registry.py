@@ -1975,15 +1975,26 @@ _SLICE_KEYS: ReadOnlyArray[slice] = (
     slice(1, 1),             # empty: bounds coincide
     slice(9, 99))            # wholly out of range
 
-def _orderPreservingSlices() -> ReadOnlyArray[_CaseBase]:
-    """The cases whose slice keeps the order it was asked for, measured rather than named.
+@final
+class _Keyed:
+    """An item compared by its key alone, and told apart by its label, so that a bench can read
+    the order of equal items."""
 
-    A sorted collection slices into a sorted collection, so it cannot honour a descending
-    key — and that is read off the returned type, not assumed from the name. The complement
-    is asserted by TestSliceConformance.test_only_a_sorted_slice_reorders_its_content.
-    """
+    def __init__(self, key: int, label: str) -> None:
+        self.__key: int = key
+        self.__label: str = label
 
-    return tuple(case for case in _ALL if not isinstance(case.Create().SliceAt(slice(0, 2)), ISortedTuple))
+    def GetKey(self) -> int: return self.__key
+    def GetLabel(self) -> str: return self.__label
+
+    def __lt__(self, other: "_Keyed") -> bool: return self.__key < other.GetKey()
+    def __le__(self, other: "_Keyed") -> bool: return self.__key <= other.GetKey()
+    def __gt__(self, other: "_Keyed") -> bool: return self.__key > other.GetKey()
+    def __ge__(self, other: "_Keyed") -> bool: return self.__key >= other.GetKey()
+    def __eq__(self, other: object) -> bool: return isinstance(other, _Keyed) and self.__key == other.GetKey()
+    def __hash__(self) -> int: return hash(self.__key)
+
+def _labels(items: _ITuple[_Keyed]) -> ReadOnlyArray[str]: return tuple(item.GetLabel() for item in items.AsIterable())
 
 class TestSliceConformance(unittest.TestCase):
     """SliceAt translates indices, and the reference for that translation is Python itself.
@@ -2003,7 +2014,7 @@ class TestSliceConformance(unittest.TestCase):
     """
 
     def __Sweep(self, taken: Converter[_CaseBase, _ITuple[Any]]) -> None:
-        for case in _orderPreservingSlices():
+        for case in _ALL:
             with self.subTest(type = case.GetName()):
                 items: _ITuple[Any] = taken(case)
                 content: ReadOnlyArray[Any] = _snapshot(items)
@@ -2019,7 +2030,7 @@ class TestSliceConformance(unittest.TestCase):
         self.__Sweep(lambda case: case.Create())
 
     def test_a_slice_of_a_reversed_form_agrees_with_python(self) -> None:
-        """The reversed forms, which is what the defect emptied. Nine types, eleven keys, and
+        """The reversed forms, which is what the defect emptied. Eleven types, eleven keys, and
         the reversed form is reached through AsReversed() rather than built here: the defect
         was in the shared ReverseKey, so what matters is that every type's own reversed class
         goes through it."""
@@ -2058,26 +2069,51 @@ class TestSliceConformance(unittest.TestCase):
                 # keys and assertEqual truncates the message that names the scale.
                 self.assertEqual(len(wrong), 0, f"{len(wrong)} of {len(keys)} keys disagree with Python at length {length}; first {', '.join(wrong[:5])}")
 
-    def test_only_a_sorted_slice_reorders_its_content(self) -> None:
-        """The complement of the subset above, and what lets it stay computed.
+    def test_a_sorted_slice_is_sorted_in_the_order_of_its_key(self) -> None:
+        """A sorted collection slices into a sorted collection, in the order of the selection: a
+        descending key gives one sorted in the reverse order, as the slice of an immutable sorted
+        tuple does (fa5a2318). SortedList used to sort its slice again, so that a descending key
+        came back ascending, and the sweeps above left it out; they now read every type.
 
-        SortedList is the one, on structural grounds and not by defect: its slice is itself a
-        sorted collection, so a descending key comes back ascending. Asserted twice over —
-        the name, so a type that gains or loses the property turns this red, and the content,
-        so the exclusion states what the type *does* rather than only how it differs.
+        Asserted twice over: the name, so that a type which gains or loses a sorted slice turns
+        this red, and the type and the content of a descending slice. Falls on 845a864c.
         """
 
-        preserving: ReadOnlyArray[str] = tuple(case.GetName() for case in _orderPreservingSlices())
-        reordering: ReadOnlyArray[str] = tuple(case.GetName() for case in _ALL if case.GetName() not in preserving)
+        sorted_: ReadOnlyArray[str] = tuple(case.GetName() for case in _ALL if isinstance(case.Create().SliceAt(slice(0, 2)), ISortedTuple))
 
-        self.assertEqual(reordering, ("SortedList",))
+        self.assertEqual(sorted_, ("SortedList",))
 
         for case in _ALL:
-            if case.GetName() in reordering:
+            if case.GetName() in sorted_:
                 with self.subTest(type = case.GetName()):
-                    taken: ReadOnlyArray[Any] = _snapshot(case.Create().SliceAt(slice(None, None, -1)))
+                    items: _ITuple[Any] = case.Create()
+                    taken: _ITuple[Any] = items.SliceAt(slice(None, None, -1))
 
-                    self.assertEqual(taken, tuple(sorted(taken)))
+                    self.assertIsInstance(taken, ISortedTuple)
+                    self.assertEqual(_snapshot(taken), _snapshot(items)[::-1])
+
+    def test_a_sorted_slice_keeps_the_order_of_equal_items(self) -> None:
+        """The slice of a sorted list keeps the order of the selection among equal items, as the
+        slice of its immutable sorted copy does: by a negative step, the selection read in the
+        order of the slice, which read in its reverse order gives back the order of the source
+        (fa5a2318). Sorting the reversed selection again, as SortedList did, kept equal items
+        reversed in a slice read in ascending order. Falls on 845a864c.
+        """
+
+        items: SortedList[_Keyed] = SortedList[_Keyed]()
+
+        for value, label in ((1, "a1"), (2, "b"), (1, "a2"), (0, "z"), (1, "a3")): items.Add(_Keyed(value, label))
+
+        source: ReadOnlyArray[str] = _labels(items)
+
+        self.assertEqual(source, ("z", "a1", "a2", "a3", "b"))
+
+        for key in (slice(None, None, -1), slice(3, 0, -1), slice(None, None, -2), slice(1, 4), slice(None, None, 2)):
+            with self.subTest(key = f"{key.start}:{key.stop}:{key.step}"):
+                taken: _ITuple[_Keyed] = items.SliceAt(key)
+
+                self.assertEqual(_labels(taken), source[key])
+                self.assertEqual(_labels(taken), _labels(items.ToImmutableSorted().SliceAt(key)))
 
 def _assertIsNotNone[T](case: unittest.TestCase, value: T|None) -> T:
     case.assertIsNotNone(value)
