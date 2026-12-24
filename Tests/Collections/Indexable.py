@@ -33,6 +33,7 @@ from WinCopies.Collections.Abstraction.Collection import Tuple, EquatableTuple, 
 from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateOrderedSet
 from WinCopies.Collections.Abstraction.Selection import Converters
 from WinCopies.Collections.Abstraction.Selection.Collection import Tuple as SelectionTuple, EquatableTuple as SelectionEquatableTuple, HashableTuple as SelectionHashableTuple, Array as SelectionArray, List as SelectionList
+from WinCopies.Collections.Core import Mutability
 from WinCopies.Collections.Circular import (CircularList, CircularTuple, CircularEquatableTuple, CircularHashableTuple, CircularArray,
                                             RotatableList, RotatableTuple, RotatableEquatableTuple, RotatableArray)
 from WinCopies.Collections.Extensions.Collection import _ReversedTuple, _ReversedEquatableTuple, _ReversedSortedTuple #pyright: ignore[reportPrivateUsage]
@@ -872,6 +873,43 @@ class _Window(MutableSequence[int]):
 
     def insert(self, index: int, value: int) -> None: raise NotImplementedError("a window does not change its length")
 
+def _trackingAnswers() -> Iterator[tuple[str, Function[Any], bool, Mutability|None]]:
+    """Every way to build a collection of the abstraction, with the answers that it must give: whether it is tracked,
+    and its source mutability. Each outer collection reads each inner sequence; a collection of the framework is passed
+    through AsSequence or AsMutableSequence, as typed code passes it."""
+
+    inners: ReadOnlyArray[tuple[str, Function[Any], tuple[bool, Mutability|None], tuple[bool, Mutability|None]]] = (
+        ("a tuple", lambda: (0, 1, 2), (True, None), (True, None)),
+        ("a named tuple", lambda: _Point(0, 1, 2), (True, None), (True, None)),
+        ("a Python list", lambda: [0, 1, 2], (False, Mutability.Mutable), (False, Mutability.Mutable)),
+        ("a generator", lambda: (item for item in range(3)), (True, None), (True, None)),
+        ("a tracked list", lambda: MakeList(0, 1, 2).AsMutableSequence(), (True, Mutability.Mutable), (True, Mutability.Mutable)),
+        ("an untracked list", lambda: CreateList([0, 1, 2]).AsMutableSequence(), (False, Mutability.Mutable), (False, Mutability.Mutable)),
+        ("a sized list", lambda: MakeSizedList(0, 1, 2).AsMutableSequence(), (True, Mutability.FixedSize), (True, Mutability.FixedSize)),
+        ("an array", lambda: MakeArray(0, 1, 2).AsSequence(), (True, Mutability.FixedSize), (True, None)),
+        ("an immutable tuple", lambda: MakeList(0, 1, 2).ToImmutable().AsSequence(), (True, None), (True, None)))
+    outers: ReadOnlyArray[tuple[str, Callable[[Any], Any], bool]] = (
+        ("Tuple", lambda items: Tuple[int](items), True),
+        ("EquatableTuple", lambda items: EquatableTuple[int](items), True),
+        ("Array", lambda items: Array[int](items), False),
+        ("List", lambda items: List[int](items), False))
+
+    def compose(outer: Callable[[Any], Any], inner: Function[Any]) -> Function[Any]: return lambda: outer(inner())
+
+    for (outerName, outer, isTuple), (innerName, inner, overTuple, overList) in product(outers, inners):
+        answers: tuple[bool, Mutability|None] = overTuple if isTuple else overList
+
+        yield (f"{outerName} over {innerName}", compose(outer, inner), answers[0], answers[1])
+
+    yield ("List()", lambda: List[int](), True, None)
+    yield ("a sized array", lambda: SizedArray[int](3, 0), True, None)
+    yield ("MakeSizedList", lambda: MakeSizedList(0, 1, 2), True, None)
+    yield ("CreateSizedList over a Python list", lambda: CreateSizedList([0, 1, 2]), False, Mutability.Mutable)
+    yield ("a sorted list", lambda: CreateSortedList([2, 0, 1]), True, None)
+    yield ("the slice of a list", lambda: MakeList(0, 1, 2).SliceAt(slice(1, 3)), True, None)
+    yield ("the slice of a tuple over a Python list", lambda: Tuple[int]([0, 1, 2]).SliceAt(slice(1, 3)), True, None)
+    yield ("the slice of a sorted list by a negative step", lambda: CreateSortedList([2, 0, 1]).SliceAt(slice(None, None, -1)), True, Mutability.Mutable)
+
 class _Copying(ActivatableMonitor):
     """A monitor of a collection, always active, that takes an immutable copy of the collection when it is
     invalidated, as consumer code may."""
@@ -1055,6 +1093,21 @@ class TestToImmutableCopiesWhatTheCollectionReads(unittest.TestCase):
 
                 self.assertEqual(CreatePyTuple(collection.ToImmutable()), CreatePyTuple(collection), f"ToImmutable of {name} gave an outdated copy")
                 self.assertNotEqual(CreatePyTuple(before), CreatePyTuple(collection), f"the write of the list did not reach {name}")
+
+    def test_a_collection_tells_whether_every_write_of_what_it_reads_goes_through_the_framework(self) -> None:
+        """IsTracked says whether every write of what a collection reads goes through the framework, so that its
+        collection monitors see it, and TryGetSourceMutability how what it reads can change: None if it cannot change,
+        or changes only through the collection itself (07dd16d3). Over a collection of the framework, a collection
+        answers as that collection does (292954e0); over a sequence received from outside, it is untracked and Mutable;
+        over a tuple, or a new list that it creates or receives from a slice, it is tracked (3e121a4d, 5a9e57ac). The
+        slices, the sized array and the tuples over a named tuple fall on 845a864c."""
+
+        for name, create, tracked, mutability in _trackingAnswers():
+            with self.subTest(collection = name):
+                collection: Any = create()
+
+                self.assertEqual(collection.IsTracked(), tracked, f"IsTracked of {name}")
+                self.assertEqual(collection.TryGetSourceMutability(), mutability, f"TryGetSourceMutability of {name}")
 
     def test_the_slice_of_a_sequence_that_may_share_its_items_is_never_outdated(self) -> None:
         """A slice is handed over as owned only if the collection sliced reads a list of exactly that class, whose
@@ -1636,6 +1689,15 @@ class TestTheseBenchesCanFail(unittest.TestCase):
         def unsubscribed(self: Any, received: Any) -> None: pass
 
         self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_copy_is_never_outdated_behind_a_collection_of_the_framework_that_it_encapsulates",), mock.patch.object(AbstractionSource.IForwardingCollectionSource, "TryRegisterMonitor", unsubscribed))
+    def test_the_tracking_bench_falls_when_a_collection_of_the_framework_is_read_as_a_python_sequence(self) -> None:
+        """As at 9d4d830a, before the forwarding sources: IsTracked and GetMutability of the forwarding source are
+        rebuilt to answer as an untracked source does, so that a collection over a collection of the framework is
+        untracked and Mutable whatever that collection answers."""
+
+        def untracked(self: Any) -> bool: return False
+        def mutable(self: Any) -> Mutability: return Mutability.Mutable
+
+        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_collection_tells_whether_every_write_of_what_it_reads_goes_through_the_framework",), mock.patch.object(AbstractionSource.IForwardingCollectionSource, "IsTracked", untracked), mock.patch.object(AbstractionSource.IForwardingCollectionSource, "GetMutability", mutable))
     def test_the_window_bench_falls_when_every_slice_is_owned(self) -> None:
         """Rebuilds a slice handed over as owned whatever the sequence sliced, so that the collection that holds the
         slice of a window is tracked and keeps a copy that a write of the storage outdates."""
