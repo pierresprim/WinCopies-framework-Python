@@ -29,7 +29,7 @@ import WinCopies.Collections.Util as Util
 import WinCopies.Typing.Weak as TypingWeak
 
 from WinCopies.Collections import ReadOnlyArray
-from WinCopies.Collections.Abstraction.Collection import Tuple, EquatableTuple, Array, List, SortedList, SizedList, CreateTuple, CreateEquatableTuple, CreateHashableTuple, CreateArray, CreateArrayList, CreateList, MakeList, MakeArray, CreateSizedList, TryCreateSizedList, CreateSortedList
+from WinCopies.Collections.Abstraction.Collection import Tuple, EquatableTuple, Array, List, SortedList, CreateTuple, CreateEquatableTuple, CreateHashableTuple, CreateArray, CreateArrayList, CreateList, MakeList, MakeArray, MakeSizedList, CreateSizedList, TryCreateSizedList, CreateSortedList
 from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateOrderedSet
 from WinCopies.Collections.Abstraction.Selection import Converters
 from WinCopies.Collections.Abstraction.Selection.Collection import Tuple as SelectionTuple, EquatableTuple as SelectionEquatableTuple, HashableTuple as SelectionHashableTuple, Array as SelectionArray, List as SelectionList
@@ -604,23 +604,15 @@ type _Kept = tuple[str, Any, str, Function[object]|None]
 
 def _then[T](items: T, change: Callable[[T], object]) -> Function[object]: return lambda: change(items)
 
-def _makeSizedList(*items: int) -> IList[int]:
-    """A sized list that creates its own list, and so is tracked, holding the given items. CreateSizedList encapsulates
-    the list that it receives, and is not tracked (6d4e2b7f)."""
-
-    result: IList[int] = SizedList[int].Create(len(items))
-
-    result.AddRange(items)
-
-    return result
-
 def _keptWeakly() -> Iterator[_Kept]:
     """The collections whose immutable copies are projections, kept weakly (fa519e5e, 0a37ae3b), each with the
     method that returns a copy, and a change that must drop the copy kept, or None for one that cannot change. The
     changes go through every kind of write: the collection's own, its source's, and the rotation. Each collection is
-    tracked: one that encapsulates a Python sequence copies at each call (6d4e2b7f), so the lists and the arrays are
-    built through MakeList and MakeArray rather than over a list. A tuple over a list of the framework gives the copy
-    of that list (6d4e2b7f), and the tuples that read a modifiable container keep their copy if it is tracked."""
+    tracked: one that encapsulates a Python sequence copies at each call (6d4e2b7f), so the lists, the arrays and the
+    sized lists are built through MakeList, MakeArray and MakeSizedList, or over a tuple, rather than over a list. A
+    sized list built over a sequence that is not mutable copies it into a list of its own, and so is tracked (4c4c2408).
+    A tuple over a list of the framework gives the copy of that list (6d4e2b7f), and the tuples that read a modifiable
+    container keep their copy if it is tracked."""
 
     changes: ReadOnlyArray[tuple[str, Callable[[IList[int]], object]]] = (
         ("Add", lambda items: items.Add(3)),
@@ -634,12 +626,14 @@ def _keptWeakly() -> Iterator[_Kept]:
         yield (f"a list, {name}", aList, "ToImmutable", _then(aList, change))
 
     array: Any = MakeArray(0, 1, 2)
-    sized: Any = _makeSizedList(0, 1, 2)
+    sized: Any = MakeSizedList(0, 1, 2)
+    sizedOverATuple: Any = CreateSizedList((0, 1, 2))
     arrayList: Any = CreateArrayList(3, ValueFunction[int](7))
     reversedSource: IList[int] = MakeList(0, 1, 2)
 
     yield ("an array", array, "ToImmutable", _then(array, lambda items: items.SetAt(0, 9)))
     yield ("a sized list", sized, "ToImmutable", _then(sized, lambda items: items.SetAt(0, 9)))
+    yield ("a sized list over a tuple", sizedOverATuple, "ToImmutable", _then(sizedOverATuple, lambda items: items.SetAt(0, 9)))
     yield ("an array list", arrayList, "ToImmutable", _then(arrayList, lambda items: items.SetAt(0, 8)))
     yield ("the reversed form of a list", reversedSource.AsReversed(), "ToImmutable", _then(reversedSource, lambda items: items.Add(3)))
 
@@ -761,7 +755,7 @@ def _encapsulations() -> Iterator[tuple[str, IList[int], ITuple[int]]]:
     converters: Converters[int, int] = Converters[int, int](int, int)
     inners: ReadOnlyArray[tuple[str, Function[IList[int]]]] = (
         ("a list", lambda: MakeList(0, 1, 2)),
-        ("a sized list", lambda: _makeSizedList(0, 1, 2)),
+        ("a sized list", lambda: MakeSizedList(0, 1, 2)),
         ("the reversed form of a list", lambda: MakeList(2, 1, 0).AsReversed()),
         ("a circular list", lambda: CircularList[int](MakeList(2, 0, 1), 1)),
         ("a rotatable list", lambda: RotatableList[int](MakeList(2, 0, 1), 1)),
@@ -1035,7 +1029,7 @@ class TestToImmutableCopiesWhatTheCollectionReads(unittest.TestCase):
 
         inners: ReadOnlyArray[tuple[str, Function[IList[int]]]] = (
             ("a list", lambda: MakeList(0, 1, 2)),
-            ("a sized list", lambda: _makeSizedList(0, 1, 2)),
+            ("a sized list", lambda: MakeSizedList(0, 1, 2)),
             ("the reversed form of a list", lambda: MakeList(2, 1, 0).AsReversed()),
             ("a circular list", lambda: CircularList[int](MakeList(2, 0, 1), 1)),
             ("an observable collection", lambda: ObservableCollection[int](MakeList(0, 1, 2))))
