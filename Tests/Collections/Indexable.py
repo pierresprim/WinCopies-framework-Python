@@ -17,7 +17,7 @@ import weakref
 from collections.abc import Callable, Iterable, Iterator, Sequence, MutableSequence
 from contextlib import ExitStack
 from itertools import chain, product
-from typing import cast, overload, Any
+from typing import cast, overload, Any, NamedTuple
 from unittest import mock
 
 import WinCopies.Collections.Abstraction.Collection as AbstractionCollection
@@ -714,17 +714,27 @@ def _keptWeakly() -> Iterator[_Kept]:
 
             yield (f"{name} over a list of the framework, a write of the list", read(listRead), method, _then(listRead, lambda items: items.Add(3)))
 
+class _Point(NamedTuple):
+    """A named tuple, whose class is a subclass of tuple."""
+
+    x: int
+    y: int
+    z: int
+
 def _keptStrongly() -> Iterator[tuple[str, Any, str]]:
     """The tuples immutable in fact, which share their tuple with their immutable copies and keep these as views. The
-    slice of a tuple or an equatable tuple over a list holds a tuple of its own (3e121a4d)."""
+    slice of a tuple or an equatable tuple over a list holds a tuple of its own (3e121a4d), and a tuple or an equatable
+    tuple over a named tuple holds it as a tuple (5a9e57ac)."""
 
     for method in ("ToImmutable", "ToImmutableEquatable"):
         yield ("an equatable tuple over a tuple", CreateEquatableTuple((0, 1, 2)), method)
         yield ("a hashable tuple", CreateHashableTuple((0, 1, 2)), method)
         yield ("the slice of an equatable tuple over a list", CreateEquatableTuple([0, 1, 2, 3]).SliceAt(slice(1, 4)), method)
+        yield ("an equatable tuple over a named tuple", CreateEquatableTuple(_Point(0, 1, 2)), method)
 
     yield ("a tuple over a tuple", CreateTuple((0, 1, 2)), "ToImmutable")
     yield ("the slice of a tuple over a list", CreateTuple([0, 1, 2, 3]).SliceAt(slice(1, 4)), "ToImmutable")
+    yield ("a tuple over a named tuple", CreateTuple(_Point(0, 1, 2)), "ToImmutable")
 
 def _readersOfAnAbstractor() -> Iterator[tuple[str, Function[Any], str, list[int]]]:
     """The tuples that read a modifiable container, each over an abstractor of a Python list, whose collection
@@ -1001,7 +1011,8 @@ class TestToImmutableCopiesWhatTheCollectionReads(unittest.TestCase):
         """A tuple over a Python tuple, an equatable tuple over a tuple and a hashable tuple share their tuple with
         their immutable copies, which are comparable to views, and keep them (Immuabilité 6.11 §2). Each subtest falls
         on 1f2404a9, which built a new copy at each call. The slices of tuples over a list fall on 845a864c, where they
-        encapsulated a list, and so copied at each call."""
+        encapsulated a list, and so copied at each call; the tuples over a named tuple fall on 4bbea456, where they held
+        it in an untracked source."""
 
         for name, collection, method in _keptStrongly():
             with self.subTest(collection = name, method = method):
