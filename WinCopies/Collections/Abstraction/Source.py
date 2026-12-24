@@ -151,12 +151,12 @@ class CollectionSource[T](CollectionSourceBase[T, _Sequence[T]], IterableCollect
 class MutableCollectionSource[T](CollectionSourceBase[T, _MutableSequence[T]], MutableIterableCollectionSource[T]):
     def __init__(self, collection: _MutableSequence[T]) -> None: super().__init__(collection)
 
-class SequenceSource[T](CollectionSource[T], IUntrackedCollectionSource):
+class UntrackedSequenceSource[T](CollectionSource[T], IUntrackedCollectionSource):
     def __init__(self, collection: _Sequence[T]) -> None: super().__init__(collection)
 class TupleSource[T](CollectionSource[T], ITrackedCollectionSource):
     def __init__(self, items: Iterable[T]) -> None: super().__init__(CreateImmutableSequence(items))
 
-class MutableSequenceSource[T](MutableCollectionSource[T], IUntrackedCollectionSource):
+class UntrackedMutableSequenceSource[T](MutableCollectionSource[T], IUntrackedCollectionSource):
     def __init__(self, collection: _MutableSequence[T]) -> None: super().__init__(collection)
 
     @final
@@ -211,9 +211,9 @@ class MutableForwardingSource[T](MutableForwardingSourceBase[T]):
     @final
     def GetItems(self) -> _MutableSequence[T]: return self.GetCollection().AsMutableSequence()
 
-def CreateImmutableSequenceSource[T](collection: _Sequence[T]) -> SequenceSource[T]:
-    return SequenceSource[T](collection)
-def CreateImmutableTupleSource[T](items: Iterable[T]) -> TupleSource[T]:
+def CreateUntrackedSequenceSource[T](collection: _Sequence[T]) -> UntrackedSequenceSource[T]:
+    return UntrackedSequenceSource[T](collection)
+def CreateTupleSource[T](items: Iterable[T]) -> TupleSource[T]:
     return TupleSource[T](items)
 def CreateForwardingSource[T](collection: ITuple[T]) -> ForwardingSource[T]:
     """
@@ -227,8 +227,8 @@ def CreateForwardingSource[T](collection: ITuple[T]) -> ForwardingSource[T]:
     """
     return ForwardingSource[T](collection)
 
-def CreateMutableSequenceSource[T](collection: _MutableSequence[T]) -> MutableSequenceSource[T]:
-    return MutableSequenceSource[T](collection)
+def CreateUntrackedMutableSequenceSource[T](collection: _MutableSequence[T]) -> UntrackedMutableSequenceSource[T]:
+    return UntrackedMutableSequenceSource[T](collection)
 def _CreateTrackedMutableSequenceSource[T](items: Iterable[T]|None = None) -> _TrackedMutableSequenceSource[T]:
     return _TrackedMutableSequenceSource[T](items)
 def CreateMutableForwardingSource[T](collection: IList[T]) -> MutableForwardingSource[T]:
@@ -258,7 +258,7 @@ def GetTupleSource[T](items: _Sequence[T]|Iterable[T], copyIfNotTuple: bool = Fa
         - Otherwise, an untracked source that holds items, if they are a sequence.
         - Otherwise, a tracked source that copies items into a tuple.
     """
-    return CreateImmutableTupleSource(items) if copyIfNotTuple else (CreateForwardingSource(items) if isinstance(items, ITuple) else ((CreateImmutableTupleSource(cast(ReadOnlyArray[T], items)) if IsFromClass(items, tuple) else CreateImmutableSequenceSource(items)) if isinstance(items, _Sequence) else CreateImmutableTupleSource(items)))
+    return CreateTupleSource(items) if copyIfNotTuple else (CreateForwardingSource(items) if isinstance(items, ITuple) else ((CreateTupleSource(cast(ReadOnlyArray[T], items)) if IsFromClass(items, tuple) else CreateUntrackedSequenceSource(items)) if isinstance(items, _Sequence) else CreateTupleSource(items)))
 def GetListSource[T](items: _MutableSequence[T]|Iterable[T]|None = None) -> MutableIterableCollectionSource[T]:
     """
     Gets a source that reads the given items as a mutable sequence.
@@ -274,6 +274,6 @@ def GetListSource[T](items: _MutableSequence[T]|Iterable[T]|None = None) -> Muta
     """
     match items:
         case None: return _CreateTrackedMutableSequenceSource()
-        case _MutableSequence(): return CreateMutableForwardingSource(items) if isinstance(items, IList) else CreateMutableSequenceSource(items)
+        case _MutableSequence(): return CreateMutableForwardingSource(items) if isinstance(items, IList) else CreateUntrackedMutableSequenceSource(items)
         
         case _: return _CreateTrackedMutableSequenceSource(items)
