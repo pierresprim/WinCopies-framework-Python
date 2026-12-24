@@ -525,10 +525,10 @@ class _ISizedListInitializer[T](IInterface):
         ...
 
 class _SizedListSequenceInitializer[T](Abstract, _ISizedListInitializer[T]):
-    def __init__(self, items: _MutableSequence[T]) -> None:
+    def __init__(self, items: _MutableSequence[T]|_Sequence[T]) -> None:
         super().__init__()
 
-        self.__items: _MutableSequence[T] = items
+        self.__items: _MutableSequence[T] = items if isinstance(items, _MutableSequence) else list[T](items)
     
     @final
     def GetItems(self) -> _MutableSequence[T]: return self.__items
@@ -891,10 +891,13 @@ def CreateList[T](items: _MutableSequence[T]|Iterable[T]|None = None) -> IList[T
 def MakeList[T](*items: T) -> IList[T]:
     return CreateList(items)
 
-def CreateSizedList[T](items: _MutableSequence[T]) -> ISizedList[T]:
+def CreateSizedList[T](items: _MutableSequence[T]|_Sequence[T]) -> ISizedList[T]:
     return SizedList[T](_SizedListSequenceInitializer[T](items))
 def TryCreateSizedList[T](length: int, items: _MutableSequence[T]|None) -> ISizedList[T]|None:
     return SizedList[T].Create(length) if items is None else (None if length < len(items) else SizedList[T](_SizedListInitializer[T](length, items)))
+
+def MakeSizedList[T](*items: T) -> ISizedList[T]:
+    return CreateSizedList(items)
 
 def CreateArrayCollection[T](items: Iterable[T]) -> IArray[T]:
     return ArrayCollection[T](items)
