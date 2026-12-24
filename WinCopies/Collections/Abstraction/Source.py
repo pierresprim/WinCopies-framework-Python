@@ -1,9 +1,8 @@
 from abc import abstractmethod
 from collections.abc import Iterable, Iterator, Sequence as _Sequence, MutableSequence as _MutableSequence
-from typing import cast, final
+from typing import final
 
 from WinCopies import Abstract
-from WinCopies.Collections import ReadOnlyArray
 from WinCopies.Collections.Core import Mutability
 from WinCopies.Collections.Extensions.Collection import ICollectionRegistries, IImmutableProjection, TryRegisterMonitor
 from WinCopies.Collections.Extensions.Core import (ICollectionSource as _ICollectionSource,
@@ -14,7 +13,6 @@ from WinCopies.Collections.Extensions.Core import (ICollectionSource as _ICollec
 from WinCopies.Collections.Util import CreateTuple as CreateImmutableSequence, CreateList as CreateMutableSequence
 from WinCopies.Typing.Delegate import Function
 from WinCopies.Typing.Generic import IGenericConstraint, IGenericConstraintImplementation
-from WinCopies.Typing.Reflection import IsFromClass
 
 class ICollectionSource(_ICollectionSource):
     def __init__(self) -> None: super().__init__()
@@ -254,11 +252,11 @@ def GetTupleSource[T](items: _Sequence[T]|Iterable[T], copyIfNotTuple: bool = Fa
     Returns:
         - If copyIfNotTuple is True, a tracked source that holds items if they are a tuple, or a copy of them in a tuple otherwise.
         - Otherwise, a source that holds items and answers as they do, if they are an ITuple.
-        - Otherwise, a tracked source that holds items, if their class is exactly tuple.
+        - Otherwise, a tracked source that holds items, if they are a tuple.
         - Otherwise, an untracked source that holds items, if they are a sequence.
         - Otherwise, a tracked source that copies items into a tuple.
     """
-    return CreateTupleSource(items) if copyIfNotTuple else (CreateForwardingSource(items) if isinstance(items, ITuple) else ((CreateTupleSource(cast(ReadOnlyArray[T], items)) if IsFromClass(items, tuple) else CreateUntrackedSequenceSource(items)) if isinstance(items, _Sequence) else CreateTupleSource(items)))
+    return CreateTupleSource(items) if copyIfNotTuple else (CreateForwardingSource(items) if isinstance(items, ITuple) else ((CreateTupleSource(items) if isinstance(items, tuple) else CreateUntrackedSequenceSource(items)) if isinstance(items, _Sequence) else CreateTupleSource(items)))
 def GetListSource[T](items: _MutableSequence[T]|Iterable[T]|None = None) -> MutableIterableCollectionSource[T]:
     """
     Gets a source that reads the given items as a mutable sequence.
