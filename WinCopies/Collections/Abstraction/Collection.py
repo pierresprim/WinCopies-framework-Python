@@ -521,17 +521,17 @@ class _ISizedListInitializer[T](IInterface):
         ...
     
     @abstractmethod
-    def GetItems(self) -> _MutableSequence[T]|None:
+    def GetItems(self) -> _MutableSequence[T]|_Sequence[T]|None:
         ...
 
 class _SizedListSequenceInitializer[T](Abstract, _ISizedListInitializer[T]):
     def __init__(self, items: _MutableSequence[T]|_Sequence[T]) -> None:
         super().__init__()
 
-        self.__items: _MutableSequence[T] = items if isinstance(items, _MutableSequence) else list[T](items)
+        self.__items: _MutableSequence[T]|_Sequence[T] = items
     
     @final
-    def GetItems(self) -> _MutableSequence[T]: return self.__items
+    def GetItems(self) -> _MutableSequence[T]|_Sequence[T]: return self.__items
     
     @final
     def GetMaxLength(self) -> int: return len(self.GetItems())
