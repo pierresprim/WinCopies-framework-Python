@@ -744,8 +744,8 @@ def _encapsulations() -> Iterator[tuple[str, IList[int], ITuple[int]]]:
     """Every collection of the framework that encapsulates a MutableSequence without copying it, over each collection of
     the framework that is one, and the forms built on an encapsulating list and array, each over (0, 1, 2): the name, the
     collection read, and the collection that reads it (D-157). The collections read are tracked, built through MakeList:
-    over one that encapsulates a Python list, the collection that reads it would copy at each call (6d4e2b7f), and the
-    bench would no longer depend on the subscription."""
+    over one that encapsulates a Python list, the collection that reads it would copy at each call (6d4e2b7f). The forms
+    built on an encapsulating list or array keep their copy, which only the subscription empties."""
 
     def asMutableSequence(items: IList[int]) -> MutableSequence[int]:
         if isinstance(items, MutableSequence): return cast(MutableSequence[int], items)
@@ -1021,12 +1021,45 @@ class TestToImmutableCopiesWhatTheCollectionReads(unittest.TestCase):
 
                 self.assertIs(read(items).ToImmutable(), items.ToImmutable(), f"{readerName} over {collectionName} did not give its copy")
 
+    def test_a_list_or_an_array_over_a_list_of_the_framework_gives_its_copy(self) -> None:
+        """A list, an array or a sized list over a list of the framework returns, from ToImmutable, the copy of that list,
+        which every write of theirs reaches through it, rather than a copy of their own (78e5fdad). Every subtest falls on
+        9e5df14a, where each kept a copy of its own."""
+
+        def sized(items: MutableSequence[int]) -> ITuple[int]:
+            result: ITuple[int]|None = TryCreateSizedList(8, items)
+
+            if result is None: raise AssertionError("the sized list could not be created")
+
+            return result
+
+        inners: ReadOnlyArray[tuple[str, Function[IList[int]]]] = (
+            ("a list", lambda: MakeList(0, 1, 2)),
+            ("a sized list", lambda: _makeSizedList(0, 1, 2)),
+            ("the reversed form of a list", lambda: MakeList(2, 1, 0).AsReversed()),
+            ("a circular list", lambda: CircularList[int](MakeList(2, 0, 1), 1)),
+            ("an observable collection", lambda: ObservableCollection[int](MakeList(0, 1, 2))))
+        outers: ReadOnlyArray[tuple[str, Callable[[MutableSequence[int]], ITuple[int]]]] = (
+            ("List", lambda items: List[int](items)),
+            ("CreateList", CreateList),
+            ("Array", lambda items: Array[int](items)),
+            ("CreateArray", CreateArray),
+            ("CreateSizedList", CreateSizedList),
+            ("TryCreateSizedList", sized))
+
+        for (innerName, createInner), (outerName, encapsulate) in product(inners, outers):
+            with self.subTest(collection = f"{outerName} over {innerName}"):
+                inner: IList[int] = createInner()
+
+                self.assertIs(encapsulate(inner.AsMutableSequence()).ToImmutable(), inner.ToImmutable(), f"{outerName} over {innerName} did not give its copy")
+
     def test_a_copy_is_never_outdated_behind_a_collection_of_the_framework_that_it_encapsulates(self) -> None:
         """D-157: a list, an array or a sized list encapsulates without copying a MutableSequence that it receives,
         collections of the framework included, and a write made through the framework on such a collection reached none
         of the collection monitors of the one that encapsulates it, which then gave back the copy of before. It now
-        subscribes to the collection of the framework that it reads, so that the write empties its cache, and that of
-        the forms built on it."""
+        subscribes to the collection of the framework that it reads, so that the write empties the cache of the forms
+        built on it. Since 78e5fdad, the list, the array and the sized list themselves give the copy of the collection
+        that they read, which the write renews."""
 
         for name, inner, outer in _encapsulations():
             with self.subTest(collection = name):
@@ -1518,7 +1551,9 @@ class TestTheseBenchesCanFail(unittest.TestCase):
         """As at 0cf68f5e: the way through which a collection of the abstraction subscribes to the collection of the
         framework that it reads, TryRegisterMonitor of the forwarding source that holds that collection, is rebuilt to do
         nothing. The tuples, the arrays and the lists all subscribe through it since the forwarding sources (292954e0);
-        the circular types, which subscribe through classes of their own, keep their subscription (D-157)."""
+        the circular types, which subscribe through classes of their own, keep their subscription (D-157). Since
+        78e5fdad, the lists and the arrays over a list of the framework give the copy of that list, and only the
+        subtests of the forms built on them fall."""
 
         def unsubscribed(self: Any, received: Any) -> None: pass
 
@@ -1538,6 +1573,13 @@ class TestTheseBenchesCanFail(unittest.TestCase):
         def copying(self: Any) -> Any: return CreateImmutableTuple(self._GetItems())
 
         self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_tuple_over_a_collection_of_the_framework_gives_its_copy",), mock.patch.object(AbstractionSource.IterableForwardingCollectionSource, "ToImmutable", copying))
+    def test_the_list_forwarding_bench_falls_when_a_list_keeps_a_copy_of_its_own(self) -> None:
+        """As at 9e5df14a, where a list or an array over a list of the framework kept a copy of its own: GetImmutable of
+        the forwarding sources in their mutable form is rebuilt to return the copy that the collection keeps."""
+
+        def own(self: Any, getProjection: Any) -> Any: return getProjection().GetImmutable(self._GetItems())
+
+        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_list_or_an_array_over_a_list_of_the_framework_gives_its_copy",), mock.patch.object(AbstractionSource.MutableIterableForwardingCollectionSource, "GetImmutable", own))
     def test_the_refill_bench_falls_when_a_filled_cache_does_not_make_itself_active(self) -> None:
         """_Get and _GetCollection of the projections are rebuilt without _Activate: a cache filled again is not reached
         by the invalidation under way, nor by the following ones."""
