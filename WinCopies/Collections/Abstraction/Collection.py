@@ -908,7 +908,17 @@ class SortedList[T: SupportsEqualityAndRichComparison](ListAbstractBase[T, ISort
         return False if items is None else _WriteRange(items, write, self._InvalidateViews)
     
     @final
-    def SliceAt(self, key: slice) -> ISortedList[T]: return SortedList[T](self._GetContainer()[key])
+    def SliceAt(self, key: slice) -> ISortedList[T]:
+        def createSortedList() -> ISortedList[T]: return CreateSortedList(_OwnedSortedListSource[T](items))
+
+        items: _MutableSequence[T] = self._GetContainer()[key]
+        step: int|None = key.step
+
+        if step is None or step > 0: return createSortedList()
+
+        items.reverse()
+
+        return createSortedList().AsReversed()
 
     @final
     def ToImmutable(self) -> ImmutableTuple[T]: return self._GetImmutableProjection().GetImmutable(self._GetContainer())

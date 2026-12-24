@@ -267,6 +267,17 @@ class ISortedTuple[T: SupportsEqualityAndRichComparison](ITuple[T], ISortedTuple
     
     @abstractmethod
     def SliceAt(self, key: slice) -> ISortedTuple[T]:
+        """
+        Returns a sorted tuple of the items that the given slice selects, in the order of the selection.
+
+        Args:
+            key: The slice that selects the items.
+
+        Returns:
+            A sorted tuple of the selected items, in the order of the selection, so that it is sorted in the order of this tuple if the step of key is positive or None, and in the reverse order if it is negative.
+
+        Raises:
+            ValueError: If the step of key is 0."""
         ...
     
     @abstractmethod
