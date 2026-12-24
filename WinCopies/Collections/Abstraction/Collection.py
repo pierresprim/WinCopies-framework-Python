@@ -7,7 +7,7 @@ from typing import cast, overload, final, SupportsIndex, Type
 
 from WinCopies import IInterface, IStringable, Abstract
 from WinCopies.Collections import ReadOnlyArray
-from WinCopies.Collections.Abstraction.Source import IterableCollectionSource, MutableIterableCollectionSource, GetTupleSource, GetListSource
+from WinCopies.Collections.Abstraction.Source import IterableCollectionSource, MutableIterableCollectionSource, MutableCollectionSource, MutableIterableTrackedCollectionSource, GetTupleSource, GetListSource
 from WinCopies.Collections.Core import Mutability
 from WinCopies.Collections.Core.Buffering import IReadOnlyLinkedCursorProvider
 from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumerator
@@ -46,6 +46,60 @@ from WinCopies.Typing.Generic import GenericConstraint, GenericSpecializedConstr
 from WinCopies.Typing.Pairing import DualValueBool
 from WinCopies.Typing.Protocols import SupportsEqualityAndRichComparison
 from WinCopies.Typing.Reflection import AreSameClass
+
+class _OwnedListSource[T](MutableCollectionSource[T], MutableIterableTrackedCollectionSource[T]):
+    """A tracked source that holds, without copying it, a list that nothing else holds, so that the collection of this module that receives it owns it."""
+
+    def __init__(self, items: _MutableSequence[T]) -> None: super().__init__(items)
+class _OwnedSortedListSource[T](_OwnedListSource[T]):
+    """An owned list source whose list is sorted, so that the sorted list of this module that receives it keeps it as it is."""
+
+    def __init__(self, items: _MutableSequence[T]) -> None: super().__init__(items)
+
+def _GetSequenceSlice[T](items: _Sequence[T], key: slice) -> _Sequence[T]:
+    """
+    Gets the slice of the given items to pass to the tuple that a slice creates.
+
+    Args:
+        items: The sequence that the sliced tuple reads.
+        key: The slice.
+
+    Returns:
+        - A tuple of the slice, if the class of items is exactly list, so that the tuple that receives it is immutable.
+        - Otherwise, the slice of items.
+    """
+    result: _Sequence[T] = items[key]
+
+    return CreateImmutableSequence(result) if AreSameClass(type(items), list) else result
+
+def _GetListSource[T](items: _MutableSequence[T]|Iterable[T]|None) -> MutableIterableCollectionSource[T]:
+    """
+    Gets the source of an array or a list of this module for the given items.
+
+    Args:
+        items: The items to read, or None for none.
+
+    Returns:
+        - items, if they are an owned list source.
+        - Otherwise, the source that GetListSource returns for them.
+    """
+    return items if isinstance(items, _OwnedListSource) else GetListSource(items)
+
+def _GetListSlice[T](items: _MutableSequence[T], key: slice) -> _MutableSequence[T]|_OwnedListSource[T]:
+    """
+    Gets the slice of the given items to pass to the array or the list that a slice creates.
+
+    Args:
+        items: The sequence that the sliced collection reads.
+        key: The slice.
+
+    Returns:
+        - An owned list source that holds the slice, if the class of items is exactly list, whose slices are new lists.
+        - Otherwise, the slice of items.
+    """
+    result: _MutableSequence[T] = items[key]
+
+    return _OwnedListSource[T](result) if AreSameClass(type(items), list) else result
 
 class TupleAbstractBase[TItem, TSequence](Sequence[TItem], _TupleAbstractBase[TItem], IStringable, GenericConstraint[TSequence, _Sequence[TItem]]):
     def __init__(self) -> None: super().__init__()
@@ -158,7 +212,7 @@ class Tuple[T](PolymorphTuple[T], _Tuple[T], _IStringableTuple[T]):
     def __init__(self, items: _Sequence[T]|Iterable[T]) -> None: super().__init__(items)
     
     @final
-    def SliceAt(self, key: slice) -> ITuple[T]: return Tuple[T](self._GetInnerContainer()[key])
+    def SliceAt(self, key: slice) -> ITuple[T]: return Tuple[T](_GetSequenceSlice(self._GetInnerContainer(), key))
 class EquatableTuple[T: EquatableProtocol](PolymorphTuple[T], _EquatableTuple[T], _IEquatableTuple[T], _IStringableTuple[T], IImmutableEquatableProjectionProvider[T]):
     def __init__(self, items: _Sequence[T]|Iterable[T], copyIfNotTuple: bool = False) -> None:
         super().__init__(items, copyIfNotTuple)
@@ -176,7 +230,7 @@ class EquatableTuple[T: EquatableProtocol](PolymorphTuple[T], _EquatableTuple[T]
     def _GetItems(self) -> _Sequence[T]: return self._GetInnerContainer()
     
     @final
-    def SliceAt(self, key: slice) -> IEquatableTuple[T]: return EquatableTuple[T](self._GetInnerContainer()[key])
+    def SliceAt(self, key: slice) -> IEquatableTuple[T]: return EquatableTuple[T](_GetSequenceSlice(self._GetInnerContainer(), key))
 
     # Kept strongly over a source that cannot change, as ToImmutable is. Otherwise, kept by this tuple if it is tracked, and
     # copied at each call if not.
@@ -287,7 +341,7 @@ class ArrayBase[TItem, TSequence](MutableTupleBase[TItem, TSequence], ArrayAbstr
     @final
     def AsReadOnly(self) -> ITuple[TItem]: return self.__readOnly.GetValue()
 class Array[T](ArrayBase[T, _MutableSequence[T]], _Array[T], _IStringableTuple[T], IGenericSpecializedConstraintImplementation[_Sequence[T], _MutableSequence[T]]):
-    def __init__(self, items: _MutableSequence[T]|Iterable[T]) -> None: super().__init__(GetListSource(items))
+    def __init__(self, items: _MutableSequence[T]|Iterable[T]) -> None: super().__init__(_GetListSource(items))
     
     @final
     def _GetContainer(self) -> _MutableSequence[T]: return self._GetSource().GetItems()
@@ -307,9 +361,9 @@ class Array[T](ArrayBase[T, _MutableSequence[T]], _Array[T], _IStringableTuple[T
         self._SwapDefault(x, y)
     
     @final
-    def SliceAt(self, key: slice) -> IArray[T]: return Array[T](self._GetContainer()[key])
+    def SliceAt(self, key: slice) -> IArray[T]: return CreateArray(_GetListSlice(self._GetContainer(), key))
 class SizedArray[T](Array[T]):
-    def __init__(self, length: int, defaultValue: T) -> None: super().__init__([defaultValue] * length)
+    def __init__(self, length: int, defaultValue: T) -> None: super().__init__(_OwnedListSource[T]([defaultValue] * length))
 
 def _TryAsBuiltinSequence[T](items: Iterable[T]) -> _Sequence[T]|None:
     """
@@ -377,7 +431,7 @@ class ListAbstractBase[TItem, TCollection](ArrayAbstractAbstract[TItem, _Mutable
         
         super().__init__()
 
-        self.__items: MutableIterableCollectionSource[TItem] = GetListSource(items)
+        self.__items: MutableIterableCollectionSource[TItem] = _GetListSource(items)
         self.__reversed: IFunction[TCollection] = self._GetReversedUpdater(updateReversed) # type: ignore[no-redef]
 
     @final
@@ -444,7 +498,7 @@ class ListBase[T](ListAbstract[T], ArrayBaseAbstract[T, _MutableSequence[T], ILi
         self._SwapDefault(x, y)
     
     @final
-    def SliceAt(self, key: slice) -> IList[T]: return List[T](self._GetContainer()[key])
+    def SliceAt(self, key: slice) -> IList[T]: return CreateList(_GetListSlice(self._GetContainer(), key))
 
     @final
     def __Insert[U](self, index: int, value: U, add: Converter[_MutableSequence[T], Method[U]], insert: Converter[_MutableSequence[T], IndexedValueAction[U]]) -> None:
@@ -789,7 +843,14 @@ class ArrayList[T](_ArrayCollection[T]):
 
 class SortedList[T: SupportsEqualityAndRichComparison](ListAbstractBase[T, ISortedList[T]], _Sequence[T], _SortedList[T], IImmutableSortedProjectionsProvider[T], IGenericSpecializedConstraintImplementation[_Sequence[T], _MutableSequence[T]]):
     def __init__(self, items: Iterable[T]|None = None) -> None:
-        super().__init__(None if items is None else sorted(items))
+        def getItems() -> _OwnedSortedListSource[T]|None:
+            match items:
+                case None: return None
+                case _OwnedSortedListSource(): return items
+                
+                case _: return _OwnedSortedListSource[T](sorted(items))
+        
+        super().__init__(getItems())
 
         # Created once needed, so that building a tuple builds nothing more.
         self.__immutableProjection: IImmutableSortedProjections[T]|None = None

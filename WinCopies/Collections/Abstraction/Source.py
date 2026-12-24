@@ -124,6 +124,13 @@ class MutableIterableCollectionSource[T](IterableCollectionSourceBase[T, _Mutabl
             - A copy of what this source reads, if it is untracked.
             - The immutable tuple of the collection of the framework that this source holds, if it holds one."""
         ...
+class MutableIterableTrackedCollectionSource[T](MutableIterableCollectionSource[T], ITrackedCollectionSource):
+    """A tracked source that reads a mutable sequence, and gives back the immutable tuple that the projection of its collection keeps."""
+
+    def __init__(self) -> None: super().__init__()
+
+    @final
+    def GetImmutable(self, getProjection: Function[IImmutableProjection[T]]) -> ImmutableTuple[T]: return getProjection().GetImmutable(self._GetItems())
 
 class CollectionSourceAbstract[TItem, TSequence](Abstract, IterableCollectionSourceBase[TItem, TSequence]):
     def __init__(self) -> None: super().__init__()
@@ -154,11 +161,8 @@ class MutableSequenceSource[T](MutableCollectionSource[T], IUntrackedCollectionS
 
     @final
     def GetImmutable(self, getProjection: Function[IImmutableProjection[T]]) -> ImmutableTuple[T]: return self.ToImmutable()
-class _TrackedMutableSequenceSource[T](MutableCollectionSource[T], ITrackedCollectionSource):
+class _TrackedMutableSequenceSource[T](MutableCollectionSource[T], MutableIterableTrackedCollectionSource[T]):
     def __init__(self, items: Iterable[T]|None) -> None: super().__init__(CreateMutableSequence(items))
-
-    @final
-    def GetImmutable(self, getProjection: Function[IImmutableProjection[T]]) -> ImmutableTuple[T]: return getProjection().GetImmutable(self._GetItems())
 
 class _IForwardingSource[TItem, TSequence](IForwardingCollectionSource[TItem], IGenericConstraintImplementation[TSequence]):
     def __init__(self) -> None: super().__init__()
