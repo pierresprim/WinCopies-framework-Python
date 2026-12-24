@@ -890,6 +890,11 @@ def CreateSizedList[T](items: _MutableSequence[T]) -> ISizedList[T]:
 def TryCreateSizedList[T](length: int, items: _MutableSequence[T]|None) -> ISizedList[T]|None:
     return SizedList[T].Create(length) if items is None else (None if length < len(items) else SizedList[T](_SizedListInitializer[T](length, items)))
 
+def CreateArrayCollection[T](items: Iterable[T]) -> IArray[T]:
+    return ArrayCollection[T](items)
+def MakeArrayCollection[T](*items: T) -> IArray[T]:
+    return CreateArrayCollection(items)
+
 def CreateArrayList[T](length: int, func: IFunction[T]) -> IArray[T]:
     return ArrayList[T](length, func)
 
