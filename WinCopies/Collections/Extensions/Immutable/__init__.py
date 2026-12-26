@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from collections.abc import Iterable, Sequence as _Sequence
+from collections.abc import Iterable, Iterator, Sequence as _Sequence
 from typing import final, Callable, SupportsIndex
 
 from WinCopies import Abstract
@@ -86,6 +86,10 @@ class ImmutableTupleBase[TItem, TCollection](_SequenceAbstract[TItem], IReadOnly
 
     @final
     def TryGetValue(self, key: int) -> INullable[TItem]: return GetNullable(self._GetItems()[key]) if self.ValidateIndex(key) else GetNullValue()
+
+    # Nothing can change the items during a loop, so that Python iterates them directly, without an enumerator, which is there to detect such a change.
+    @final
+    def _TryGetIterator(self) -> Iterator[TItem]: return iter(self._GetItems())
 
     @final
     def TryGetEnumerator(self) -> IEnumerator[TItem]: return TupleEnumerator[TItem](self)

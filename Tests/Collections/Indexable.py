@@ -499,6 +499,8 @@ class TestAnImmutableTupleReadsLikeAPythonTuple(unittest.TestCase):
         self.assertEqual(CreatePyTuple(items), expected)
         self.assertEqual(_dump(items), expected)
 
+        for name in ("TryGetEnumerator", "TryGetResumableEnumerator"): self.assertEqual(CreatePyTuple(getattr(items, name)().AsIterator()), expected, name)
+
         for index in range(-count, count): self.assertEqual(items[index], expected[index], f"[{index}]")
         for key in _KEYS: self.assertEqual(CreatePyTuple(items[key]), expected[key], _format(key))
         for value in _VALUES: self.assertEqual(items.Contains(value), value in expected, f"Contains({value})")
@@ -506,6 +508,21 @@ class TestAnImmutableTupleReadsLikeAPythonTuple(unittest.TestCase):
     def test_indexing_enumeration_and_slicing_match_python(self) -> None:
         for name, items, expected, _ in _everyImmutableTuple():
             with self.subTest(carrier = name): self.__assertReads(items, expected)
+
+    def test_iterating_an_immutable_tuple_iterates_its_python_tuple(self) -> None:
+        """Nothing can change an immutable tuple during a loop, so that Python iterates its items directly, and
+        not through the enumerator of the framework, which TryGetEnumerator still gives. Each iteration
+        starts afresh."""
+
+        for name, items, expected, _ in _everyImmutableTuple():
+            with self.subTest(carrier = name):
+                first: Iterator[int] = iter(items)
+
+                self.assertIs(_kind(first), _kind(iter(expected)))
+                self.assertIsNot(iter(items), first)
+
+                self.assertEqual(CreatePyTuple(first), expected)
+                self.assertEqual(CreatePyTuple(items), expected)
 
     def test_a_slice_is_a_tuple_of_the_same_type(self) -> None:
         for name, items, _, _ in _immutableTuples():
@@ -1502,6 +1519,23 @@ class TestTheseBenchesCanFail(unittest.TestCase):
                             "test_an_immutable_tuple_is_its_own_immutable_form"),
                            *(mock.patch.object(cls, "_ToReversed", toReversed) for cls in (_ImmutableTuple, _ImmutableEquatableTuple, _ImmutableSortedTuple)),
                            mock.patch.object(Immutable.ImmutableTupleBase, "TryGetValue", translate))
+
+    def test_the_iteration_bench_falls_when_an_immutable_tuple_is_iterated_by_an_enumerator(self) -> None:
+        """As at 10d0c5f1."""
+
+        def tryGetIterator(self: Any) -> Any: return self.TryGetEnumerator().AsIterator()
+
+        self.__assertFalls(TestAnImmutableTupleReadsLikeAPythonTuple, ("test_iterating_an_immutable_tuple_iterates_its_python_tuple",), mock.patch.object(Immutable.ImmutableTupleBase, "_TryGetIterator", tryGetIterator))
+
+    def test_the_benches_fall_when_an_enumerator_of_an_immutable_tuple_reads_it_backwards(self) -> None:
+        """Iterating an immutable tuple no longer runs its enumerators, so that only their own reading shows
+        such a defect."""
+
+        def backwards(name: str) -> Callable[[Any], Any]: return lambda self: getattr(CreateTuple(self._GetItems()[::-1]), name)()
+
+        for name in ("TryGetEnumerator", "TryGetResumableEnumerator"):
+            with self.subTest(enumerator = name):
+                self.__assertFalls(TestAnImmutableTupleReadsLikeAPythonTuple, ("test_indexing_enumeration_and_slicing_match_python",), mock.patch.object(Immutable.ImmutableTupleBase, name, backwards(name)))
 
     def test_the_benches_fall_when_the_reversed_form_of_a_slice_is_that_of_its_parent(self) -> None:
         """D-150, as at ca6b78c8: the slice of an ImmutableTuple took the reversed form of its parent for
