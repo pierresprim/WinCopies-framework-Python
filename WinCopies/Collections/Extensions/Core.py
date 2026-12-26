@@ -70,6 +70,8 @@ class ITupleBase[T](_ITupleBase[T], ICollectionMonitorsProvider):
             An immutable copy of this tuple."""
         ...
 class ITuple[T](ITupleBase[T], _ITuple[T]):
+    """A tuple that also gives an immutable copy of itself and its collection monitors, which the ITuple of Kernel does not promise."""
+
     def __init__(self) -> None: super().__init__()
     
     @abstractmethod
@@ -270,6 +272,8 @@ class ISortedListCollection[T: SupportsEqualityAndRichComparison](ISortedList[T]
         ...
 
 class _DefaultMonitor(Abstract, IResumableEnumeratorMonitor, IRevocableViewMonitor, IRemovable):
+    """The monitor of a collection that cannot change. It registers and invalidates nothing, gives a collection as its own view, and creates enumerators that it does not register."""
+
     def __init__(self) -> None: super().__init__()
 
     @overload
@@ -305,6 +309,8 @@ class _DefaultMonitor(Abstract, IResumableEnumeratorMonitor, IRevocableViewMonit
 
 @final
 class _CollectionMonitors(_DefaultMonitor, ICollectionMonitors):
+    """The collection monitors of a collection that cannot change."""
+
     def __init__(self) -> None: super().__init__()
 
     def RegisterObject(self, item: IActivatableMonitor) -> None: pass
@@ -315,6 +321,8 @@ class _CollectionMonitors(_DefaultMonitor, ICollectionMonitors):
 __collectionMonitors: ICollectionMonitors = _CollectionMonitors()
 
 def _GetCollectionMonitors() -> ICollectionMonitors:
+    """Returns the collection monitors that all the collections that cannot change share."""
+
     return __collectionMonitors
 
 @final

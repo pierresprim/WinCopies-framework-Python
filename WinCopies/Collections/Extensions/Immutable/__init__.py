@@ -36,6 +36,15 @@ class _ImmutableTupleUpdater[T](ValueFunctionUpdater[T]):
     def _GetValue(self) -> T: return self.__factory()
 
 class ImmutableTupleBase[TItem, TCollection](_SequenceAbstract[TItem], IReadOnlyCursorProvider[TItem], ICollectionSource):
+    """
+    Holds the items of an immutable tuple in a Python tuple, and reads them.
+
+    Its reversed form, of type TCollection, is created when it is first asked for, then kept.
+
+    Args:
+        items: The items, shared if they are a Python tuple, and copied otherwise.
+        reversed: The reversed form of this tuple, or None to create it once needed.
+    """
     def __init__(self, items: ReadOnlyArray[TItem]|_Sequence[TItem]|Iterable[TItem], reversed: TCollection|None = None) -> None:
         def updateReversed(func: IFunction[TCollection]) -> None: self.__reversed = func
         def updateCursorProvider(func: IFunction[IReadOnlyLinkedCursorProvider[TItem]]) -> None: self.__cursorProvider = func
@@ -58,9 +67,19 @@ class ImmutableTupleBase[TItem, TCollection](_SequenceAbstract[TItem], IReadOnly
 
     @abstractmethod
     def _CreateImmutableTuple(self, items: ReadOnlyArray[TItem]|_Sequence[TItem]|Iterable[TItem], reversed: TCollection|None = None) -> TCollection:
+        """
+        Creates an immutable tuple of the type of this one.
+
+        Args:
+            items: The items of the tuple.
+            reversed: The reversed form of the tuple, or None to have the tuple create it once needed.
+
+        Returns:
+            The immutable tuple created."""
         ...
     @abstractmethod
     def _AsCollection(self) -> TCollection:
+        """Returns this tuple, as a TCollection."""
         ...
 
     @final
@@ -111,6 +130,8 @@ class ImmutableTupleBase[TItem, TCollection](_SequenceAbstract[TItem], IReadOnly
     def AsSequence(self) -> _Sequence[TItem]: return self._GetItems()
 
 class ImmutableTuple[TItem, TCollection](ImmutableTupleBase[TItem, TCollection]):
+    """An immutable tuple whose searches read its items one after the other, and whose slices and reversed form are created by _CreateImmutableTuple."""
+
     def __init__(self, items: ReadOnlyArray[TItem]|_Sequence[TItem]|Iterable[TItem], reversed: TCollection|None = None) -> None: super().__init__(items, reversed)
 
     @final
@@ -124,6 +145,8 @@ class ImmutableTuple[TItem, TCollection](ImmutableTupleBase[TItem, TCollection])
     @final
     def FindLastIndex(self, item: TItem, predicate: EqualityComparison[TItem]|None = None) -> int: return self._FindLastIndex(item, predicate)
 class ImmutableEquatableTuple[TItem: EquatableProtocol, TCollection, TTuple](ImmutableTuple[TItem, TCollection], IEquatableTuple[TItem]):
+    """An immutable tuple that compares by its items, and whose plain form, of type TTuple, is created when it is first asked for, then kept."""
+
     def __init__(self, items: ReadOnlyArray[TItem]|_Sequence[TItem]|Iterable[TItem], reversed: TCollection|None = None) -> None:
         def update(func: IFunction[TTuple]) -> None: self.__immutable = func
 
@@ -133,6 +156,14 @@ class ImmutableEquatableTuple[TItem: EquatableProtocol, TCollection, TTuple](Imm
 
     @abstractmethod
     def _CreateTuple(self, items: ReadOnlyArray[TItem]) -> TTuple:
+        """
+        Creates the plain form of this tuple.
+
+        Args:
+            items: The items of this tuple.
+
+        Returns:
+            The plain immutable tuple created."""
         ...
 
     @final
@@ -168,6 +199,14 @@ def _GetAscendingOrder() -> ISortOrder: return __ascendingOrder
 def _GetDescendingOrder() -> ISortOrder: return __descendingOrder
 
 class ImmutableSortedTuple[TItem: SupportsEqualityAndRichComparison, TCollection, TTuple](ImmutableTupleBase[TItem, TCollection], ISortedTupleCollectionBase[TItem]):
+    """
+    An immutable tuple whose items stand in a sort order, and which is searched by bisection. Its plain form, of type TTuple, is created when it is first asked for, then kept.
+
+    Args:
+        items: The items, already in the given order, which is not checked.
+        reversed: The reversed form of this tuple, or None to create it once needed.
+        order: The order in which the items stand, or None for the ascending order.
+    """
     def __init__(self, items: ReadOnlyArray[TItem]|_Sequence[TItem]|Iterable[TItem], reversed: TCollection|None = None, order: ISortOrder|None = None) -> None:
         def update(func: IFunction[TTuple]) -> None: self.__immutable = func
 
@@ -181,9 +220,27 @@ class ImmutableSortedTuple[TItem: SupportsEqualityAndRichComparison, TCollection
     
     @abstractmethod
     def _CreateTuple(self, items: ReadOnlyArray[TItem]) -> TTuple:
+        """
+        Creates the plain form of this tuple.
+
+        Args:
+            items: The items of this tuple.
+
+        Returns:
+            The plain immutable tuple created."""
         ...
     @abstractmethod
     def _CreateImmutableSortedTuple(self, items: ReadOnlyArray[TItem]|_Sequence[TItem]|Iterable[TItem], reversed: TCollection|None = None, order: ISortOrder|None = None) -> TCollection:
+        """
+        Creates an immutable sorted tuple of the type of this one.
+
+        Args:
+            items: The items of the tuple, already in the given order.
+            reversed: The reversed form of the tuple, or None to have the tuple create it once needed.
+            order: The order in which the items stand, or None for the ascending order.
+
+        Returns:
+            The immutable sorted tuple created."""
         ...
     
     @final

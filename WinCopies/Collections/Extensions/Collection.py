@@ -416,12 +416,13 @@ def TryRegisterMonitor[U](container: ITuple[U], collectionRegistries: ICollectio
         collectionRegistries: The registries to register, or None.
 
     Returns:
-        - None: collectionRegistries is None.
-        - False: container has no collection monitors.
-        - True: collectionRegistries is registered.
+        True if collectionRegistries was given to the collection monitors of container, False if it is None.
 
     Raises:
         InvalidOperationError: If collectionRegistries already received an activation object, as when they are registered already.
+
+    Remarks:
+        The collection monitors of a container that cannot change register nothing, and raise nothing.
     """
     return _TryRegister(container, collectionRegistries, lambda collectionMonitors: collectionMonitors.RegisterMonitor)
 def TryRegisterObject[U](container: ITuple[U], collectionRegistries: ICollectionRegistries|None) -> bool:
@@ -433,12 +434,13 @@ def TryRegisterObject[U](container: ITuple[U], collectionRegistries: ICollection
         collectionRegistries: The registries to register, or None.
 
     Returns:
-        - None: collectionRegistries is None.
-        - False: container has no collection monitors.
-        - True: collectionRegistries is registered.
+        True if collectionRegistries was given to the collection monitors of container, False if it is None.
 
     Raises:
         InvalidOperationError: If collectionRegistries already received an activation object, as when they are registered already.
+
+    Remarks:
+        The collection monitors of a container that cannot change register nothing, and raise nothing.
     """
     return _TryRegister(container, collectionRegistries, lambda collectionMonitors: collectionMonitors.RegisterObject)
 
@@ -750,7 +752,7 @@ class ManagedTupleBase[TItem, TRegistryProvider: ICollectionRegistryProviderAbst
     """
     Holds the registries and the view monitor of a tuple, and builds none for a tuple that is immutable at its construction.
 
-    Such a tuple has nothing to invalidate or revoke. It has no registries and no view monitor, TryGetCollectionMonitors returns None, its enumerators are not registered, and the tuples of the framework built on this class are then their own immutable view.
+    Such a tuple has nothing to invalidate or revoke. It has no view monitor, its registries and the monitors that GetCollectionMonitors returns are default ones, which all such tuples share and which register and invalidate nothing, and the tuples of the framework built on this class are then their own immutable view.
 
     The decision is made once, in the constructor of this class, through IsImmutable. A derived type whose mutability depends on its own state sets that state before calling the constructor of its base, or IsImmutable raises AttributeError. A tuple immutable at its construction must stay so for its whole lifetime, or an AsImmutable that relies on its view monitor, through GetImmutableView, raises NotSupportedError.
     """

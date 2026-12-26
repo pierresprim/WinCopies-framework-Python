@@ -35,9 +35,7 @@ class ICollectionSource(_ICollectionSource):
             collectionRegistries: The registries to register, or None.
 
         Returns:
-            - None: this source holds no collection of the framework, or collectionRegistries is None.
-            - False: the collection of the framework that this source holds has no collection monitors.
-            - True: collectionRegistries is registered."""
+            True if collectionRegistries was given to the collection monitors of the collection that this source holds, False if this source holds no collection of the framework, or if collectionRegistries is None."""
         ...
 
 class IStandaloneCollectionSource(ICollectionSource):

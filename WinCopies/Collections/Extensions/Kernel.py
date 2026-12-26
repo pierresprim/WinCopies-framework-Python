@@ -47,12 +47,16 @@ class ICollectionSource(IInterface):
         ...
 
 class ITupleBase[T](_ITuple[T]):
+    """The base of the tuples of this module, which gives their immutable view."""
+
     def __init__(self) -> None: super().__init__()
 
     @abstractmethod
     def AsImmutable(self) -> ITuple[T]:
         ...
 class ITuple[T](ITupleBase[T], ISequence[T], IReversableCountableEnumerable[T], IResumableCountableEnumerable[T], IReadOnlyLinkedCursorProvider[T], ICollectionSource, IStringable):
+    """A tuple that can be read, sliced, reversed and viewed, and that promises neither immutable copies nor collection monitors."""
+
     def __init__(self) -> None: super().__init__()
     
     @abstractmethod

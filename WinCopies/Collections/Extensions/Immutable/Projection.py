@@ -198,7 +198,7 @@ class ImmutableProjectionBase(ActivatableMonitor):
     """
     Keeps the immutable tuples that a collection returned, so that the next calls return the same tuples for as long as the collection does not change.
 
-    Each tuple is held weakly: once nobody holds it, the next call creates a new one. The collection registers this monitor among its collection monitors when it creates it, if it has some, so that every write they see empties it. A collection without collection monitors does not change, and this monitor is never emptied.
+    Each tuple is held weakly: once nobody holds it, the next call creates a new one. The collection registers this monitor among its collection monitors when it creates it, so that every write they see empties it. The collection monitors of a collection that cannot change register nothing, and this monitor is then never emptied.
 
     A derived class keeps one form of immutable tuple, as ImmutableProjection and ImmutableEquatableProjection do, or the plain form and another, as ImmutableEquatableProjections and ImmutableSortedProjections do.
     """
@@ -454,7 +454,7 @@ class IImmutableProjectionProviderBase[T: IActivatableMonitor](ICollectionMonito
     @final
     def _CreateImmutableProjection(self) -> T:
         """
-        Creates the monitor that keeps the immutable tuples of this collection, through _CreateImmutableProjectionOverride, registers it weakly among the collection monitors of this collection, if it has some, then stores it through _SetImmutableProjection.
+        Creates the monitor that keeps the immutable tuples of this collection, through _CreateImmutableProjectionOverride, registers it weakly among the collection monitors of this collection, then stores it through _SetImmutableProjection.
 
         _GetImmutableProjection calls it once. The monitor is stored only once it is registered, so that a registration that fails stores nothing.
 

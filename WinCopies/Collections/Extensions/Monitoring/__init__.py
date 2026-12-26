@@ -8,10 +8,13 @@ from WinCopies.Typing.Generic import GenericConstraint, IGenericConstraintImplem
 from WinCopies.Typing.Protocols import SupportsEqualityAndRichComparison
 
 class ICollectionMonitors[T](_ICollectionMonitors):
+    """The collection monitors of a collection, with the monitor that creates its revocable views, of type T."""
+
     def __init__(self) -> None: super().__init__()
     
     @abstractmethod
     def GetRevocableViewMonitor(self) -> T:
+        """Returns the monitor that creates the revocable views of the collection."""
         ...
 
 class ICollectionViewMonitor[T](IInterface):
@@ -53,8 +56,7 @@ class ICollectionMonitorsProvider[T](IInterface):
         Returns the collection monitors that the writes of this collection invalidate: its own, or those of the collection that it reads, for a collection that has none of its own, such as a selection tuple.
 
         Returns:
-            - The collection monitors.
-            - None: this collection has no collection monitors, as a tuple that is immutable at its construction."""
+            The collection monitors. Those of a collection that cannot change register and invalidate nothing."""
         ...
 
 class GenericCollectionViewMonitor[TContainer, TInterface](GenericConstraint[TContainer, TInterface]):

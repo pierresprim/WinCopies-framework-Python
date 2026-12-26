@@ -427,23 +427,51 @@ class IReadOnlyCountableIndexableList[T](IReadOnlyCountableIndexable[T], IReadOn
         ...
 
 class IMutabilityInfo(IInterface):
+    """Tells how an object can be changed, and how what it reads can."""
+
     def __init__(self) -> None: super().__init__()
     
     @abstractmethod
     def GetMutability(self) -> Mutability:
+        """
+        Returns how this object can be changed through its own members.
+
+        Returns:
+            The mutability of this object."""
         ...
 
     @abstractmethod
     def TryGetSourceMutability(self) -> Mutability|None:
+        """
+        Returns how what this object reads can be changed.
+
+        Returns:
+            - The mutability of what this object reads.
+            - None: what this object reads cannot change, or changes only through this object, whose own mutability then applies.
+
+        Remarks:
+            IsImmutable relies on the source mutability alone. An object that can change by itself, whatever it reads, never returns ReadOnly."""
         ...
     @final
     def GetSourceMutability(self) -> Mutability:
+        """
+        Returns how what this object reads can be changed, or how this object can be if TryGetSourceMutability returns None.
+
+        Returns:
+            The source mutability of this object, or its own.
+        """
         result: Mutability|None = self.TryGetSourceMutability()
 
         return self.GetMutability() if result is None else result
     
     @final
     def IsImmutable(self) -> bool:
+        """
+        Tells whether nothing can change what this object reads.
+
+        Returns:
+            True if the mutability that GetSourceMutability returns is ReadOnly, False otherwise.
+        """
         return self.GetSourceMutability() == Mutability.ReadOnly
 
 class ITuple[T](IMutabilityInfo, IReadOnlyCountableIndexableList[T]):
