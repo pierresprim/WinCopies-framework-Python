@@ -24,15 +24,13 @@ import WinCopies.Collections.Abstraction.Collection as AbstractionCollection
 import WinCopies.Collections.Abstraction.Mapping.Extensions as MappingExtensions
 import WinCopies.Collections.Abstraction.Source as AbstractionSource
 import WinCopies.Collections.Extensions.Collection as ExtensionsCollection
-import WinCopies.Collections.Extensions.Core as ExtensionsCore
 import WinCopies.Collections.Extensions.Immutable as Immutable
 import WinCopies.Collections.Extensions.Immutable.Projection as ImmutableProjection
-import WinCopies.Collections.Extensions.Monitoring.View.Core as MonitoringCore
 import WinCopies.Collections.Util as Util
 import WinCopies.Typing.Weak as TypingWeak
 
 from WinCopies.Collections import ReadOnlyArray
-from WinCopies.Collections.Abstraction.Collection import Tuple, EquatableTuple, Array, List, SortedList, SizedArray, CreateTuple, CreateEquatableTuple, CreateHashableTuple, CreateArray, CreateArrayList, CreateList, MakeList, MakeArray, MakeSizedList, CreateSizedList, TryCreateSizedList, CreateSortedList
+from WinCopies.Collections.Abstraction.Collection import Tuple, EquatableTuple, Array, List, SortedList, SizedArray, CreateTuple, CreateEquatableTuple, CreateHashableTuple, GetTuple, GetEquatableTuple, CreateArray, CreateArrayList, CreateList, MakeList, MakeArray, MakeSizedList, CreateSizedList, TryCreateSizedList, CreateSortedList
 from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateOrderedSet
 from WinCopies.Collections.Abstraction.Selection import Converters
 from WinCopies.Collections.Abstraction.Selection.Collection import Tuple as SelectionTuple, EquatableTuple as SelectionEquatableTuple, HashableTuple as SelectionHashableTuple, Array as SelectionArray, List as SelectionList
@@ -43,7 +41,6 @@ from WinCopies.Collections.Extensions.Collection import _ReversedTuple, _Reverse
 from WinCopies.Collections.Extensions.Core import (ITuple, IList, ISortedTuple,
                                                    _ImmutableTuple, _ImmutableEquatableTuple, _ImmutableSortedTuple, #pyright: ignore[reportPrivateUsage]
                                                    ImmutableTuple, CreateImmutableTuple, CreateImmutableEquatableTuple)
-from WinCopies.Collections.Extensions.Kernel import ISortedTuple as _ISortedTuple
 from WinCopies.Collections.Iteration import Select
 from WinCopies.Collections.ObjectModel.Collection import ObservableCollection
 from WinCopies.Collections.Range import SetValues
@@ -403,7 +400,7 @@ _VALUES: range = range(-1, 6)
 
 type _Immutable = tuple[str, Any, ReadOnlyArray[int], bool|None]
 
-def _sorted(items: ReadOnlyArray[int]) -> _ISortedTuple[int]:
+def _sorted(items: ReadOnlyArray[int]) -> ISortedTuple[int]:
     return CreateSortedList(items).ToImmutableSorted()
 
 def _immutableTuples() -> Iterator[_Immutable]:
@@ -880,7 +877,8 @@ class _Window(MutableSequence[int]):
 def _trackingAnswers() -> Iterator[tuple[str, Function[Any], bool, Mutability|None]]:
     """Every way to build a collection of the abstraction, with the answers that it must give: whether it is tracked,
     and its source mutability. Each outer collection reads each inner sequence; a collection of the framework is passed
-    through AsSequence or AsMutableSequence, as typed code passes it."""
+    through AsSequence or AsMutableSequence, as typed code passes it. An immutable tuple, which is a sequence for the
+    checkers, is also passed as it is: through AsSequence, it gives the Python tuple that it holds."""
 
     inners: ReadOnlyArray[tuple[str, Function[Any], tuple[bool, Mutability|None], tuple[bool, Mutability|None]]] = (
         ("a tuple", lambda: (0, 1, 2), (True, None), (True, None)),
@@ -891,7 +889,10 @@ def _trackingAnswers() -> Iterator[tuple[str, Function[Any], bool, Mutability|No
         ("an untracked list", lambda: CreateList([0, 1, 2]).AsMutableSequence(), (False, Mutability.Mutable), (False, Mutability.Mutable)),
         ("a sized list", lambda: MakeSizedList(0, 1, 2).AsMutableSequence(), (True, Mutability.FixedSize), (True, Mutability.FixedSize)),
         ("an array", lambda: MakeArray(0, 1, 2).AsSequence(), (True, Mutability.FixedSize), (True, None)),
-        ("an immutable tuple", lambda: MakeList(0, 1, 2).ToImmutable().AsSequence(), (True, None), (True, None)))
+        ("the Python tuple of an immutable tuple", lambda: MakeList(0, 1, 2).ToImmutable().AsSequence(), (True, None), (True, None)),
+        ("an immutable tuple", lambda: MakeList(0, 1, 2).ToImmutable(), (True, Mutability.ReadOnly), (True, None)),
+        ("an immutable equatable tuple", lambda: CreateImmutableEquatableTuple((0, 1, 2)), (True, Mutability.ReadOnly), (True, None)),
+        ("an immutable sorted tuple", lambda: _sorted((0, 1, 2)), (True, Mutability.ReadOnly), (True, None)))
     outers: ReadOnlyArray[tuple[str, Callable[[Any], Any], bool]] = (
         ("Tuple", lambda items: Tuple[int](items), True),
         ("EquatableTuple", lambda items: EquatableTuple[int](items), True),
@@ -1012,6 +1013,28 @@ class TestToImmutableCopiesWhatTheCollectionReads(unittest.TestCase):
         items: ReadOnlyArray[int] = (0, 1, 2)
 
         self.assertIs(CreateTuple(items).ToImmutable().AsSequence(), items)
+
+    def test_an_immutable_tuple_is_read_as_a_collection_of_the_framework(self) -> None:
+        """An immutable tuple is a tuple of the framework: GetTuple and GetEquatableTuple give it back, and a tuple that
+        reads it is immutable, is its own immutable view, and gives its immutable copy. The first version of the
+        diff of c16b5eb2 had taken the interfaces of Core away from the immutable tuples: GetTuple built a tuple over
+        them, and a tuple that read one was untracked and copied it at each call, which no bench told."""
+
+        equatable: Any = CreateImmutableEquatableTuple((0, 1, 2))
+
+        self.assertIs(GetEquatableTuple(equatable), equatable)
+
+        for name, immutable in (("ImmutableTuple", CreateImmutableTuple((0, 1, 2))), ("ImmutableEquatableTuple", equatable), ("ImmutableSortedTuple", _sorted((0, 1, 2)))):
+            with self.subTest(carrier = name):
+                items: Any = immutable
+
+                self.assertIs(GetTuple(items), items)
+
+                reader: ITuple[int] = Tuple[int](items)
+
+                self.assertTrue(reader.IsImmutable())
+                self.assertIs(reader.AsImmutable(), reader)
+                self.assertIs(reader.ToImmutable(), items.ToImmutable())
 
     def test_a_projection_is_given_back_until_its_collection_changes(self) -> None:
         """A collection keeps the immutable copy that it returned, and gives it back for as long as it does not change
@@ -1508,17 +1531,18 @@ class TestTheseBenchesCanFail(unittest.TestCase):
 
     def test_the_benches_fall_when_a_reversed_tuple_over_an_immutable_source_asks_a_view_monitor(self) -> None:
         """As the reversed sorted tuple did until 23c49c86: a view monitor, whatever the source. Over an
-        immutable source, the monitor gives the immutable copy of the tuple."""
+        immutable source, the monitor gave the immutable copy of the tuple. Since c16b5eb2, it would give
+        the tuple itself, through the default monitors of the source, so that the copy is rebuilt."""
 
-        def viewOf(monitor: Any) -> Callable[[Any], Any]:
-            def asImmutable(self: Any) -> Any: return monitor(self).GetImmutableView()
+        def copyOf(method: str) -> Callable[[Any], Any]:
+            def asImmutable(self: Any) -> Any: return getattr(self, method)()
 
             return asImmutable
 
         self.__assertFalls(TestReversedView, ("test_a_reversed_tuple_over_an_immutable_source_is_its_own_immutable_view",),
-                           *(mock.patch.object(kind, "AsImmutable", viewOf(monitor)) for kind, monitor in ((_ReversedTuple, MonitoringCore.CollectionViewMonitor),
-                                                                                                            (_ReversedEquatableTuple, MonitoringCore.EquatableCollectionViewMonitor),
-                                                                                                            (_ReversedSortedTuple, MonitoringCore.SortedCollectionViewMonitor))))
+                           *(mock.patch.object(kind, "AsImmutable", copyOf(method)) for kind, method in ((_ReversedTuple, "ToImmutable"),
+                                                                                                          (_ReversedEquatableTuple, "ToImmutableEquatable"),
+                                                                                                          (_ReversedSortedTuple, "ToImmutableSorted"))))
 
     def test_the_benches_fall_when_the_immutable_view_of_a_reversed_sorted_tuple_is_that_of_its_source(self) -> None:
         """As until f91a553e, where _ReversedSortedTuple built its view monitor on its source."""
@@ -1539,7 +1563,7 @@ class TestTheseBenchesCanFail(unittest.TestCase):
 
         def findLastIndex(items: Any, item: Any, predicate: Any) -> int: return next((index for index, current in enumerate(reversed(items)) if (Compare if predicate is None else predicate)(current, item)), -1)
 
-        self.__assertFalls(TestAnImmutableTupleReadsLikeAPythonTuple, ("test_a_search_answers_the_index_that_GetAt_reads",), mock.patch.object(ExtensionsCore, "FindLastIndex", findLastIndex))
+        self.__assertFalls(TestAnImmutableTupleReadsLikeAPythonTuple, ("test_a_search_answers_the_index_that_GetAt_reads",), mock.patch.object(Immutable, "FindLastIndex", findLastIndex))
 
     def test_the_benches_fall_when_ToImmutable_builds_a_new_tuple_at_each_call(self) -> None:
         def toImmutable(self: Any) -> Any: return CreateImmutableTuple(self.AsSequence())
@@ -1574,7 +1598,7 @@ class TestTheseBenchesCanFail(unittest.TestCase):
 
             def update(function: Any) -> None: setattr(self, "_ImmutableTupleBase__reversed", function)
 
-            update(getattr(ExtensionsCore, "_ImmutableTupleUpdater")(lambda: self._ToReversed(CreatePyTuple(items)[::-1]), update))
+            update(getattr(Immutable, "_ImmutableTupleUpdater")(lambda: self._ToReversed(CreatePyTuple(items)[::-1]), update))
 
         self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_the_reversed_form_and_the_plain_copy_of_a_copy_keep_its_items",), mock.patch.object(Immutable.ImmutableTupleBase, "__init__", rebuilt))
 
@@ -1582,6 +1606,15 @@ class TestTheseBenchesCanFail(unittest.TestCase):
         def toImmutable(self: Any) -> Any: return CreateImmutableTuple(CreatePyTuple(CreatePyList(self.AsSequence())))
 
         self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_tuple_over_a_python_tuple_shares_it",), mock.patch.object(Tuple, "ToImmutable", toImmutable))
+
+    def test_the_bench_of_the_immutable_tuples_read_falls_when_they_are_not_tuples_of_the_framework(self) -> None:
+        """As in the first version of the diff of c16b5eb2: the tests of GetTuple, of GetEquatableTuple and of the tuple
+        sources are rebuilt on interfaces that the immutable tuples do not implement."""
+
+        class Other: pass
+
+        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_an_immutable_tuple_is_read_as_a_collection_of_the_framework",),
+                           mock.patch.object(AbstractionSource, "ITuple", Other), mock.patch.object(AbstractionCollection, "ITuple", Other), mock.patch.object(AbstractionCollection, "IEquatableTuple", Other))
 
     def test_the_benches_fall_when_the_copy_of_a_reversed_form_reads_its_source(self) -> None:
         def toImmutable(self: Any) -> Any: return CreateImmutableTuple(CreatePyTuple(self.AsReversed()))

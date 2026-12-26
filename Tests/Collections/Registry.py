@@ -41,6 +41,7 @@ from unittest import mock
 import WinCopies.Collections.Abstract.Mapping as AbstractMapping
 import WinCopies.Collections.Extensions.Util as CollectionUtil
 
+from WinCopies import Abstract
 from WinCopies.Collections import ReadOnlyArray
 from WinCopies.Collections.Abstract.Collection import (Tuple as ConvertingTuple, EquatableTuple as ConvertingEquatableTuple, HashableTuple as ConvertingHashableTuple,
                                                        List as ConvertingList)
@@ -58,18 +59,21 @@ from WinCopies.Collections.Circular import (IRotatableTuple, CircularList, Circu
                                             RotatableAbstract, RotatableTuple, RotatableEquatableTuple, RotatableList)
 from WinCopies.Collections.Core import Mutability, ICountable, ICollection, IWriteOnlyIndexable, ITuple, IArray, IList, ISortedList
 from WinCopies.Collections.Enumeration import IterationResult
-from WinCopies.Collections.Enumeration.Core import IEnumerator
+from WinCopies.Collections.Enumeration.Core import IEnumerator, AsIterator
 from WinCopies.Collections.Extensions import IDefaultMutableSequence
 from WinCopies.Collections.Extensions.Core import (ITupleBase,
                                                    ITuple as _ITuple, ISortedTuple, IEquatableTuple, IHashableTuple,
                                                    IList as _IList, ISizedList,
-                                                   CreateImmutableTuple)
-from WinCopies.Collections.Extensions.Kernel import ITuple as _IKernelTuple
+                                                   ICollectionMonitors,
+                                                   CreateImmutableTuple,
+                                                   _GetCollectionMonitors) #pyright: ignore[reportPrivateUsage]
+from WinCopies.Collections.Extensions.Kernel import ITuple as _IKernelTuple, IList as _IKernelList
 from WinCopies.Collections.Extensions.Mapping import IOrderedSet
 from WinCopies.Collections.Extensions.Revocable import RevocableViewRegistry
 from WinCopies.Collections.Linked.Singly import IReadOnlyCountableEnumerableList
 from WinCopies.Collections.Loop import DoForEachItem
 from WinCopies.Collections.ObjectModel.Collection import IObservableCollection, ObservableCollection
+from WinCopies.Collections.Registry import IActivationObject, IActivatableMonitor
 from WinCopies.IO.Stream import IMemoryTextStream, MemoryTextStream
 from WinCopies.Typing import InvalidOperationError, NotSupportedError
 from WinCopies.Typing.Delegate import Method, Function, Converter, Selector, IFunction, StructBase
@@ -1095,10 +1099,11 @@ class TestImmutableViewTyping(unittest.TestCase):
     def test_a_subject_is_its_own_immutable_view_exactly_when_it_is_immutable(self) -> None:
         """A subject that nothing can change has nothing to revoke. Since 6773f581, a tuple that is
         immutable at its construction builds neither registries nor a view monitor: it is its own
-        immutable view, has no collection monitors and allocates no view, while a subject that can
-        change keeps all three (Immuabilité 6.6 §1). Until then, the direct equatable tuples and the
-        circular tuples over an immutable source allocated a view, and every immutable subject but
-        the immutable tuples had collection monitors."""
+        immutable view, gives the default collection monitors, in place of None since c16b5eb2, and
+        allocates no view, while a subject that can change has monitors of its own, or those of what
+        it reads (Immuabilité 6.6 §1). Until 6773f581, the direct equatable tuples and the circular
+        tuples over an immutable source allocated a view, and every immutable subject but the
+        immutable tuples had built its collection monitors."""
 
         for case in _immutabilitySubjects():
             with self.subTest(type = case.GetName()):
@@ -1106,8 +1111,34 @@ class TestImmutableViewTyping(unittest.TestCase):
                 immutable: bool = subject.IsImmutable()
 
                 self.assertEqual(subject.AsImmutable() is subject, immutable)
-                self.assertEqual(subject.GetCollectionMonitors() is None, immutable)
+                self.assertEqual(subject.GetCollectionMonitors() is _GetCollectionMonitors(), immutable)
                 self.assertEqual(_allocatesAView(case.Create()), not immutable)
+
+    def test_the_collection_monitors_of_an_immutable_subject_do_nothing(self) -> None:
+        """An immutable subject gives default collection monitors (c16b5eb2): a monitor registered in them
+        receives no activation object, and its registration is removed without effect; the subject is its
+        own view there, and an enumerator that they create reads its items."""
+
+        count: int = 0
+
+        for case in _immutabilitySubjects():
+            subject: _ITuple[Any] = case.Create()
+
+            if not subject.IsImmutable(): continue
+
+            count += 1
+
+            with self.subTest(type = case.GetName()):
+                monitors: ICollectionMonitors = subject.GetCollectionMonitors()
+                monitor: _Registered = _Registered()
+
+                monitors.RegisterMonitor(monitor).Remove()
+
+                self.assertFalse(monitor.WasActivable(), "the monitors of an immutable subject registered a monitor")
+                self.assertIs(monitors.GetRevocableViewMonitor().CreateRevocableView(subject), subject)
+                self.assertEqual(tuple(AsIterator(monitors.GetEnumeratorMonitor().CreateEnumerator(subject))), tuple(subject.AsIterable()))
+
+        self.assertGreater(count, 0)
 
     def test_a_subject_that_rotates_is_not_immutable(self) -> None:
         """D-116: the circular tuples said they were immutable while SetStart rotated them. The benches
@@ -1181,6 +1212,21 @@ def _immutabilitySubjects() -> ReadOnlyArray[_CaseBase]:
     def reversedForm(case: _CaseBase) -> _CaseBase: return _Case(f"{case.GetName()}.AsReversed()", lambda: case.Create().AsReversed())
 
     return (*cases, *(reversedForm(case) for case in cases))
+
+class _Registered(Abstract, IActivatableMonitor):
+    """A monitor that records whether it received an activation object, as a monitor does at its registration."""
+
+    def __init__(self) -> None:
+        super().__init__()
+
+        self.__activable: bool = False
+
+    def _SetActivationObject(self, activationObject: IActivationObject) -> None: self.__activable = True
+
+    def WasActivable(self) -> bool: return self.__activable
+
+    def IsActive(self) -> bool: return False
+    def InvalidateObjects(self) -> None: pass
 
 def _immutableViewSubjects() -> ReadOnlyArray[_CaseBase]:
     """Every case of the harness, plus the ordered set's tuple.
@@ -3138,17 +3184,18 @@ class TestHarnessNonVacuity(unittest.TestCase):
         def rebuilt(self: Any) -> None:
             construct(self)
 
-            setattr(self, "_ManagedTupleBase__registryProvider", self._CreateRegistryProvider())
+            setattr(self, "_ManagedTupleBase__registryProvider", getattr(collection, "_RegistryProvider")(self._CreateRegistryProvider()))
 
-        name: str = "test_a_subject_is_its_own_immutable_view_exactly_when_it_is_immutable"
-        bench: ReadOnlyArray[tuple[type[unittest.TestCase], str]] = ((TestImmutableViewTyping, name),)
+        for name in ("test_a_subject_is_its_own_immutable_view_exactly_when_it_is_immutable", "test_the_collection_monitors_of_an_immutable_subject_do_nothing"):
+            with self.subTest(bench = name):
+                bench: ReadOnlyArray[tuple[type[unittest.TestCase], str]] = ((TestImmutableViewTyping, name),)
 
-        self.assertEqual(_fallen(_runBenches(bench)), 0, f"{name} is expected to pass on the intact tree")
+                self.assertEqual(_fallen(_runBenches(bench)), 0, f"{name} is expected to pass on the intact tree")
 
-        with mock.patch.object(collection.ManagedTupleBase, "__init__", rebuilt): broken: unittest.TestResult = _runBenches(bench)
+                with mock.patch.object(collection.ManagedTupleBase, "__init__", rebuilt): broken: unittest.TestResult = _runBenches(bench)
 
-        self.assertEqual(len(broken.errors), 0, f"{name} raised on the rebuilt defect")
-        self.assertTrue(_fellIn(broken, name), f"{name} did not fall on the rebuilt defect")
+                self.assertEqual(len(broken.errors), 0, f"{name} raised on the rebuilt defect")
+                self.assertTrue(_fellIn(broken, name), f"{name} did not fall on the rebuilt defect")
 
     def test_the_rotation_bench_falls_when_a_rotatable_type_reads_its_source_alone(self) -> None:
         """As at 74b1c87: a circular tuple answered the source mutability of its container, and said it was
@@ -3248,9 +3295,9 @@ class TestHarnessNonVacuity(unittest.TestCase):
         import WinCopies.Collections.Abstraction.Source as source
 
         def register(container: Any, collectionRegistries: Any) -> None:
-            monitors: Any = container.TryGetCollectionMonitors()
+            monitors: Any = container.GetCollectionMonitors()
 
-            if monitors is not None and collectionRegistries is not None: monitors._GetRegistries().RegisterObject(collectionRegistries)
+            if collectionRegistries is not None: monitors._GetRegistries().RegisterObject(collectionRegistries)
         def strongly(self: Any, collectionRegistries: Any) -> None: register(self.GetCollection(), collectionRegistries)
 
         name: str = "test_its_registries_do_not_outlive_it"
@@ -3353,7 +3400,7 @@ class TestASpanIsValidatedBeforeItIsWritten(unittest.TestCase):
         # is one of identity against the declaration itself, and the attribute route would
         # both reach through a generic whose parameter is unbound here and count as a
         # protected access from outside.
-        declared: Any = _IList.__dict__["CanSetRange"]
+        declared: Any = _IKernelList.__dict__["CanSetRange"]
 
         for case in _spanSubjects():
             with self.subTest(type = case.GetName()):
