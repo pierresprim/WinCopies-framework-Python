@@ -10,18 +10,19 @@ from WinCopies.Collections.Abstraction.Mapping import Set
 from WinCopies.Collections.Core import Mutability, IDefaultWriteOnlyIndexable
 from WinCopies.Collections.Core.Buffering import IReadOnlyLinkedCursorProvider, ILinkedCursorProvider
 from WinCopies.Collections.Core.Buffering.Collection import IReadOnlyCursorProvider, ICursorProvider
-from WinCopies.Collections.Core.Enumeration import TupleEnumerator, ResumableTupleEnumerator
 from WinCopies.Collections.Enumeration import GetIterationContext
 from WinCopies.Collections.Enumeration.Buffering import BuildIterable
 from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumerator, CountableEnumerable
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
-from WinCopies.Collections.Extensions.Collection import IImmutableEquatableProjectionProvider, IImmutableEquatableProjection, MutableList, CollectionAbstract
-from WinCopies.Collections.Extensions.Core import (ICollectionMonitors, IEquatableCollectionViewMonitor,
+from WinCopies.Collections.Extensions.Collection import MutableList, CollectionAbstract
+from WinCopies.Collections.Extensions.Core import (ICollectionMonitors,
                                                    ITuple, IEquatableTuple, IArray, IList,
-                                                   EquatableCollectionViewMonitor,
-                                                   ImmutableTuple, ImmutableEquatableTuple,
-                                                   SequenceAbstract)
+                                                   SequenceAbstract,
+                                                   ImmutableTuple, ImmutableEquatableTuple)
+from WinCopies.Collections.Extensions.Immutable.Projection import IImmutableEquatableProjectionProvider, IImmutableEquatableProjection
 from WinCopies.Collections.Extensions.Mapping import IReadOnlyOrderedSet, IReadOnlyKeyedSet, ISet, IOrderedSet, IKeyedSet
+from WinCopies.Collections.Extensions.Monitoring.Core import IEquatableCollectionViewMonitor
+from WinCopies.Collections.Extensions.Monitoring.View.Core import EquatableCollectionViewMonitor
 from WinCopies.Collections.Extensions.Util import GetViewString
 from WinCopies.Collections.Iteration import Select
 from WinCopies.Collections.Linked.Singly import ICountableEnumerableQueue, CreateCountableEnumerableQueue
@@ -141,7 +142,7 @@ class _OrderedSetList[T: HashableProtocol](Abstract, MutableList[T], CollectionA
     def TryGetEnumerator(self) -> IEnumerator[T]|None: return self.__list.TryGetEnumerator()
     def TryGetResumableEnumerator(self) -> IResumableEnumerator[T]|None: return self.__list.TryGetResumableEnumerator()
     
-    def TryGetCollectionMonitors(self) -> ICollectionMonitors|None: return self.__list.TryGetCollectionMonitors()
+    def GetCollectionMonitors(self) -> ICollectionMonitors: return self.__list.GetCollectionMonitors()
     
     def Clear(self) -> None: self.__items.Clear()
     
@@ -225,7 +226,7 @@ class _ReadOnlyOrderedSetTupleBase[TItem: HashableProtocol, TCollection](Sequenc
             case _: return False
     
     @final
-    def TryGetCollectionMonitors(self) -> ICollectionMonitors|None: return self._GetInnerContainer().TryGetCollectionMonitors()
+    def GetCollectionMonitors(self) -> ICollectionMonitors: return self._GetInnerContainer().GetCollectionMonitors()
 
     @final
     def AsReadOnly(self) -> IEquatableTuple[TItem]: return self
@@ -250,14 +251,8 @@ class _ReadOnlyOrderedSetReversedTuple[T: HashableProtocol](_ReadOnlyOrderedSetT
     
     def TryGetValue(self, key: int) -> INullable[T]: return self._GetContainer().TryGetValue(self.ReverseIndex(key))
     
-    def TryGetEnumerator(self) -> IEnumerator[T]:
-        collectionMonitors: ICollectionMonitors|None = self.TryGetCollectionMonitors()
-
-        return TupleEnumerator[T](self) if collectionMonitors is None else collectionMonitors.GetEnumeratorMonitor().CreateEnumerator(self)
-    def TryGetResumableEnumerator(self) -> IResumableEnumerator[T]:
-        collectionMonitors: ICollectionMonitors|None = self.TryGetCollectionMonitors()
-
-        return ResumableTupleEnumerator[T](self) if collectionMonitors is None else collectionMonitors.GetEnumeratorMonitor().CreateResumableEnumerator(self)
+    def TryGetEnumerator(self) -> IEnumerator[T]: return self.GetCollectionMonitors().GetEnumeratorMonitor().CreateEnumerator(self)
+    def TryGetResumableEnumerator(self) -> IResumableEnumerator[T]: return self.GetCollectionMonitors().GetEnumeratorMonitor().CreateResumableEnumerator(self)
     
     def SliceAt(self, key: slice) -> IEquatableTuple[T]: return _ReadOnlyOrderedSetTuple(self._GetContainer().SliceAt(self.ReverseKey(key)))
     

@@ -12,10 +12,7 @@ from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumer
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
 from WinCopies.Collections.Extensions import MutableSequence
 from WinCopies.Collections.Extensions.Collection import KeyableBase, CollectionAbstract
-from WinCopies.Collections.Extensions.Core import (ICollectionMonitors,
-                                                   ITuple, IArray, IList,
-                                                   ImmutableTuple,
-                                                   SequenceAbstract)
+from WinCopies.Collections.Extensions.Core import ICollectionMonitors, ITuple, IArray, IList, SequenceAbstract, ImmutableTuple
 from WinCopies.Collections.Extensions.Util import GetViewString
 from WinCopies.Collections.Generation import IRemovable
 from WinCopies.Collections.Range import SetItems, RemoveItems
@@ -122,7 +119,7 @@ class CollectionBase[TItem, TList](CollectionAbstractor[TItem], ICursorProvider[
     def TryGetSourceMutability(self) -> Mutability: return self._GetInnerContainer().GetSourceMutability()
 
     @final
-    def TryGetCollectionMonitors(self) -> ICollectionMonitors|None: return self._GetInnerContainer().TryGetCollectionMonitors()
+    def GetCollectionMonitors(self) -> ICollectionMonitors: return self._GetInnerContainer().GetCollectionMonitors()
     
     @final
     def GetCount(self) -> int: return self._GetInnerContainer().GetCount()
@@ -436,7 +433,7 @@ class _ReadOnlyObservableCollectionBase[TItem, TList](SequenceAbstract[TItem], I
     def TryGetResumableEnumerator(self) -> IResumableEnumerator[TItem]|None: return self._GetInnerContainer().TryGetResumableEnumerator()
     
     @final
-    def TryGetCollectionMonitors(self) -> ICollectionMonitors|None: return self._GetInnerContainer().TryGetCollectionMonitors()
+    def GetCollectionMonitors(self) -> ICollectionMonitors: return self._GetInnerContainer().GetCollectionMonitors()
 
     @final
     def AsImmutable(self) -> ITuple[TItem]: return self._GetInnerContainer().AsImmutable()

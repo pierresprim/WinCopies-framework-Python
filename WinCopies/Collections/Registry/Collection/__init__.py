@@ -106,8 +106,6 @@ class IManagedCollectionBase(IManagedEnumerableBase, IViewProvider):
 
     @final
     def _InvalidateViews(self) -> None: self._GetCollectionRegistries().InvalidateObjects()
-class IManagedTuple[T: ICollectionRegistries](IManagedCollectionAbstract, ICollection[T]):
-    def __init__(self) -> None: super().__init__()
 class IManagedCollection[T: ICollectionRegistries](IManagedCollectionBase, IManagedEnumerable[T], ICollection[T]):
     def __init__(self) -> None: super().__init__()
 

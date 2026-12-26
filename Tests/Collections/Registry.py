@@ -64,6 +64,7 @@ from WinCopies.Collections.Extensions.Core import (ITupleBase,
                                                    ITuple as _ITuple, ISortedTuple, IEquatableTuple, IHashableTuple,
                                                    IList as _IList, ISizedList,
                                                    CreateImmutableTuple)
+from WinCopies.Collections.Extensions.Kernel import ITuple as _IKernelTuple
 from WinCopies.Collections.Extensions.Mapping import IOrderedSet
 from WinCopies.Collections.Extensions.Revocable import RevocableViewRegistry
 from WinCopies.Collections.Linked.Singly import IReadOnlyCountableEnumerableList
@@ -610,7 +611,7 @@ class TestRootRegistration(unittest.TestCase):
         items: IObservableCollection[int] = ObservableCollection[int](source)
         view: ITuple[int] = items.AsImmutable()
 
-        self.assertIs(items.TryGetCollectionMonitors(), source.TryGetCollectionMonitors())
+        self.assertIs(items.GetCollectionMonitors(), source.GetCollectionMonitors())
 
         source.Add(9)
 
@@ -1105,7 +1106,7 @@ class TestImmutableViewTyping(unittest.TestCase):
                 immutable: bool = subject.IsImmutable()
 
                 self.assertEqual(subject.AsImmutable() is subject, immutable)
-                self.assertEqual(subject.TryGetCollectionMonitors() is None, immutable)
+                self.assertEqual(subject.GetCollectionMonitors() is None, immutable)
                 self.assertEqual(_allocatesAView(case.Create()), not immutable)
 
     def test_a_subject_that_rotates_is_not_immutable(self) -> None:
@@ -1994,7 +1995,7 @@ class _Keyed:
     def __eq__(self, other: object) -> bool: return isinstance(other, _Keyed) and self.__key == other.GetKey()
     def __hash__(self) -> int: return hash(self.__key)
 
-def _labels(items: _ITuple[_Keyed]) -> ReadOnlyArray[str]: return tuple(item.GetLabel() for item in items.AsIterable())
+def _labels(items: _IKernelTuple[_Keyed]) -> ReadOnlyArray[str]: return tuple(item.GetLabel() for item in items.AsIterable())
 
 class TestSliceConformance(unittest.TestCase):
     """SliceAt translates indices, and the reference for that translation is Python itself.
@@ -2480,19 +2481,19 @@ class TestSelectionStratum(unittest.TestCase):
         source: _IList[int] = _source()
         items: _IList[str] = SelectionList[int, str](source, Converters[int, str](str, int))
 
-        self.assertIs(items.TryGetCollectionMonitors(), source.TryGetCollectionMonitors())
+        self.assertIs(items.GetCollectionMonitors(), source.GetCollectionMonitors())
 
     def test_selection_equatable_tuple_routes_to_its_source_registry(self) -> None:
         source: IEquatableTuple[int] = _equatableSource()
         items: IEquatableTuple[str] = SelectionEquatableTuple[int, str](source, str)
 
-        self.assertIs(items.TryGetCollectionMonitors(), source.TryGetCollectionMonitors())
+        self.assertIs(items.GetCollectionMonitors(), source.GetCollectionMonitors())
 
     def test_selection_hashable_tuple_routes_to_its_source_registry(self) -> None:
         source: IHashableTuple[int] = _hashableSource()
         items: IHashableTuple[str] = SelectionHashableTuple[int, str](source, str)
 
-        self.assertIs(items.TryGetCollectionMonitors(), source.TryGetCollectionMonitors())
+        self.assertIs(items.GetCollectionMonitors(), source.GetCollectionMonitors())
 
     def test_an_incompatible_source_is_materialised_and_becomes_the_source(self) -> None:
         """The other road, stated positively — it used to sit here as a skip.
@@ -2537,7 +2538,7 @@ class TestSelectionStratum(unittest.TestCase):
         source: IEquatableTuple[int] = items.AsTuple()
         converted: IEquatableTuple[str] = SelectionEquatableTuple[int, str](source, str)
 
-        self.assertIs(converted.TryGetCollectionMonitors(), source.TryGetCollectionMonitors())
+        self.assertIs(converted.GetCollectionMonitors(), source.GetCollectionMonitors())
 
         view: ITuple[str] = cast(_ITuple[str], converted).AsImmutable()
 
@@ -2665,7 +2666,7 @@ class TestConversionStratum(unittest.TestCase):
 
         source: _IList[int] = _source()
 
-        self.assertIs(_ConvertingTuple(cast(Any, source)).TryGetCollectionMonitors(), source.TryGetCollectionMonitors())
+        self.assertIs(_ConvertingTuple(cast(Any, source)).GetCollectionMonitors(), source.GetCollectionMonitors())
 
     def test_the_converting_list_routes_to_the_registry_of_its_source(self) -> None:
         """Where D-8 actually lived, and where it was fixed.
@@ -2679,7 +2680,7 @@ class TestConversionStratum(unittest.TestCase):
 
         source: _IList[int] = _source()
 
-        self.assertIs(_ConvertingList(cast(Any, source)).TryGetCollectionMonitors(), source.TryGetCollectionMonitors())
+        self.assertIs(_ConvertingList(cast(Any, source)).GetCollectionMonitors(), source.GetCollectionMonitors())
 
     def test_mutating_the_inner_source_revokes_a_view_on_the_converting_list(self) -> None:
         """The behavioural face of the bench above. It is the one that matters: routing

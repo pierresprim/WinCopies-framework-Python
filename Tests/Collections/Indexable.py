@@ -25,6 +25,9 @@ import WinCopies.Collections.Abstraction.Mapping.Extensions as MappingExtensions
 import WinCopies.Collections.Abstraction.Source as AbstractionSource
 import WinCopies.Collections.Extensions.Collection as ExtensionsCollection
 import WinCopies.Collections.Extensions.Core as ExtensionsCore
+import WinCopies.Collections.Extensions.Immutable as Immutable
+import WinCopies.Collections.Extensions.Immutable.Projection as ImmutableProjection
+import WinCopies.Collections.Extensions.Monitoring.View.Core as MonitoringCore
 import WinCopies.Collections.Util as Util
 import WinCopies.Typing.Weak as TypingWeak
 
@@ -40,6 +43,7 @@ from WinCopies.Collections.Extensions.Collection import _ReversedTuple, _Reverse
 from WinCopies.Collections.Extensions.Core import (ITuple, IList, ISortedTuple,
                                                    _ImmutableTuple, _ImmutableEquatableTuple, _ImmutableSortedTuple, #pyright: ignore[reportPrivateUsage]
                                                    ImmutableTuple, CreateImmutableTuple, CreateImmutableEquatableTuple)
+from WinCopies.Collections.Extensions.Kernel import ISortedTuple as _ISortedTuple
 from WinCopies.Collections.Iteration import Select
 from WinCopies.Collections.ObjectModel.Collection import ObservableCollection
 from WinCopies.Collections.Range import SetValues
@@ -399,7 +403,7 @@ _VALUES: range = range(-1, 6)
 
 type _Immutable = tuple[str, Any, ReadOnlyArray[int], bool|None]
 
-def _sorted(items: ReadOnlyArray[int]) -> ISortedTuple[int]:
+def _sorted(items: ReadOnlyArray[int]) -> _ISortedTuple[int]:
     return CreateSortedList(items).ToImmutableSorted()
 
 def _immutableTuples() -> Iterator[_Immutable]:
@@ -1210,7 +1214,7 @@ class TestToImmutableCopiesWhatTheCollectionReads(unittest.TestCase):
             with self.subTest(registered = first):
                 items: IList[int] = MakeList(0, 1, 2)
                 monitor: _Copying = _Copying(items)
-                monitors: Any = items.TryGetCollectionMonitors()
+                monitors: Any = items.GetCollectionMonitors()
 
                 if first == "the cache":
                     items.ToImmutable()
@@ -1464,7 +1468,7 @@ class TestTheseBenchesCanFail(unittest.TestCase):
 
             return reversedForm
 
-        tryGetValue: Callable[[Any, int], Any] = getattr(ExtensionsCore.ImmutableTupleBase, "TryGetValue")
+        tryGetValue: Callable[[Any, int], Any] = getattr(Immutable.ImmutableTupleBase, "TryGetValue")
 
         def translate(self: Any, key: int) -> Any: return tryGetValue(self, self.GetCount() - 1 - key if getattr(self, "translates", False) and self.ValidateIndex(key) else key)
 
@@ -1474,7 +1478,7 @@ class TestTheseBenchesCanFail(unittest.TestCase):
                             "test_a_sorted_tuple_bisects_in_its_own_order", "test_an_equatable_tuple_equals_the_same_items_in_the_same_order",
                             "test_an_immutable_tuple_is_its_own_immutable_form"),
                            *(mock.patch.object(cls, "_ToReversed", toReversed) for cls in (_ImmutableTuple, _ImmutableEquatableTuple, _ImmutableSortedTuple)),
-                           mock.patch.object(ExtensionsCore.ImmutableTupleBase, "TryGetValue", translate))
+                           mock.patch.object(Immutable.ImmutableTupleBase, "TryGetValue", translate))
 
     def test_the_benches_fall_when_the_reversed_form_of_a_slice_is_that_of_its_parent(self) -> None:
         """D-150, as at ca6b78c8: the slice of an ImmutableTuple took the reversed form of its parent for
@@ -1512,9 +1516,9 @@ class TestTheseBenchesCanFail(unittest.TestCase):
             return asImmutable
 
         self.__assertFalls(TestReversedView, ("test_a_reversed_tuple_over_an_immutable_source_is_its_own_immutable_view",),
-                           *(mock.patch.object(kind, "AsImmutable", viewOf(monitor)) for kind, monitor in ((_ReversedTuple, ExtensionsCore.CollectionViewMonitor),
-                                                                                                            (_ReversedEquatableTuple, ExtensionsCore.EquatableCollectionViewMonitor),
-                                                                                                            (_ReversedSortedTuple, ExtensionsCore.SortedCollectionViewMonitor))))
+                           *(mock.patch.object(kind, "AsImmutable", viewOf(monitor)) for kind, monitor in ((_ReversedTuple, MonitoringCore.CollectionViewMonitor),
+                                                                                                            (_ReversedEquatableTuple, MonitoringCore.EquatableCollectionViewMonitor),
+                                                                                                            (_ReversedSortedTuple, MonitoringCore.SortedCollectionViewMonitor))))
 
     def test_the_benches_fall_when_the_immutable_view_of_a_reversed_sorted_tuple_is_that_of_its_source(self) -> None:
         """As until f91a553e, where _ReversedSortedTuple built its view monitor on its source."""
@@ -1561,7 +1565,7 @@ class TestTheseBenchesCanFail(unittest.TestCase):
         what its constructor had received, rather than from the items that it holds. The constructor is wrapped
         so that the provider of the reversed form reads the argument again."""
 
-        construct: Callable[..., None] = getattr(ExtensionsCore.ImmutableTupleBase, "__init__")
+        construct: Callable[..., None] = getattr(Immutable.ImmutableTupleBase, "__init__")
 
         def rebuilt(self: Any, items: Any, reversed: Any = None) -> None:
             construct(self, items, reversed)
@@ -1572,7 +1576,7 @@ class TestTheseBenchesCanFail(unittest.TestCase):
 
             update(getattr(ExtensionsCore, "_ImmutableTupleUpdater")(lambda: self._ToReversed(CreatePyTuple(items)[::-1]), update))
 
-        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_the_reversed_form_and_the_plain_copy_of_a_copy_keep_its_items",), mock.patch.object(ExtensionsCore.ImmutableTupleBase, "__init__", rebuilt))
+        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_the_reversed_form_and_the_plain_copy_of_a_copy_keep_its_items",), mock.patch.object(Immutable.ImmutableTupleBase, "__init__", rebuilt))
 
     def test_the_benches_fall_when_a_tuple_over_a_python_tuple_copies_it(self) -> None:
         def toImmutable(self: Any) -> Any: return CreateImmutableTuple(CreatePyTuple(CreatePyList(self.AsSequence())))
@@ -1655,7 +1659,7 @@ class TestTheseBenchesCanFail(unittest.TestCase):
         def copying(self: Any, reference: Any, items: Iterable[Any]) -> Any: return reference.Update(items)
         def copyingCollection(self: Any, reference: Any) -> Any: return reference.Update()
 
-        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_projection_is_given_back_until_its_collection_changes",), mock.patch.object(ExtensionsCollection.ImmutableProjectionBase, "_Get", copying), mock.patch.object(ExtensionsCollection.ImmutableProjectionBase, "_GetCollection", copyingCollection))
+        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_projection_is_given_back_until_its_collection_changes",), mock.patch.object(ImmutableProjection.ImmutableProjectionBase, "_Get", copying), mock.patch.object(ImmutableProjection.ImmutableProjectionBase, "_GetCollection", copyingCollection))
     def test_the_weak_bench_falls_on_a_cache_that_holds_its_copies_strongly(self) -> None:
         """The weak references through which the projections hold their copies are rebuilt to hold them strongly: ref,
         as UpdatableWeakReference looks it up."""
@@ -1740,6 +1744,6 @@ class TestTheseBenchesCanFail(unittest.TestCase):
 
             return reference.Update() if item is None else item
 
-        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_copy_taken_while_a_write_invalidates_does_not_outlive_it",), mock.patch.object(ExtensionsCollection.ImmutableProjectionBase, "_Get", inactive), mock.patch.object(ExtensionsCollection.ImmutableProjectionBase, "_GetCollection", inactiveCollection))
+        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_copy_taken_while_a_write_invalidates_does_not_outlive_it",), mock.patch.object(ImmutableProjection.ImmutableProjectionBase, "_Get", inactive), mock.patch.object(ImmutableProjection.ImmutableProjectionBase, "_GetCollection", inactiveCollection))
 
 if __name__ == "__main__": unittest.main()

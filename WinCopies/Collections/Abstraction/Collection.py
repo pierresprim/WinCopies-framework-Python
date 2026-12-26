@@ -14,7 +14,6 @@ from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumer
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
 from WinCopies.Collections.Extensions import IDefaultMutableSequence, ICollection, Sequence, MutableSequence
 from WinCopies.Collections.Extensions.Collection import (IManagedCollection,
-                                                         IImmutableProjectionProvider, IImmutableEquatableProjectionProvider, IImmutableSortedProjectionsProvider, IImmutableProjection, IImmutableEquatableProjection, IImmutableSortedProjections,
                                                          TupleAbstractBase as _TupleAbstractBase, TupleAbstract as _TupleAbstract, TupleBase as _TupleBase,
                                                          Tuple as _Tuple, EquatableTuple as _EquatableTuple, HashableTuple as _HashableTuple,
                                                          ArrayAbstractBase as _ArrayAbstractBase, ArrayAbstract as _ArrayAbstract, ArrayBase as _ArrayBase, ArrayAbstractAbstract as _ArrayAbstractAbstract,
@@ -24,8 +23,9 @@ from WinCopies.Collections.Extensions.Core import (ITuple, IEquatableTuple, IHas
                                                    IArray,
                                                    IList, ISortedList, ISizedList,
                                                    ImmutableTuple, ImmutableEquatableTuple, ImmutableSortedTuple,
-                                                   AreTuplesEqual,
                                                    CreateImmutableTuple, CreateImmutableEquatableTuple)
+from WinCopies.Collections.Extensions.Immutable.Projection import IImmutableProjectionProvider, IImmutableEquatableProjectionProvider, IImmutableSortedProjectionsProvider, IImmutableProjection, IImmutableEquatableProjection, IImmutableSortedProjections
+from WinCopies.Collections.Extensions.Kernel import AreTuplesEqual
 from WinCopies.Collections.Extensions.Util import CountIterable, GetTupleString
 from WinCopies.Collections.Loop import AreEquals
 from WinCopies.Collections.Registry import IObjectMonitor
@@ -764,7 +764,7 @@ class _ArrayCollection[T](Sequence[T], _ArrayCollectionBase[T], IArray[T], _IStr
 
     @final
     def _GetEnumeratorMonitor(self) -> IResumableEnumeratorMonitor:
-        return self.TryGetCollectionMonitors().GetEnumeratorMonitor()
+        return self.GetCollectionMonitors().GetEnumeratorMonitor()
     
     @final
     def _GetStructAt(self, index: int) -> IStruct[T]:

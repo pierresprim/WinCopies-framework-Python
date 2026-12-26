@@ -426,11 +426,8 @@ class IReadOnlyCountableIndexableList[T](IReadOnlyCountableIndexable[T], IReadOn
             - -1: no item matches."""
         ...
 
-class ITuple[T](IReadOnlyCountableIndexableList[T]):
+class IMutabilityInfo(IInterface):
     def __init__(self) -> None: super().__init__()
-    
-    @final
-    def IsEmpty(self) -> bool: return self.GetCount() < 1
     
     @abstractmethod
     def GetMutability(self) -> Mutability:
@@ -448,6 +445,12 @@ class ITuple[T](IReadOnlyCountableIndexableList[T]):
     @final
     def IsImmutable(self) -> bool:
         return self.GetSourceMutability() == Mutability.ReadOnly
+
+class ITuple[T](IMutabilityInfo, IReadOnlyCountableIndexableList[T]):
+    def __init__(self) -> None: super().__init__()
+    
+    @final
+    def IsEmpty(self) -> bool: return self.GetCount() < 1
     
     @abstractmethod
     def AsReversed(self) -> ITuple[T]:

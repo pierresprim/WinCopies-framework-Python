@@ -1,15 +1,13 @@
 from abc import abstractmethod
 from collections.abc import Iterable, Iterator, Sequence as _Sequence, MutableSequence as _MutableSequence
-from typing import final
+from typing import final, Literal
 
 from WinCopies import Abstract
 from WinCopies.Collections.Core import Mutability
-from WinCopies.Collections.Extensions.Collection import ICollectionRegistries, IImmutableProjection, TryRegisterMonitor
-from WinCopies.Collections.Extensions.Core import (ICollectionSource as _ICollectionSource,
-                                                   ITuple,
-                                                   IList,
-                                                   ImmutableTuple,
-                                                   CreateImmutableTuple)
+from WinCopies.Collections.Extensions.Collection import ICollectionRegistries, TryRegisterMonitor
+from WinCopies.Collections.Extensions.Core import ITuple, IList, ImmutableTuple, CreateImmutableTuple
+from WinCopies.Collections.Extensions.Immutable.Projection import IImmutableProjection
+from WinCopies.Collections.Extensions.Kernel import ICollectionSource as _ICollectionSource
 from WinCopies.Collections.Util import CreateTuple as CreateImmutableSequence, CreateList as CreateMutableSequence
 from WinCopies.Typing.Delegate import Function
 from WinCopies.Typing.Generic import IGenericConstraint, IGenericConstraintImplementation
@@ -29,7 +27,7 @@ class ICollectionSource(_ICollectionSource):
             - Otherwise, the mutability of what this source holds."""
         ...
     @abstractmethod
-    def TryRegisterMonitor(self, collectionRegistries: ICollectionRegistries|None) -> bool|None:
+    def TryRegisterMonitor(self, collectionRegistries: ICollectionRegistries|None) -> bool:
         """
         Registers the given registries in the collection monitors of the collection of the framework that this source holds, weakly, so that the writes of that collection reach them, and that they leave it once nothing else holds them.
 
@@ -48,7 +46,7 @@ class IStandaloneCollectionSource(ICollectionSource):
     def __init__(self) -> None: super().__init__()
 
     @final
-    def TryRegisterMonitor(self, collectionRegistries: ICollectionRegistries|None) -> None: return None
+    def TryRegisterMonitor(self, collectionRegistries: ICollectionRegistries|None) -> Literal[False]: return False
 
 class ITrackedCollectionSource(IStandaloneCollectionSource):
     """A source whose content cannot change, or is held by nothing but the collection that reads it, so that every write of that content goes through that collection. A class derives from it only if it guarantees so."""
@@ -88,7 +86,7 @@ class IForwardingCollectionSource[T](ICollectionSource):
     def GetMutability(self) -> Mutability: return self.GetCollection().GetSourceMutability()
 
     @final
-    def TryRegisterMonitor(self, collectionRegistries: ICollectionRegistries|None) -> bool|None: return TryRegisterMonitor(self.GetCollection(), collectionRegistries)
+    def TryRegisterMonitor(self, collectionRegistries: ICollectionRegistries|None) -> bool: return TryRegisterMonitor(self.GetCollection(), collectionRegistries)
 
 class IterableCollectionSourceBase[TItem, TSequence](Iterable[TItem], ICollectionSource, IGenericConstraint[TSequence, _Sequence[TItem]]):
     """A source that reads a sequence, and iterates over its items."""

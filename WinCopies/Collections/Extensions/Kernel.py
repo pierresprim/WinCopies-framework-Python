@@ -1,0 +1,240 @@
+from __future__ import annotations
+
+from abc import abstractmethod
+from collections.abc import Sequence
+from typing import overload, final, SupportsIndex
+
+from WinCopies import IInterface, IStringable
+
+from WinCopies.Collections.Core import (IEquatableTuple as IEquatableTupleBase, IHashableTuple as IHashableTupleBase,
+                                        IArray as IArrayAbstract,
+                                        IListBase as IListAbstractBase,
+                                        ISortedTuple as ISortedTupleBase, ISortedList as ISortedListBase)
+from WinCopies.Collections.Core.Buffering import (ITuple as _ITuple,  IList as _IList,
+                                                  IReadOnlyLinkedCursorProvider, ILinkedCursorProvider)
+from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEquatableEnumerable, IHashableEnumerable, IReversableCountableEnumerable
+from WinCopies.Collections.Enumeration.Resumable import IResumableCountableEnumerable
+from WinCopies.Collections.Extensions import ISequence, IMutableSequence, ReadOnlySequence
+from WinCopies.Collections.Loop import AreEquals
+
+from WinCopies.Typing.Comparison import EquatableProtocol, HashableProtocol
+from WinCopies.Typing.Object import IItem
+from WinCopies.Typing.Protocols import SupportsEqualityAndRichComparison
+
+# Equality in the order a tuple renders, the rule of equatable and hashable tuples alike: a view
+# compares what it reads, not what its source holds.
+def AreTuplesEqual[T](items: ITuple[T], item: object) -> bool:
+    if items is item: return True
+    
+    match item:
+        case IEquatableTuple(): return AreEquals(items, item)
+        case IEquatableTupleBase(): return item.Equals(items)
+        
+        case _: return False
+
+class ICollectionSource(IInterface):
+    """An object that a collection can read, and that tells whether every write of what it reads goes through the framework."""
+
+    def __init__(self) -> None: super().__init__()
+
+    @abstractmethod
+    def IsTracked(self) -> bool:
+        """
+        Returns whether every write of what this object reads goes through the framework, so that its collection monitors see it.
+
+        Returns:
+            True if what this object reads cannot change, or changes only through the framework, and False otherwise."""
+        ...
+
+class ITupleBase[T](_ITuple[T]):
+    def __init__(self) -> None: super().__init__()
+
+    @abstractmethod
+    def AsImmutable(self) -> ITuple[T]:
+        ...
+class ITuple[T](ITupleBase[T], ISequence[T], IReversableCountableEnumerable[T], IResumableCountableEnumerable[T], IReadOnlyLinkedCursorProvider[T], ICollectionSource, IStringable):
+    def __init__(self) -> None: super().__init__()
+    
+    @abstractmethod
+    def AsReversed(self) -> ITuple[T]:
+        ...
+    
+    @abstractmethod
+    def AsReadOnly(self) -> ITuple[T]:
+        ...
+    
+    @abstractmethod
+    def SliceAt(self, key: slice) -> ITuple[T]:
+        ...
+
+class IEquatableTuple[T: EquatableProtocol](IEquatableTupleBase[T], IEquatableEnumerable[T], ITuple[T]):
+    def __init__(self) -> None: super().__init__()
+
+    @abstractmethod
+    def AsReversed(self) -> IEquatableTuple[T]:
+        ...
+    
+    @abstractmethod
+    def AsReadOnly(self) -> IEquatableTuple[T]:
+        ...
+    
+    @abstractmethod
+    def AsImmutable(self) -> IEquatableTuple[T]:
+        ...
+
+    @abstractmethod
+    def SliceAt(self, key: slice) -> IEquatableTuple[T]:
+        ...
+class IHashableTuple[T: HashableProtocol](IHashableTupleBase[T], IEquatableTuple[T], IHashableEnumerable[T], IItem):
+    def __init__(self) -> None: super().__init__()
+
+    @abstractmethod
+    def AsReversed(self) -> IHashableTuple[T]:
+        ...
+    
+    @abstractmethod
+    def AsReadOnly(self) -> IHashableTuple[T]:
+        ...
+    
+    @abstractmethod
+    def AsImmutable(self) -> IHashableTuple[T]:
+        ...
+    
+    @abstractmethod
+    def SliceAt(self, key: slice) -> IHashableTuple[T]:
+        ...
+
+class IArray[T](ITuple[T], IArrayAbstract[T]):
+    def __init__(self) -> None: super().__init__()
+    
+    @abstractmethod
+    def AsReversed(self) -> IArray[T]:
+        ...
+    
+    @abstractmethod
+    def SliceAt(self, key: slice) -> IArray[T]:
+        ...
+
+class IListBase[T](ITuple[T], IListAbstractBase[T]):
+    def __init__(self) -> None: super().__init__()
+    
+    @abstractmethod
+    def SliceAt(self, key: slice) -> IListBase[T]:
+        ...
+
+    @abstractmethod
+    def AsReversed(self) -> IListBase[T]:
+        ...
+class IList[T](_IList[T], IArray[T], IListBase[T], IMutableSequence[T], ILinkedCursorProvider[T]):
+    def __init__(self) -> None: super().__init__()
+    
+    # Asked before anything is written, because a span replacement cannot be taken back: the
+    # removal that frees the positions runs first, so a refusal arriving after it has already
+    # destroyed what it took -- measured on a sized list, where l[1:3] = (7, 8, 9) left [0, 3]
+    # of [0, 1, 2, 3]. Undoing it is no answer either, since the restoration would go back
+    # through TryInsertRange, the very member whose refusal triggered it, and its success is a
+    # property of one container rather than of this contract.
+    #
+    # The positions say what leaves: a container holding an invariant over its content judges
+    # the arriving items against what remains, not against what it still holds -- which is why
+    # l[1:3] = (3, 9) is legitimate on an ordered set that already holds that 3 inside the span.
+    # They are this container's own positions, each valid and none twice: a view that numbers
+    # its items otherwise translates them before asking. The question is the content the write
+    # leaves behind, not where the items land, so the positions come in no promised order and
+    # are not paired with the items, and a span of no positions -- a pure insertion -- says
+    # nothing of where it inserts.
+    #
+    # Asked with throwOnError, a refusal raises the error of its cause instead of answering
+    # False -- the error the container's other routes raise for that cause -- since only the
+    # container knows why it refuses, and a route that writes owes its caller the reason.
+    #
+    # No default answer. One that said True would reopen the defect, silently, for every
+    # constrained container that forgot to narrow it -- which is exactly how the reversal hook
+    # came to be a no-op that a whole commit did not notice.
+    @abstractmethod
+    def CanSetRange(self, indices: ICountableEnumerable[int], items: ICountableEnumerable[T], throwOnError: bool = False) -> bool:
+        ...
+    
+    @abstractmethod
+    def AsFixedSize(self) -> IArray[T]:
+        ...
+    
+    @abstractmethod
+    def AsReversed(self) -> IList[T]:
+        ...
+    
+    @abstractmethod
+    def SliceAt(self, key: slice) -> IList[T]:
+        ...
+
+class ISortedTuple[T: SupportsEqualityAndRichComparison](ITuple[T], ISortedTupleBase[T]):
+    def __init__(self) -> None: super().__init__()
+    
+    @abstractmethod
+    def SliceAt(self, key: slice) -> ISortedTuple[T]:
+        """
+        Returns a sorted tuple of the items that the given slice selects, in the order of the selection.
+
+        Args:
+            key: The slice that selects the items.
+
+        Returns:
+            A sorted tuple of the selected items, in the order of the selection, so that it is sorted in the order of this tuple if the step of key is positive or None, and in the reverse order if it is negative.
+
+        Raises:
+            ValueError: If the step of key is 0."""
+        ...
+    
+    @abstractmethod
+    def AsReversed(self) -> ISortedTuple[T]:
+        ...
+    
+    @abstractmethod
+    def AsReadOnly(self) -> ISortedTuple[T]:
+        ...
+
+    @abstractmethod
+    def AsImmutable(self) -> ISortedTuple[T]:
+        ...
+class ISortedList[T: SupportsEqualityAndRichComparison](IListBase[T], ISortedTuple[T], ISortedListBase[T]):
+    def __init__(self) -> None: super().__init__()
+    
+    @abstractmethod
+    def SliceAt(self, key: slice) -> ISortedList[T]:
+        ...
+    
+    @abstractmethod
+    def AsReversed(self) -> ISortedList[T]:
+        ...
+    
+    @abstractmethod
+    def AsReadOnly(self) -> ISortedTuple[T]:
+        ...
+
+class ISizedList[T](IList[T]):
+    def __init__(self) -> None: super().__init__()
+    
+    @abstractmethod
+    def GetMaxLength(self) -> int:
+        ...
+    
+    @abstractmethod
+    def ValidateLength(self, count: int) -> bool:
+        ...
+
+class SequenceAbstract[T](ReadOnlySequence[T]):
+    def __init__(self) -> None: super().__init__()
+
+    @abstractmethod
+    def _GetItem(self, index: SupportsIndex|slice) -> T|Sequence[T]:
+        ...
+    
+    @overload
+    def __getitem__(self, index: SupportsIndex) -> T: ...
+    @overload
+    def __getitem__(self, index: slice) -> Sequence[T]: ...
+    @overload
+    def __getitem__(self, index: SupportsIndex|slice) -> T|Sequence[T]: ...
+    
+    @final
+    def __getitem__(self, index: SupportsIndex|slice) -> T|Sequence[T]: return self._GetItem(index)

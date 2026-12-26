@@ -1,9 +1,9 @@
 from typing import final
 
-from WinCopies.Collections.Extensions.Core import (ICollectionMonitors, IRevocableViewMonitor, IEquatableCollectionViewMonitor, IHashableCollectionViewMonitor,
-                                                   IGenericCollectionViewMonitorImplementation,
-                                                   ITuple, IEquatableTuple, IHashableTuple,
-                                                   CollectionViewMonitorAbstract as _CollectionViewMonitorAbstract)
+from WinCopies.Collections.Extensions.Core import ITuple, IEquatableTuple, IHashableTuple
+from WinCopies.Collections.Extensions.Kernel import ITuple as _ITuple, IEquatableTuple as _IEquatableTuple, IHashableTuple as _IHashableTuple
+from WinCopies.Collections.Extensions.Monitoring.Core import IEquatableCollectionViewMonitor, IHashableCollectionViewMonitor
+from WinCopies.Collections.Extensions.Monitoring.View.Core import CollectionViewMonitorAbstract as _CollectionViewMonitorAbstract, IGenericCollectionViewMonitorImplementation
 from WinCopies.Typing.Delegate import Method
 from WinCopies.Typing.Discard import DiscardReason
 
@@ -16,7 +16,7 @@ class CollectionViewMonitorAbstract[TIn, TOut, TCollection](_CollectionViewMonit
     @final
     def _GetSource(self) -> ITuple[TIn]:
         return self.__source
-class CollectionViewMonitorBase[TIn, TOut](CollectionViewMonitorAbstract[TIn, TOut, ITuple[TOut]], IGenericCollectionViewMonitorImplementation[ITuple[TOut]]):
+class CollectionViewMonitorBase[TIn, TOut](CollectionViewMonitorAbstract[TIn, TOut, ITuple[TOut]], IGenericCollectionViewMonitorImplementation[ITuple[TOut], _ITuple[TOut]]):
     def __init__(self, source: ITuple[TIn], items: ITuple[TOut]) -> None: super().__init__(source, items)
 
     @final
@@ -25,12 +25,9 @@ class CollectionViewMonitor[TIn, TOut](CollectionViewMonitorBase[TIn, TOut]):
     def __init__(self, source: ITuple[TIn], items: ITuple[TOut]) -> None: super().__init__(source, items)
 
     @final
-    def _CreateView(self, items: ITuple[TOut], onDisposed: Method[DiscardReason]) -> ITuple[TOut]:
-        collectionMonitors: ICollectionMonitors|None = self._GetSource().TryGetCollectionMonitors()
+    def _CreateView(self, items: ITuple[TOut], onDisposed: Method[DiscardReason]) -> ITuple[TOut]: return self._GetSource().GetCollectionMonitors().GetRevocableViewMonitor().CreateRevocableView(items, onDisposed)
 
-        return self._GetContainer().ToImmutable() if collectionMonitors is None else collectionMonitors.GetRevocableViewMonitor().CreateRevocableView(items, onDisposed)
-
-class EquatableCollectionViewMonitorBase[TIn, TOut](CollectionViewMonitorAbstract[TIn, TOut, IEquatableTuple[TOut]], IEquatableCollectionViewMonitor[TOut], IGenericCollectionViewMonitorImplementation[IEquatableTuple[TOut]]):
+class EquatableCollectionViewMonitorBase[TIn, TOut](CollectionViewMonitorAbstract[TIn, TOut, IEquatableTuple[TOut]], IEquatableCollectionViewMonitor[TOut], IGenericCollectionViewMonitorImplementation[IEquatableTuple[TOut], _IEquatableTuple[TOut]]):
     def __init__(self, source: ITuple[TIn], items: IEquatableTuple[TOut]) -> None: super().__init__(source, items)
 
     @final
@@ -39,12 +36,9 @@ class EquatableCollectionViewMonitor[TIn, TOut](EquatableCollectionViewMonitorBa
     def __init__(self, source: ITuple[TIn], items: IEquatableTuple[TOut]) -> None: super().__init__(source, items)
 
     @final
-    def _CreateView(self, items: IEquatableTuple[TOut], onDisposed: Method[DiscardReason]) -> IEquatableTuple[TOut]:
-        monitor: IRevocableViewMonitor|None = self._TryGetMonitor()
-        
-        return self._GetContainer().ToImmutableEquatable() if monitor is None else monitor.CreateRevocableView(items, onDisposed)
+    def _CreateView(self, items: IEquatableTuple[TOut], onDisposed: Method[DiscardReason]) -> IEquatableTuple[TOut]: return self._GetMonitor().CreateRevocableView(items, onDisposed)
 
-class HashableCollectionViewMonitorBase[TIn, TOut](CollectionViewMonitorAbstract[TIn, TOut, IHashableTuple[TOut]], IHashableCollectionViewMonitor[TOut], IGenericCollectionViewMonitorImplementation[IHashableTuple[TOut]]):
+class HashableCollectionViewMonitorBase[TIn, TOut](CollectionViewMonitorAbstract[TIn, TOut, IHashableTuple[TOut]], IHashableCollectionViewMonitor[TOut], IGenericCollectionViewMonitorImplementation[IHashableTuple[TOut], _IHashableTuple[TOut]]):
     def __init__(self, source: ITuple[TIn], items: IHashableTuple[TOut]) -> None: super().__init__(source, items)
 
     @final

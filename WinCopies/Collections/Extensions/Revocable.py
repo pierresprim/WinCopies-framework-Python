@@ -12,11 +12,12 @@ from WinCopies.Collections.Core import Mutability
 from WinCopies.Collections.Core.Buffering import IReadOnlyLinkedCursorProvider
 from WinCopies.Collections.Enumeration.Core import IEnumerator
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
-from WinCopies.Collections.Extensions.Core import (IRevocableViewMonitor, ICollectionViewMonitor, IEquatableCollectionViewMonitor, ISortedCollectionViewMonitor, ICollectionMonitors,
+from WinCopies.Collections.Extensions.Core import (IRevocableViewMonitor, ICollectionMonitors,
                                                    ITuple, IEquatableTuple, ISortedTuple,
-                                                   CollectionViewMonitor, EquatableCollectionViewMonitor, SortedCollectionViewMonitor,
                                                    SequenceAbstract,
                                                    ImmutableTuple, ImmutableEquatableTuple, ImmutableSortedTuple)
+from WinCopies.Collections.Extensions.Monitoring.Core import ICollectionViewMonitor, IEquatableCollectionViewMonitor, ISortedCollectionViewMonitor
+from WinCopies.Collections.Extensions.Monitoring.View.Core import CollectionViewMonitor, EquatableCollectionViewMonitor, SortedCollectionViewMonitor
 from WinCopies.Collections.Extensions.Util import GetEnumerator, GetResumableEnumerator, GetTupleString
 from WinCopies.Collections.Linked.Singly import IReadOnlyCountableEnumerableList, IReadOnlyCountableEnumerableQueue, IReadOnlyCountableEnumerableStack
 from WinCopies.Collections.Registry import IActivationObject, IActivatableMonitor, IActivatableRegistry
@@ -242,19 +243,19 @@ class _ReversedSortedViewProvider[T: SupportsEqualityAndRichComparison](_Reverse
 
     def _GetView(self, monitor: ISortedCollectionViewMonitor[T]) -> ISortedTuple[T]: return monitor.GetImmutableView()
 
-class _ReversedCollectionViewMonitorUpdater[T](ValueFunctionUpdater[IViewProvider[T]]):
-    def __init__(self, updater: Method[IFunction[IViewProvider[T]]]) -> None: super().__init__(updater)
+class _ReversedCollectionViewMonitorUpdater[TCollection](ValueFunctionUpdater[IViewProvider[TCollection]]):
+    def __init__(self, updater: Method[IFunction[IViewProvider[TCollection]]]) -> None: super().__init__(updater)
 
     @abstractmethod
-    def _GetItems(self) -> T:
+    def _GetItems(self) -> TCollection:
         ...
     
     @abstractmethod
-    def _CreateViewProvider(self, items: T) -> IViewProvider[T]:
+    def _CreateViewProvider(self, items: TCollection) -> IViewProvider[TCollection]:
         ...
 
     @final
-    def _GetValue(self) -> IViewProvider[T]: return self._CreateViewProvider(self._GetItems())
+    def _GetValue(self) -> IViewProvider[TCollection]: return self._CreateViewProvider(self._GetItems())
 
 class _IRevocableViewBase[TItem, TCollection](ITuple[TItem], IGenericConstraint[TCollection, ITuple[TItem]]):
     def __init__(self) -> None: super().__init__()
@@ -292,10 +293,7 @@ class RevocableViewAbstract[TItem, TCollection](SequenceAbstract[TItem], _IRevoc
         self.__reversedCollectionMonitor: IFunction[IViewProvider[TCollection]] = RevocableViewAbstract[TItem, TCollection]._ReversedCollectionMonitorUpdater(self, update) # type: ignore[no-redef]
 
     @final
-    def __GetEnumeratorMonitor(self) -> IResumableEnumeratorMonitor|None:
-        collectionMonitors: ICollectionMonitors|None = self.TryGetCollectionMonitors()
-
-        return None if collectionMonitors is None else collectionMonitors.GetEnumeratorMonitor()
+    def __GetEnumeratorMonitor(self) -> IResumableEnumeratorMonitor: return self.GetCollectionMonitors().GetEnumeratorMonitor()
 
     @final
     def _GetItems(self) -> ITuple[TItem]:
@@ -324,7 +322,7 @@ class RevocableViewAbstract[TItem, TCollection](SequenceAbstract[TItem], _IRevoc
     def TryGetValue(self, key: int) -> INullable[TItem]: return self._GetItems().TryGetValue(key)
 
     @final
-    def TryGetCollectionMonitors(self) -> ICollectionMonitors|None: return self._GetItems().TryGetCollectionMonitors()
+    def GetCollectionMonitors(self) -> ICollectionMonitors: return self._GetItems().GetCollectionMonitors()
 
     @final
     def TryGetEnumerator(self) -> IEnumerator[TItem]: return GetEnumerator(self._GetItems(), self.__GetEnumeratorMonitor(), True)

@@ -18,19 +18,15 @@ from WinCopies.Collections.Core import Mutability
 from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumerator
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
 from WinCopies.Collections.Extensions import Sequence, MutableSequence
-from WinCopies.Collections.Extensions.Collection import (IImmutableProjectionProvider, IImmutableEquatableProjectionsProvider,
-                                                         IImmutableProjection, IImmutableEquatableProjections,
-                                                         IManagedCollectionAbstract, IManagedCollectionBase, IManagedCollection, IMutableTupleCollection,
+from WinCopies.Collections.Extensions.Collection import (IManagedCollectionAbstract, IManagedCollectionBase, IManagedCollection, IMutableTupleCollection,
                                                          TupleAbstract, TupleBase, ArrayAbstractAbstract, MutableTupleBase, EquatableTupleBase,
                                                          ArrayBase,
                                                          Tuple, EquatableTuple, HashableTuple,
                                                          Array, List)
-from WinCopies.Collections.Extensions.Core import (ICollectionMonitors,
-                                                   ITuple, IEquatableTuple, IHashableTuple,
-                                                   IArray, IList,
-                                                   ImmutableTuple, ImmutableEquatableTuple,
-                                                   AreTuplesEqual,
-                                                   CreateImmutableTuple, CreateImmutableEquatableTuple)
+from WinCopies.Collections.Extensions.Core import (ICollectionMonitors, ITuple, IEquatableTuple, IHashableTuple, IArray, IList,
+                                                   ImmutableTuple, ImmutableEquatableTuple, CreateImmutableTuple, CreateImmutableEquatableTuple)
+from WinCopies.Collections.Extensions.Immutable.Projection import IImmutableProjectionProvider, IImmutableEquatableProjectionsProvider, IImmutableProjection, IImmutableEquatableProjections
+from WinCopies.Collections.Extensions.Kernel import AreTuplesEqual
 from WinCopies.Collections.Extensions.Util import GetViewString, GetTupleHash
 from WinCopies.Collections.Linked.Singly import IReadOnlyCountableEnumerableQueue, IReadOnlyCountableEnumerableStack, ICountableEnumerableQueue, ICountableEnumerableStack
 from WinCopies.Collections.Range import GetItems, SetItems, RemoveItems
@@ -113,7 +109,7 @@ class _CircularTupleAbstract[TItem, TList](Abstract, ICircularTuple[TItem], Gene
     def IsTracked(self) -> bool: return self._GetInnerContainer().IsTracked()
 
     @final
-    def TryGetCollectionMonitors(self) -> ICollectionMonitors|None: return self._GetInnerContainer().TryGetCollectionMonitors()
+    def GetCollectionMonitors(self) -> ICollectionMonitors: return self._GetInnerContainer().GetCollectionMonitors()
 
     @final
     def GetStart(self) -> int: return self._GetInnerContainer().GetStart()
@@ -371,7 +367,7 @@ class _CircularAbstract[TItem, TList](TupleAbstract[TItem], ICircularTuple[TItem
         self.__start: int = start % count if count > 0 else 0
 
         # The registry of the container holds the registries of this object weakly, so that they leave it once this object is dropped.
-        self._TryRegisterMonitor(container)
+        self._RegisterMonitor(container)
     
     @final
     def _GetContainer(self) -> TList: return self.__list

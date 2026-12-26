@@ -17,14 +17,15 @@ from WinCopies.Collections.Core.Buffering import IReadOnlyLinkedCursorProvider, 
 from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumerator, CountableEnumerable, Enumerator
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
 from WinCopies.Collections.Extensions import Sequence, MutableSequence
-from WinCopies.Collections.Extensions.Collection import IImmutableProjectionProvider, IImmutableEquatableProjectionsProvider, IImmutableProjection, IImmutableEquatableProjections, ITupleBase, IArrayBase, CollectionBase, TupleAbstract as _TupleAbstract, TupleCollectionBase, EquatableTupleCollectionBase, HashableTupleCollectionBase, ArrayList
-from WinCopies.Collections.Extensions.Core import (ICollectionViewMonitor, IEquatableCollectionViewMonitor,
-                                                   ICollectionMonitors,
+from WinCopies.Collections.Extensions.Collection import ITupleBase, IArrayBase, CollectionBase, TupleAbstract as _TupleAbstract, TupleCollectionBase, EquatableTupleCollectionBase, HashableTupleCollectionBase, ArrayList
+from WinCopies.Collections.Extensions.Core import (ICollectionMonitors,
                                                    ITuple, IEquatableTuple, IHashableTuple,
                                                    IArray, IList,
                                                    ImmutableTuple, ImmutableEquatableTuple,
-                                                   AreTuplesEqual,
                                                    CreateImmutableTuple, CreateImmutableEquatableTuple)
+from WinCopies.Collections.Extensions.Immutable.Projection import IImmutableProjectionProvider, IImmutableEquatableProjectionsProvider, IImmutableProjection, IImmutableEquatableProjections
+from WinCopies.Collections.Extensions.Kernel import AreTuplesEqual
+from WinCopies.Collections.Extensions.Monitoring.Core import ICollectionViewMonitor, IEquatableCollectionViewMonitor
 from WinCopies.Collections.Extensions.Util import GetViewString, GetImmutableView, GetTupleHash
 from WinCopies.Collections.Iteration import Select
 from WinCopies.Collections.Iteration.Enumeration import AnyItem
@@ -402,7 +403,7 @@ class Tuple[TIn, TOut](TupleCollectionBase[TOut], TupleBase[TIn, TOut, ITuple[TI
     @final
     def _GetCollectionViewMonitor(self) -> ICollectionViewMonitor[TOut]|None: return self.__monitor
     @final
-    def TryGetCollectionMonitors(self) -> ICollectionMonitors|None: return self._GetContainer().TryGetCollectionMonitors()
+    def GetCollectionMonitors(self) -> ICollectionMonitors: return self._GetContainer().GetCollectionMonitors()
     
     @final
     def _GetContainer(self) -> ITuple[TIn]: return self.__items
@@ -446,7 +447,7 @@ class EquatableTuple[TIn: EquatableProtocol, TOut: EquatableProtocol](EquatableT
     @final
     def _GetCollectionViewMonitor(self) -> IEquatableCollectionViewMonitor[TOut]|None: return self.__monitor
     @final
-    def TryGetCollectionMonitors(self) -> ICollectionMonitors|None: return self._GetContainer().TryGetCollectionMonitors()
+    def GetCollectionMonitors(self) -> ICollectionMonitors: return self._GetContainer().GetCollectionMonitors()
     
     @final
     def _GetContainer(self) -> IEquatableTuple[TIn]: return self.__items
@@ -490,7 +491,7 @@ class HashableTuple[TIn: HashableProtocol, TOut: HashableProtocol](HashableTuple
     def _GetCursorProvider(self) -> IFunction[IReadOnlyLinkedCursorProvider[TOut]]: return self.__cursorProvider
 
     @final
-    def TryGetCollectionMonitors(self) -> ICollectionMonitors|None: return self._GetContainer().TryGetCollectionMonitors()
+    def GetCollectionMonitors(self) -> ICollectionMonitors: return self._GetContainer().GetCollectionMonitors()
     
     @final
     def _GetContainer(self) -> IHashableTuple[TIn]: return self.__items
@@ -588,7 +589,7 @@ class Array[TIn, TOut](ArrayBase[TIn, TOut, IArray[TIn]], ArrayList[TOut], _IRea
     @final
     def _GetCollectionViewMonitor(self) -> ICollectionViewMonitor[TOut]: return self.__monitor
     @final
-    def TryGetCollectionMonitors(self) -> ICollectionMonitors|None: return self._GetContainer().TryGetCollectionMonitors()
+    def GetCollectionMonitors(self) -> ICollectionMonitors: return self._GetContainer().GetCollectionMonitors()
     
     @final
     def _GetContainer(self) -> IArray[TIn]: return self.__items
@@ -642,7 +643,7 @@ class List[TIn, TOut](ArrayAbstract[TIn, TOut, IList[TIn]], CollectionBase[TOut]
     @final
     def _GetCollectionViewMonitor(self) -> ICollectionViewMonitor[TOut]: return self.__monitor
     @final
-    def TryGetCollectionMonitors(self) -> ICollectionMonitors|None: return self._GetContainer().TryGetCollectionMonitors()
+    def GetCollectionMonitors(self) -> ICollectionMonitors: return self._GetContainer().GetCollectionMonitors()
     
     @final
     def _GetContainer(self) -> IList[TIn]: return self.__items
