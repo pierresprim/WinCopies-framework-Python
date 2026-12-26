@@ -66,18 +66,6 @@ class ImmutableTupleBase[TItem, TCollection](_SequenceAbstract[TItem], IReadOnly
     def _GetItem(self, index: SupportsIndex|slice) -> TItem|_Sequence[TItem]: return self._GetItems()[index]
 
     @abstractmethod
-    def _CreateImmutableTuple(self, items: ReadOnlyArray[TItem]|_Sequence[TItem]|Iterable[TItem], reversed: TCollection|None = None) -> TCollection:
-        """
-        Creates an immutable tuple of the type of this one.
-
-        Args:
-            items: The items of the tuple.
-            reversed: The reversed form of the tuple, or None to have the tuple create it once needed.
-
-        Returns:
-            The immutable tuple created."""
-        ...
-    @abstractmethod
     def _AsCollection(self) -> TCollection:
         """Returns this tuple, as a TCollection."""
         ...
@@ -134,6 +122,19 @@ class ImmutableTuple[TItem, TCollection](ImmutableTupleBase[TItem, TCollection])
 
     def __init__(self, items: ReadOnlyArray[TItem]|_Sequence[TItem]|Iterable[TItem], reversed: TCollection|None = None) -> None: super().__init__(items, reversed)
 
+    @abstractmethod
+    def _CreateImmutableTuple(self, items: ReadOnlyArray[TItem]|_Sequence[TItem]|Iterable[TItem], reversed: TCollection|None = None) -> TCollection:
+        """
+        Creates an immutable tuple of the type of this one.
+
+        Args:
+            items: The items of the tuple.
+            reversed: The reversed form of the tuple, or None to have the tuple create it once needed.
+
+        Returns:
+            The immutable tuple created."""
+        ...
+    
     @final
     def _SliceAt(self, key: slice) -> TCollection: return self._CreateImmutableTuple(self._GetItems()[key])
 

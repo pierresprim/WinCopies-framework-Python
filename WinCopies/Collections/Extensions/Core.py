@@ -368,7 +368,6 @@ class _ImmutableSortedTuple[T: SupportsEqualityAndRichComparison](_ImmutableSort
     def __init__(self, items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T], reversed: ImmutableSortedTuple[T]|None = None, order: ISortOrder|None = None) -> None: super().__init__(items, reversed, order)
 
     def _CreateTuple(self, items: ReadOnlyArray[T]) -> ImmutableTuple[T]: return _ImmutableTuple[T](items)
-    def _CreateImmutableTuple(self, items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T], reversed: ImmutableSortedTuple[T]|None = None) -> ImmutableSortedTuple[T]: return _ImmutableSortedTuple[T](items, reversed)
     def _CreateImmutableSortedTuple(self, items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T], reversed: ImmutableSortedTuple[T]|None = None, order: ISortOrder|None = None) -> ImmutableSortedTuple[T]: return _ImmutableSortedTuple[T](items, reversed, order)
     def _AsCollection(self) -> ImmutableSortedTuple[T]: return self
 
