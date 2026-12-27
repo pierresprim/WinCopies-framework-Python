@@ -68,7 +68,9 @@ class FileMode(Enum):
     def __str__(self) -> str:
         return TryGetValueFromName(FileModeNames, self.name)
     
-    def ToString(self, fileType: FileType) -> str:
+    def ToString(self, fileType: FileType|None = None) -> str:
+        if fileType is None: return TryGetValueFromName(FileModeNames, self.name)
+        
         def getMode() -> str: return str(self)
         
         def _getValue(mode: str, extension: str) -> str: return f"{mode}{fileType}{extension}"
