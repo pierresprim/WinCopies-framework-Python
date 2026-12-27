@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from collections.abc import Iterable
-from enum import Enum, Flag, auto
+from enum import auto
 from typing import final
 
 from WinCopies import IInterface, IDisposable, Abstract
@@ -12,7 +12,7 @@ from WinCopies.IO.Stream import IMemoryTextStream, MemoryTextStream
 from WinCopies.Typing import ErrorBase, InvalidOperationError
 from WinCopies.Typing.Comparison import IHashableValue, HashableProtocol
 from WinCopies.Typing.Delegate import Method, Selector
-from WinCopies.Typing.Enum import IntEnum, StrEnum
+from WinCopies.Typing.Enum import IntEnum, UnorderedIntEnum, IntFlag, StrEnum
 from WinCopies.Typing.Pairing import IKeyValuePair
 from WinCopies.Typing.Reflection.Enum import TryGetFieldFromName, TryGetFieldFromValue, TryGetValueFromName
 
@@ -64,7 +64,7 @@ class TableColumn(Column, ITableColumn):
     @final
     def GetTableName(self) -> str: return self.__tableName
 
-class Operator(Enum):
+class Operator(UnorderedIntEnum):
     Null = 0
     IsEqual = 1
     IsValue = 2
@@ -77,7 +77,7 @@ class Operator(Enum):
     GreaterThanOrEquals = 9
 
     @final
-    def __str__(self) -> str:
+    def ToString(self) -> str:
         match self:
             case Operator.IsEqual: return '='
             case Operator.IsLike: return "LIKE"
@@ -95,13 +95,13 @@ class Operator(Enum):
             
             case _: return ''
 
-class ConditionalOperator(Enum):
+class ConditionalOperator(UnorderedIntEnum):
     Null = 0
     And = 1
     Or = 2
 
     @final
-    def __str__(self) -> str:
+    def ToString(self) -> str:
         match self:
             case ConditionalOperator.And | ConditionalOperator.Or: return self.name.upper()
             
@@ -301,13 +301,13 @@ class ColumnOperand(_Operand[IColumn], IColumnOperand):
     @final
     def Format(self, builder: IQueryBuilder) -> str: return self.GetKey().ToString(builder.FormatTableName)
 
-class QueryErrorKinds(Flag):
+class QueryErrorKinds(IntFlag):
     Null = 0
     ParameterLimitExceeded = auto()
     QuerySizeExceeded = auto()
     ConnectionLost = auto()
 
-    def __str__(self) -> str:
+    def ToString(self) -> str:
         match self:
             case QueryErrorKinds.Null: return "No error."
             

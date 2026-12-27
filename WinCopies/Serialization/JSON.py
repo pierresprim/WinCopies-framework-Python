@@ -1,8 +1,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from enum import Flag
-from typing import Callable, final
+from typing import final, Callable
 
 from WinCopies import IDisposable, Abstract
 from WinCopies.Collections.Abstraction.Collection import Tuple
@@ -22,7 +21,7 @@ from WinCopies.Typing import INullable, GetNullable, GetNullValue
 from WinCopies.Typing.Collection import Generator
 from WinCopies.Typing.Delegate import Function, Method
 from WinCopies.Typing.Discard import GetDiscardedError
-from WinCopies.Typing.Enum import IntEnum, UnorderedIntEnum, StrEnum
+from WinCopies.Typing.Enum import IntEnum, UnorderedIntEnum, IntFlag, StrEnum
 from WinCopies.Typing.Pairing import IKeyValuePair, DualResult, CreateDualResult
 from WinCopies.Typing.Reflection.Enum import TryGetFieldFromValue
 
@@ -89,7 +88,7 @@ class ValueType(IntEnum):
     Number = 5
     String = 6
 
-class NodeAttributes(Flag):
+class NodeAttributes(IntFlag):
     Null = 0
     Root = 1
     Dictionary = 2

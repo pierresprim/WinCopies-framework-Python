@@ -4,9 +4,10 @@ from typing import final, Callable
 
 from WinCopies import Abstract
 from WinCopies.Typing.Delegate import Converter, EqualityComparison
+from WinCopies.Typing.Enum import IntFlag
 from WinCopies.Typing.Protocols import SupportsStringization
 
-class StringizationSurrounding(Flag):
+class StringizationSurrounding(IntFlag):
     Null = 0
     Void = auto()
     Empty = auto()

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from collections.abc import Iterable, Iterator
-from enum import Enum, Flag, auto
+from enum import auto
 from typing import final
 
 from WinCopies import IInterface, IDisposable, Abstract
@@ -15,13 +15,14 @@ from WinCopies.Collections.Iteration import Select, WhereSelect
 from WinCopies.Delegates import BoolFalse
 from WinCopies.Typing.Collection import Generator
 from WinCopies.Typing.Delegate import Function, NullablePredicate
+from WinCopies.Typing.Enum import UnorderedIntEnum, IntFlag
 from WinCopies.Typing.Pairing import IKeyValuePair
 
-class Events(Flag):
+class Events(IntFlag):
     Start = auto()
     End = auto()
 
-class LoopResult(Enum):
+class LoopResult(UnorderedIntEnum):
     Completed = 0
     Continue = 1
     SkipChildren = 2

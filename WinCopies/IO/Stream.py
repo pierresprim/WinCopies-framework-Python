@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from collections.abc import Buffer
-from enum import Enum, Flag, auto
+from enum import auto
 from io import SEEK_SET, SEEK_CUR, SEEK_END, IOBase, TextIOBase, BufferedIOBase, StringIO
 from os import remove, path
 from types import TracebackType
@@ -17,7 +17,7 @@ from typing import cast, final, NoReturn
 from WinCopies import IInterface, IDisposableBase, IDisposable, IStringable, Abstract
 from WinCopies.String import StringifyIfNone
 from WinCopies.Typing.Delegate import Function, Predicate, Method, IFunction, ValueFunctionUpdater
-from WinCopies.Typing.Enum import IntEnum, StrEnum
+from WinCopies.Typing.Enum import IntEnum, UnorderedIntEnum, IntFlag, StrEnum
 from WinCopies.Typing.Generic import IGenericConstraint
 from WinCopies.Typing.Reflection.Enum import TryGetFieldFromName, TryGetFieldFromValue, TryGetValueFromName
 
@@ -46,7 +46,7 @@ class FileModeNames(StrEnum):
     
     AppendExtended = 'a+'
     CreateExtended = 'x+'
-class FileMode(Enum):
+class FileMode(UnorderedIntEnum):
     Null = 0
     Read = 1
     """Open the file for reading. Error if not existing."""
@@ -64,9 +64,6 @@ class FileMode(Enum):
     """Open the file for writing. Error if existing."""
     CreateExtended = 7
     """Open the file. Error if existing."""
-    
-    def __str__(self) -> str:
-        return TryGetValueFromName(FileModeNames, self.name)
     
     def ToString(self, fileType: FileType|None = None) -> str:
         if fileType is None: return TryGetValueFromName(FileModeNames, self.name)
@@ -106,12 +103,12 @@ class FileMode(Enum):
 class FileTypeNames(StrEnum):
     Text = 't'
     Binary = 'b'
-class FileType(Enum):
+class FileType(UnorderedIntEnum):
     Null = 0
     Text = 1
     Binary = 2
                 
-    def __str__(self) -> str:
+    def ToString(self) -> str:
         return TryGetValueFromName(FileTypeNames, self.name)
     
     @staticmethod
@@ -149,7 +146,7 @@ class StreamPosition(IntEnum):
 
         return StreamPosition.Null if value is None else value
 
-class StreamProperties(Flag):
+class StreamProperties(IntFlag):
     Null = 0
     Readable = auto()
     Writable = auto()

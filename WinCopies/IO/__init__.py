@@ -8,16 +8,16 @@ import os
 
 from abc import abstractmethod
 from collections.abc import Iterable
-from enum import Enum
 from typing import Sequence, AnyStr
 
 from WinCopies.Collections.Enumeration.Recursive import IRecursivelyEnumerable
 from WinCopies.Collections.Loop import ForEachItemUntil
 from WinCopies.String import StringifyIfNone
 from WinCopies.Typing.Delegate import Predicate
+from WinCopies.Typing.Enum import UnorderedIntEnum
 from WinCopies.Typing.Pairing import DualValueNullableBool
 
-class FileKind(Enum):
+class FileKind(UnorderedIntEnum):
     Null = 0
     Drive = 1
     Folder = 2

@@ -1,11 +1,11 @@
 from abc import abstractmethod
-from enum import auto, Enum, Flag
+from enum import auto, Enum
 from typing import final
 
 from WinCopies import IStringable, Abstract
-from WinCopies.Typing.Enum import IntEnum
+from WinCopies.Typing.Enum import IntEnum, UnorderedIntEnum, IntFlag
 
-class FieldType(Enum):
+class FieldType(UnorderedIntEnum):
     Null = 0
     Boolean = 1
     Integer = 2
@@ -18,7 +18,7 @@ class IntegerMode(IntEnum):
     Medium = 3
     Long = 4
 
-class RealMode(Enum):
+class RealMode(UnorderedIntEnum):
     Normal = 1
     Double = 2
 
@@ -27,7 +27,7 @@ class TextMode(IntEnum):
     Variable = 2
     Text = 3
 
-class FieldAttributes(Flag):
+class FieldAttributes(IntFlag):
     Null = 0
     PrimaryKey = auto()
     AutoIncrement = auto()

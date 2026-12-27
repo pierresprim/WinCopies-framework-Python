@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from collections.abc import Iterable
-from enum import Enum
 from typing import final
 
 from WinCopies import IStringable, Abstract
@@ -16,20 +15,21 @@ from WinCopies.Collections.Iteration import AppendIterableValues, PrependItem
 from WinCopies.Collections.Linked.Singly import ICountableEnumerableList, CountableEnumerableQueue
 from WinCopies.Typing.Collection import Generator
 from WinCopies.Typing.Comparison import IHashableItem
+from WinCopies.Typing.Enum import UnorderedIntEnum
 from WinCopies.Typing.Pairing import DualResult
 
-class IndexType(Enum):
+class IndexType(UnorderedIntEnum):
     Null = 0
     Normal = 1
     Unique = 2
     Key = 3
 
-class KeyType(Enum):
+class KeyType(UnorderedIntEnum):
     Null = 0
     Primary = 1
     Foreign = 2
 
-class IndexKind(Enum):
+class IndexKind(UnorderedIntEnum):
     Null = 0
     Normal = 1
     Unique = 2

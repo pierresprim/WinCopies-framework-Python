@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
-from enum import auto, Enum, Flag
-from typing import final, Callable
+from enum import auto, Enum
+from typing import final, Callable, cast
 
 import sqlite3
 
@@ -25,6 +25,7 @@ from WinCopies.Typing import INullable
 from WinCopies.Typing.Collection import Generator
 from WinCopies.Typing.Delegate import Function, IFunction, IStruct, Struct
 from WinCopies.Typing.Discard import DiscardReason, IDiscardableItem, Disposable, GetDiscardedError
+from WinCopies.Typing.Enum import IntFlag
 from WinCopies.Typing.Pairing import DualValueBool, DualValueNullableInfo, CreateDualResult, CreateDualValueBool, CreateDualValueNullableInfo
 
 
@@ -108,7 +109,7 @@ class _Table(Table):
         
         def Dispose(self) -> None: self.__connection = None
     
-    class FieldAttributes(Flag):
+    class FieldAttributes(IntFlag):
         Null = 0
         Integer = auto()
         PrimaryKey = auto()
@@ -361,7 +362,7 @@ class _Table(Table):
 
                 with indices.GetIterationContext() as rows:
                     for row in rows:
-                        if (result := func(factory, oldIndexName, newIndexName := str(row[0]), indexKind := IndexKind(row[6]), str(row[2]), columns)) is None: oldIndexName = newIndexName
+                        if (result := func(factory, oldIndexName, newIndexName := str(row[0]), indexKind := IndexKind(cast(int, row[6])), str(row[2]), columns)) is None: oldIndexName = newIndexName
 
                         else:
                             for index in result: yield index

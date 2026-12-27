@@ -1,13 +1,13 @@
 from __future__ import annotations
 
-from enum import Flag
 from typing import final, Callable, NoReturn
 
 from WinCopies import Abstract
 from WinCopies.Typing import INullable, Error, GetNullable, GetNullValue
 from WinCopies.Typing.Delegate import Predicate
+from WinCopies.Typing.Enum import IntFlag
 
-class EnumerationOrder(Flag):
+class EnumerationOrder(IntFlag):
     Null = 0
     FIFO = 1
     LIFO = 2

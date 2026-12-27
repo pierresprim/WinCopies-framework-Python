@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from collections.abc import Iterable, Iterator, Generator as _Generator
-from enum import Flag, auto
+from enum import auto
 from types import TracebackType
 from typing import final, Any, NoReturn, Self
 
@@ -12,7 +12,7 @@ from WinCopies.Enum import AddFlag, HasFlag
 from WinCopies.Typing import InvalidOperationError
 from WinCopies.Typing.Collection import Generator
 from WinCopies.Typing.Discard import InvalidatedError, BrokenObjectError
-from WinCopies.Typing.Enum import IntEnum
+from WinCopies.Typing.Enum import IntEnum, IntFlag
 from WinCopies.Typing.Generic import GenericConstraint, IGenericConstraintImplementation
 
 def GetIterationInactiveError() -> InvalidOperationError:
@@ -54,7 +54,7 @@ class IterationResult(IntEnum):
     def HasTerminated(self) -> bool:
         return _Outside(IterationResult.Idle, self, IterationResult.Running)
 
-class IterationData(Flag):
+class IterationData(IntFlag):
     Null = 0
     HasProcessedItems = auto()
     Revoked = auto()

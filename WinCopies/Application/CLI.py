@@ -4,7 +4,6 @@ import sys
 
 from abc import abstractmethod
 from argparse import ArgumentParser as ArgumentParserBase, Namespace, RawDescriptionHelpFormatter
-from enum import Enum
 from typing import final, cast, Callable, Type
 
 from WinCopies import IInterface, Abstract, TryConvertToInt
@@ -15,6 +14,7 @@ from WinCopies.Collections.Util import MakeSequence
 from WinCopies.Delegates import Try
 from WinCopies.Typing.Collection import ReadOnlyArray
 from WinCopies.Typing.Delegate import Action as _Action, Method, Converter, Predicate
+from WinCopies.Typing.Enum import UnorderedIntEnum
 from WinCopies.Typing.Object import PrimitiveType, PrimitiveValue
 
 class IParameterDescription(IDescription):
@@ -115,12 +115,12 @@ class Delegate(Abstract, IDelegate):
     @final
     def GetDescription(self) -> IDescription: return self.__description
 
-class ParameterKind(Enum):
+class ParameterKind(UnorderedIntEnum):
     Null = 0
     Positional = 1
     Optional = 2
 
-class ActionKind(Enum):
+class ActionKind(UnorderedIntEnum):
     Null = 0
     Flag = 1
     Store = 2

@@ -1,8 +1,8 @@
 from abc import abstractmethod
-from enum import Enum
 from typing import final
 
 from WinCopies import IInterface
+from WinCopies.Typing.Enum import UnorderedIntEnum
 
 class ITableNameFormater(IInterface):
     def __init__(self) -> None: super().__init__()
@@ -18,13 +18,13 @@ class IQueryBase[T](ITableNameFormater):
     def GetQuery(self) -> T|None:
         ...
 
-class JoinType(Enum):
+class JoinType(UnorderedIntEnum):
     Null = 0
     Inner = 1
     Outer = 2
 
     @final
-    def __str__(self) -> str:
+    def ToString(self) -> str:
         def getName() -> str: return self.name.upper()
         
         match self:

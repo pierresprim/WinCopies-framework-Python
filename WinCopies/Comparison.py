@@ -1,9 +1,8 @@
-from enum import Flag
-
 from WinCopies.Enum import HasFlag
+from WinCopies.Typing.Enum import IntFlag
 from WinCopies.Typing.Protocols import SupportsEqualityComparison, SupportsRichComparison, SupportsEqualityAndRichComparison
 
-class Closed(Flag):
+class Closed(IntFlag):
     Null = 0
     Left = 1
     Right = 2

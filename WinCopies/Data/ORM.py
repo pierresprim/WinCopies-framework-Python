@@ -2,9 +2,8 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from collections.abc import Iterable, Iterator
-from enum import Enum
 from types import TracebackType
-from typing import overload, final, Callable, Any, Type, cast
+from typing import overload, final, Any, Callable, Type, cast
 
 
 
@@ -37,6 +36,7 @@ from WinCopies.Typing import Error, InvalidOperationError
 from WinCopies.Typing.Collection import Generator
 from WinCopies.Typing.Delegate import Action, Method, Function, Predicate, Converter, Selector, IFunction, IMethodBase, IInitializableConverter, ValueFunction, ValueFunctionUpdater, ValueConverterUpdater
 from WinCopies.Typing.Discard import GetDiscardedError
+from WinCopies.Typing.Enum import UnorderedIntEnum
 from WinCopies.Typing.Monitoring import IMonitor, Monitor
 from WinCopies.Typing.Object import IItem, IValueItem, IValueObject, IItemObject, IReference, IType, Reference, DefaultReference, Type as TypeObject, Map
 from WinCopies.Typing.Pairing import IKeyValuePair, CreateKeyValuePair, CreateDualResult
@@ -275,7 +275,7 @@ class _Set(Abstract, IFieldConditionRecursivelyEnumerable[ITableColumn]):
     @final
     def TryGetRecursiveStackedEnumerator(self, enumerationOrder: EnumerationOrder = EnumerationOrder.FIFO, handler: IRecursiveStackedEnumerationHandler[IFieldParameterSetItem[ITableColumn, IParameter[IOperandValue]]]|None = None) -> IEnumerator[IFieldParameterSetItem[ITableColumn, IParameter[IOperandValue]]]|None: return _TryGetRecursiveStackedEnumerator(self.TryGetEnumerator(), enumerationOrder, handler)
 
-class Role(Enum):
+class Role(UnorderedIntEnum):
     Null = 0
     PrimaryKey = 1
     ForeignKey = 2
@@ -882,7 +882,7 @@ def foreignKeyConfiguration[T: Entity](t: Type[T], columns: IReadOnlyDictionary[
 def foreignKeyConfig[T: Entity](t: Type[T], columns: Iterable[tuple[IColumnParameterAbstract, str|None]]) -> _ForeignKeyConfigDecorator[T]:
     return foreignKeyConfiguration(t, CreateDictionary(dict[IParameterKey, str|None](Select(columns, lambda column: (ParameterKey(column[0]), column[1])))).AsReadOnly())
 
-class CookieOrigin(Enum):
+class CookieOrigin(UnorderedIntEnum):
     Null = 0
     Application = 1
     DataBase = 2
@@ -1721,7 +1721,7 @@ class EntityCollection[T: Entity](Abstract):
 
         return self.__Run(query)
 
-class _RecordType(Enum):
+class _RecordType(UnorderedIntEnum):
     Null = 0
     Insert = 1
     Delete = 2
