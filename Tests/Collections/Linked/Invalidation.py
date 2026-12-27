@@ -42,7 +42,7 @@ import WinCopies.Collections.Linked.Singly.Buffer as Buffer
 import WinCopies.Collections.Linked.Tree as Tree
 import WinCopies.Collections.Registry.Collection as RegistryCollection
 
-from WinCopies.Collections import EnumerationOrder, ReadOnlyArray
+from WinCopies.Collections import EnumerationOrder
 from WinCopies.Collections.Core import ICountable
 from WinCopies.Collections.Enumeration.Abstraction import AbstractEnumeratorBase
 from WinCopies.Collections.Enumeration.Core import IEnumerator
@@ -51,6 +51,7 @@ from WinCopies.Collections.Linked.Doubly.Node import INode, DoublyLinkedNodeAbst
 from WinCopies.Collections.Linked.Doubly.Welded import IList, ICountableList
 from WinCopies.Collections.Linked.Enumeration import GetValueEnumeratorFromNode
 from WinCopies.Collections.Linked.Node import LinkedNodeAbstract
+from WinCopies.Typing.Collection import ReadOnlyArray
 from WinCopies.Typing.Delegate import Converter, Function
 from WinCopies.Typing.Discard import InvalidatedError
 
