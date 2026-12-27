@@ -477,7 +477,7 @@ class RecursiveEnumeratorBase[TItem, TCookie, TStackItems](Selector[TItem], _IRe
             self.__delegate: _IDelegate[_TItem] = delegate
             self.__enumerators: Stack[_TStackItems]|None = None
         
-        def Initialize(self) -> None: self.__enumerators = Stack[_TStackItems]()
+        def Initialize(self) -> None: self.__enumerators = Stack()
 
         def GetEnumerator(self) -> IEnumerator[_TItem]: return self.__delegate.GetEnumerator()
         
@@ -540,9 +540,9 @@ class RecursiveEnumeratorBase[TItem, TCookie, TStackItems](Selector[TItem], _IRe
     def __init__(self, enumerator: IEnumerator[TItem], delegate: IRecursiveEnumerationDelegate[TItem]|None, handler: IRecursiveEnumerationHandlerBase[TItem, TCookie]|None) -> None:
         super().__init__(enumerator)
         
-        self.__cookie: IRecursiveEnumerationCookie[TItem, TCookie, TStackItems] = RecursiveEnumeratorBase[TItem, TCookie, TStackItems].__Cookie(self, _Delegate[TItem](self._GetContainer, self._GetEnumerationItems, super()._MoveNextOverride))
-        self.__moveNext: IRecursiveEnumerationDelegate[TItem] = _NullRecursiveEnumerationDelegate[TItem]() if delegate is None else delegate
-        self.__handler: IRecursiveEnumerationHandlerBase[TItem, TCookie] = _NullRecursiveEnumerationHandler[TItem, TCookie]() if handler is None else handler
+        self.__cookie: IRecursiveEnumerationCookie[TItem, TCookie, TStackItems] = RecursiveEnumeratorBase[TItem, TCookie, TStackItems].__Cookie(self, _Delegate(self._GetContainer, self._GetEnumerationItems, super()._MoveNextOverride))
+        self.__moveNext: IRecursiveEnumerationDelegate[TItem] = _NullRecursiveEnumerationDelegate() if delegate is None else delegate
+        self.__handler: IRecursiveEnumerationHandlerBase[TItem, TCookie] = _NullRecursiveEnumerationHandler() if handler is None else handler
     
     @final
     def _GetCookie(self) -> IRecursiveEnumerationCookie[TItem, TCookie, TStackItems]:
@@ -594,7 +594,7 @@ class RecursiveEnumeratorBase[TItem, TCookie, TStackItems](Selector[TItem], _IRe
     def _OnAborted(self) -> None: self.__handler.OnStoppedEnumeration()
 
 class RecursiveEnumerator[T](RecursiveEnumeratorBase[T, None, IEnumerator[T]]):
-    def __init__(self, enumerator: IEnumerator[T], handler: IRecursiveEnumerationHandler[T]|None = None) -> None: super().__init__(enumerator, _FIFO[T, None, IEnumerator[T]](self._GetCookie), handler)
+    def __init__(self, enumerator: IEnumerator[T], handler: IRecursiveEnumerationHandler[T]|None = None) -> None: super().__init__(enumerator, _FIFO(self._GetCookie), handler)
     
     @final
     def _GetStackItem(self, item: T, enumerator: IEnumerator[T]) -> IEnumerator[T]:
@@ -611,8 +611,8 @@ class StackedRecursiveEnumerator[T](RecursiveEnumeratorBase[T, T, DualResult[T, 
             match enumerationOrder:
                 case EnumerationOrder.Null: return None
                 
-                case EnumerationOrder.FIFO: return _FIFO[T, T, DualResult[T, IEnumerator[T]]](cookieProvider)
-                case EnumerationOrder.LIFO: return _LIFO[T](cookieProvider)
+                case EnumerationOrder.FIFO: return _FIFO(cookieProvider)
+                case EnumerationOrder.LIFO: return _LIFO(cookieProvider)
                 
                 case _: raise ValueError(enumerationOrder)
         
@@ -620,7 +620,7 @@ class StackedRecursiveEnumerator[T](RecursiveEnumeratorBase[T, T, DualResult[T, 
     
     @final
     def _CreateStack(self) -> Stack[DualResult[T, IEnumerator[T]]]:
-        return Stack[DualResult[T, IEnumerator[T]]]()
+        return Stack()
     
     @final
     def _GetStackItem(self, item: T, enumerator: IEnumerator[T]) -> DualResult[T, IEnumerator[T]]:
@@ -676,7 +676,7 @@ class _RecursivelyEnumerableUpdater[T](ValueFunctionUpdater[IEnumerable[T]]):
 
         self.__enumerable: IRecursivelyEnumerable[T] = enumerable
     
-    def _GetValue(self) -> IEnumerable[T]: return EnumeratorProvider[T](lambda: self.__enumerable.TryGetRecursiveEnumerator())
+    def _GetValue(self) -> IEnumerable[T]: return EnumeratorProvider(lambda: self.__enumerable.TryGetRecursiveEnumerator())
 
 class RecursivelyEnumerable[T](Enumerable[T], IRecursivelyEnumerable[T]):
     def __init__(self) -> None:
@@ -684,7 +684,7 @@ class RecursivelyEnumerable[T](Enumerable[T], IRecursivelyEnumerable[T]):
         
         super().__init__()
     
-        self.__recursive: IFunction[IEnumerable[T]] = _RecursivelyEnumerableUpdater[T](self, update) # type: ignore[no-redef]
+        self.__recursive: IFunction[IEnumerable[T]] = _RecursivelyEnumerableUpdater(self, update) # type: ignore[no-redef]
     
     @abstractmethod
     def _AsRecursivelyEnumerable(self, container: T) -> IEnumerable[T]:
@@ -694,9 +694,9 @@ class RecursivelyEnumerable[T](Enumerable[T], IRecursivelyEnumerable[T]):
     def AsRecursivelyEnumerable(self) -> IEnumerable[T]: return self.__recursive.GetValue()
     
     def _TryGetRecursiveEnumerator(self, enumerator: IEnumerator[T], handler: IRecursiveEnumerationHandler[T]|None) -> IEnumerator[T]|None:
-        return DefaultRecursiveEnumerator[T](self, enumerator, self._AsRecursivelyEnumerable, handler)
+        return DefaultRecursiveEnumerator(self, enumerator, self._AsRecursivelyEnumerable, handler)
     def _TryGetRecursiveStackedEnumerator(self, enumerator: IEnumerator[T], enumerationOrder: EnumerationOrder, handler: IRecursiveStackedEnumerationHandler[T]|None) -> IEnumerator[T]|None:
-        return None if enumerationOrder == EnumerationOrder.Null else DefaultRecursiveStackedEnumerator[T](self, enumerator, self._AsRecursivelyEnumerable, enumerationOrder, handler)
+        return None if enumerationOrder == EnumerationOrder.Null else DefaultRecursiveStackedEnumerator(self, enumerator, self._AsRecursivelyEnumerable, enumerationOrder, handler)
 
     def TryGetRecursiveEnumerator(self, enumerationOrder: EnumerationOrder = EnumerationOrder.FIFO, handler: IRecursiveEnumerationHandler[T]|None = None) -> IEnumerator[T]|None:
         if enumerationOrder == EnumerationOrder.Null: return None

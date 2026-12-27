@@ -226,7 +226,7 @@ class _Tuple(_Handler[_ArrayBuffer]):
     def __init__(self) -> None:
         super().__init__()
 
-        self.__items: IQueue[DualResult[object, ValueType]] = Queue[DualResult[object, ValueType]]()
+        self.__items: IQueue[DualResult[object, ValueType]] = Queue()
     
     @final
     def _CreateBuffer(self) -> _ArrayBuffer:
@@ -236,12 +236,12 @@ class _Tuple(_Handler[_ArrayBuffer]):
     def Append(self, key: str, value: DualResult[object, ValueType]) -> None: self.__items.Push(value)
     
     @final
-    def Flush(self) -> None: self._GetBuffer().Initialize(Tuple[DualResult[object, ValueType]](self.__items.AsGenerator()))
+    def Flush(self) -> None: self._GetBuffer().Initialize(Tuple(self.__items.AsGenerator()))
 class _Dictionary(_Handler[_DictionaryBuffer]):
     def __init__(self) -> None:
         super().__init__()
 
-        self.__items: IDictionary[str, DualResult[object, ValueType]] = Dictionary[str, DualResult[object, ValueType]]()
+        self.__items: IDictionary[str, DualResult[object, ValueType]] = Dictionary()
     
     @final
     def _CreateBuffer(self) -> _DictionaryBuffer:
@@ -385,7 +385,7 @@ class _GeneratorAbstract(Abstract):
     def _GetResult(self, generator: _GeneratorAbstract, event: Event, updater: Method[_GeneratorAbstract]) -> INullable[DualResult[INode|None, Event]]:
         updater(generator)
 
-        return GetNullable(DualResult[INode|None, Event](generator.TryGetNode(), event))
+        return GetNullable(DualResult(generator.TryGetNode(), event))
     def _SetResult(self, key: str, value: object, event: Event, handler: _HandlerBase) -> None:
         def append(value: DualResult[object, ValueType]) -> None: handler.Append(key, value)
         
@@ -659,7 +659,7 @@ def _Enumerate(stream: IStreamReader[bytes]) -> Generator[Item]:
 def GetNodeEnumerator(stream: IStreamReader[bytes]) -> IterationContext[DualResult[INode|None, Event]]:
     return Enumerator(AsEnumerator(_Enumerate(stream)))
 def Enumerate(stream: IStreamReader[bytes]) -> IEnumerable[DualResult[INode|None, Event]]:
-    return EnumeratorProvider[DualResult[INode|None, Event]](lambda: GetNodeEnumerator(stream))
+    return EnumeratorProvider(lambda: GetNodeEnumerator(stream))
 
 def GetGenerator(stream: IStreamReader[bytes], events: Events) -> Generator[IKeyValuePair[INode, Events]]:
     def tryGetEvent(event: Event) -> Events|None:
@@ -678,7 +678,7 @@ def GetGenerator(stream: IStreamReader[bytes], events: Events) -> Generator[IKey
 def GetEnumerator(stream: IStreamReader[bytes], events: Events) -> IEnumerator[IKeyValuePair[INode, Events]]:
     return AsEnumerator(GetGenerator(stream, events))
 def GetEnumerable(stream: IStreamReader[bytes], events: Events) -> IEnumerable[IKeyValuePair[INode, Events]]:
-    return IteratorProvider[IKeyValuePair[INode, Events]](lambda: GetGenerator(stream, events))
+    return IteratorProvider(lambda: GetGenerator(stream, events))
 
 class _GeneratorProvider(ObjectGeneratorProvider[INode]):
     def __init__(self) -> None: super().__init__()

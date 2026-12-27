@@ -70,9 +70,9 @@ class ItemRegistry[T: IObjectMonitor](_ItemRegistry[T], IItemRegistry[T], IDefau
     def _InvalidateObjects(self, action: Action|None = None) -> None: _DoForEachItem(Iterate(self.TryGetFirstNode, lambda node: node.GetNext()), lambda node: node.GetValue().InvalidateObjects(), action)
 
 def CreateWeakReferenceRegistry[T: IInvalidatable]() -> IWeakReferenceRegistry[T]: # pyright: ignore[reportInvalidTypeVarUse]
-    return WeakReferenceRegistry[T]()
+    return WeakReferenceRegistry()
 def CreateItemRegistry[T: IObjectMonitor]() -> IItemRegistry[T]: # pyright: ignore[reportInvalidTypeVarUse]
-    return ItemRegistry[T]()
+    return ItemRegistry()
 
 _minimumPurgeThreshold: int = 16
 
@@ -215,7 +215,7 @@ class ObjectRegistryBase[TIn, TOut: IInvalidatable](Abstract, IObjectRegistry[TI
     def __init__(self) -> None:
         super().__init__()
 
-        self.__items: _PurgeableWeakReferenceRegistry[TOut] = _PurgeableWeakReferenceRegistry[TOut]()
+        self.__items: _PurgeableWeakReferenceRegistry[TOut] = _PurgeableWeakReferenceRegistry()
         self.__purger: _Purger = _Purger(self._Purge)
 
         self.__push: Converter[TOut, INodeBase] = self.__PushFirst
@@ -515,10 +515,10 @@ class CollectionRegistry[T: IActivatableMonitor](Abstract, ICollectionRegistry[T
         Args:
             item: The monitor to register.
         """
-        self.__Register(_MonitorEntry[T](lambda: item), item)
+        self.__Register(_MonitorEntry(lambda: item), item)
     @final
     def RegisterMonitor(self, item: T) -> IRemovable:
-        entry: _MonitorEntry[T] = _MonitorEntry[T](ref(item))
+        entry: _MonitorEntry[T] = _MonitorEntry(ref(item))
 
         self.__Register(entry, item)
 

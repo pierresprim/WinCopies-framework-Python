@@ -73,13 +73,13 @@ class _EventManagerBase[TSender, TArgs](_EventManagerAbstract[TSender, TArgs]):
     def __init__(self) -> None: super().__init__()
     
     @final
-    def _GetEventManager(self) -> IEventManager[TSender, TArgs]: return EventManager[TSender, TArgs]()
+    def _GetEventManager(self) -> IEventManager[TSender, TArgs]: return EventManager()
 
 class _CancellalbeEventManagerBase[TSender, TArgs: ICancellableEvent](_EventManagerAbstract[TSender, TArgs]):
     def __init__(self) -> None: super().__init__()
     
     @final
-    def _GetEventManager(self) -> IEventManager[TSender, TArgs]: return CancellableEventManager[TSender, TArgs]()
+    def _GetEventManager(self) -> IEventManager[TSender, TArgs]: return CancellableEventManager()
 class _NotifyableEventManagerBase[TSender, TArgs: INotifyableEvent](_CancellalbeEventManagerBase[TSender, TArgs]):
     def __init__(self) -> None: super().__init__()
 
@@ -107,7 +107,7 @@ class _ILevelEventManagerAbstract[TSender, TCookie, TArgs](_IEventManagerAbstrac
     def InvokeFromCookie(self, sender: TSender, item: TCookie) -> DualValueNullableBool[TArgs]:
         args: TArgs = self._GetEventArgs(item)
 
-        return DualValueNullableBool[TArgs](args, self.Invoke(sender, args))
+        return DualValueNullableBool(args, self.Invoke(sender, args))
 
 class _LevelEventManagerBase[TSender, TCookie, TArgs](_EventManagerBase[TSender, TArgs], _ILevelEventManagerAbstract[TSender, TCookie, TArgs]):
     def __init__(self) -> None: super().__init__()
@@ -121,29 +121,29 @@ class _NotifyableLevelEventManagerBase[TSender, TCookie, TArgs: INotifyableEvent
 class _LevelEventManager[TSender, TCookie](_LevelEventManagerBase[TSender, TCookie, LevelChangedEventArgs[TCookie]]):
     def __init__(self) -> None: super().__init__()
     
-    def _GetEventArgs(self, item: TCookie) -> LevelChangedEventArgs[TCookie]: return LevelChangedEventArgs[TCookie](item)
+    def _GetEventArgs(self, item: TCookie) -> LevelChangedEventArgs[TCookie]: return LevelChangedEventArgs(item)
 @final
 class _EnteringLevelEventManager[TSender, TItem](_LevelEventManagerBase[TSender, TItem, EnteringLevelEventArgs[TItem]]):
     def __init__(self) -> None: super().__init__()
     
-    def _GetEventArgs(self, item: TItem) -> EnteringLevelEventArgs[TItem]: return EnteringLevelEventArgs[TItem](item)
+    def _GetEventArgs(self, item: TItem) -> EnteringLevelEventArgs[TItem]: return EnteringLevelEventArgs(item)
 
 @final
 class _CancellableLevelEventManager[TSender, TCookie](_CancellableLevelEventManagerBase[TSender, TCookie, CancellableLevelChangedEventArgs[TCookie]]):
     def __init__(self) -> None: super().__init__()
     
-    def _GetEventArgs(self, item: TCookie) -> CancellableLevelChangedEventArgs[TCookie]: return CancellableLevelChangedEventArgs[TCookie](item)
+    def _GetEventArgs(self, item: TCookie) -> CancellableLevelChangedEventArgs[TCookie]: return CancellableLevelChangedEventArgs(item)
 
 @final
 class _NotifyableLevelEventManager[TSender, TCookie](_NotifyableLevelEventManagerBase[TSender, TCookie, NotifyableLevelChangedEventArgs[TCookie]]):
     def __init__(self) -> None: super().__init__()
     
-    def _GetEventArgs(self, item: TCookie) -> NotifyableLevelChangedEventArgs[TCookie]: return NotifyableLevelChangedEventArgs[TCookie](item)
+    def _GetEventArgs(self, item: TCookie) -> NotifyableLevelChangedEventArgs[TCookie]: return NotifyableLevelChangedEventArgs(item)
 @final
 class _NotifyableEnteringLevelEventManager[TSender, TItem](_NotifyableLevelEventManagerBase[TSender, TItem, NotifyableEnteringLevelEventArgs[TItem]]):
     def __init__(self) -> None: super().__init__()
     
-    def _GetEventArgs(self, item: TItem) -> NotifyableEnteringLevelEventArgs[TItem]: return NotifyableEnteringLevelEventArgs[TItem](item)
+    def _GetEventArgs(self, item: TItem) -> NotifyableEnteringLevelEventArgs[TItem]: return NotifyableEnteringLevelEventArgs(item)
 
 class IDelegateRecursiveEnumerationHandlerBase[TSender, TItem, TCookie](IRecursiveEnumerationHandlerBase[TItem, TCookie]):
     def __init__(self) -> None: super().__init__()
@@ -182,21 +182,21 @@ class IDelegateRecursiveStackedEnumerationHandler[TSender, TItem](IDelegateRecur
 
 class RecursiveEnumerationHandlerBase[TSender, TItem, TCookie](Abstract, IDelegateRecursiveEnumerationHandlerBase[TSender, TItem, TCookie]):
     def __init__(self, sender: TSender) -> None:
-        def getEntranceLevelEventManager() -> _NotifyableEnteringLevelEventManager[TSender, TItem]: return _NotifyableEnteringLevelEventManager[TSender, TItem]()
+        def getEntranceLevelEventManager() -> _NotifyableEnteringLevelEventManager[TSender, TItem]: return _NotifyableEnteringLevelEventManager()
         
         super().__init__()
 
-        self.__starting: _StartingEventManager[TSender] = _StartingEventManager[TSender]()
-        self.__stopped: _EventManager[TSender] = _EventManager[TSender]()
+        self.__starting: _StartingEventManager[TSender] = _StartingEventManager()
+        self.__stopped: _EventManager[TSender] = _EventManager()
 
-        self.__enteringLevel: _EnteringLevelEventManager[TSender, TItem] = _EnteringLevelEventManager[TSender, TItem]()
-        self.__exitingLevel: _LevelEventManager[TSender, TCookie] = _LevelEventManager[TSender, TCookie]()
+        self.__enteringLevel: _EnteringLevelEventManager[TSender, TItem] = _EnteringLevelEventManager()
+        self.__exitingLevel: _LevelEventManager[TSender, TCookie] = _LevelEventManager()
 
         self.__enteringMainLevel: _NotifyableEnteringLevelEventManager[TSender, TItem] = getEntranceLevelEventManager()
-        self.__exitingMainLevel: _CancellableLevelEventManager[TSender, TCookie] = _CancellableLevelEventManager[TSender, TCookie]()
+        self.__exitingMainLevel: _CancellableLevelEventManager[TSender, TCookie] = _CancellableLevelEventManager()
 
         self.__enteringSublevel: _NotifyableEnteringLevelEventManager[TSender, TItem] = getEntranceLevelEventManager()
-        self.__exitingSublevel: _NotifyableLevelEventManager[TSender, TCookie] = _NotifyableLevelEventManager[TSender, TCookie]()
+        self.__exitingSublevel: _NotifyableLevelEventManager[TSender, TCookie] = _NotifyableLevelEventManager()
         
         self.__sender: TSender = sender
     
@@ -258,7 +258,7 @@ class RecursiveEnumerationHandler[TSender, TItem](RecursiveEnumerationHandlerBas
 
         super().__init__(sender)
 
-        self.__handler: IFunction[IRecursiveStackedEnumerationHandler[TItem]] = RecursiveStackedEnumerationHandlerUpdater[TItem](self, update) # type: ignore[no-redef]
+        self.__handler: IFunction[IRecursiveStackedEnumerationHandler[TItem]] = RecursiveStackedEnumerationHandlerUpdater(self, update) # type: ignore[no-redef]
     
     @final
     def AsStackHandler(self) -> IRecursiveStackedEnumerationHandler[TItem]: return self.__handler.GetValue()

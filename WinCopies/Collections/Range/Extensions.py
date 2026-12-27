@@ -74,11 +74,11 @@ def SetOrderedValues[T: HashableProtocol](lst: IList[T], s: set[T], key: slice, 
     indices: range = getRange(start, stop, step)
 
     # Phase 1 — Validation only
-    oldSet: set[T] = set[T]()
+    oldSet: set[T] = set()
 
     for idx in indices: oldSet.add(lst.GetAt(idx))
 
-    seen: ISet[T] = Set[T]()
+    seen: ISet[T] = Set()
 
     # Two causes, so two messages: one refusal that cannot say which of the two it is would
     # be no better than no message at all.

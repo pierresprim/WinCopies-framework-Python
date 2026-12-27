@@ -164,11 +164,11 @@ class _WeakReference[T: IInvalidatable](Abstract, IWeakReference[T]):
                 case _: pass
     
     def _RegisterNode(self, obj: T, node: IRemovable) -> None:
-        self.__finalizer = DisposableFinalizer[T](obj, node.Remove)
+        self.__finalizer = DisposableFinalizer(obj, node.Remove)
 
     @staticmethod
     def _CreateRegister(obj: T) -> IWeakReferenceRegister[T]:
-        return _WeakReference._Register[T](obj, _WeakReference[T]())
+        return _WeakReference._Register(obj, _WeakReference())
 
 def CreateWeakReferenceRegister[T: IInvalidatable](obj: T) -> IWeakReferenceRegister[T]:
     return _WeakReference[T]._CreateRegister(obj) # pyright: ignore[reportPrivateUsage]
@@ -219,11 +219,11 @@ class _DisposableReference[T: IInvalidatable](Abstract, IWeakReference[T]):
     
     def _RegisterNode(self, obj: T, node: IRemovable) -> None:
         # The node is not removed when the object dies. The registry that holds the cookie drops the node itself, once it finds the object dead.
-        self.__reference = DisposableReference[T](obj)
+        self.__reference = DisposableReference(obj)
 
     @staticmethod
     def _CreateRegister(obj: T) -> IDisposableReferenceRegister[T]:
-        return _DisposableReference._Register[T](obj, _DisposableReference[T]())
+        return _DisposableReference._Register(obj, _DisposableReference())
 
 def CreateDisposableReferenceRegister[T: IInvalidatable](obj: T) -> IDisposableReferenceRegister[T]:
     return _DisposableReference[T]._CreateRegister(obj) # pyright: ignore[reportPrivateUsage]

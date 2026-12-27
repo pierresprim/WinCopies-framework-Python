@@ -77,7 +77,7 @@ class Cursor[TRoot, THandle, TItem](ConverterEnumeratorBase[THandle, TItem], Dis
 
         def updateCookie(cookie: IDisposableCookie) -> None: self.__disposableCookie = cookie
         
-        super().__init__(Iterator[THandle](enumerate()))
+        super().__init__(Iterator(enumerate()))
 
         self.__disposableCookie: IDisposableCookie = self._CreateDisposableCookie(updateCookie) # type: ignore[no-redef]
 

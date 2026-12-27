@@ -182,10 +182,10 @@ def GetNodeEnumerator[T](cookie: ITwoWayEnumerableLinkedListCookie[T], enumerati
     ...
 
 def GetNodeEnumerator[T](cookie: IEnumerableLinkedListCookie[T]|ITwoWayEnumerableLinkedListCookie[T], enumerationOrder: EnumerationOrder = EnumerationOrder.FIFO) -> IInvalidatableEnumerator[ILinkedNode[T]]|IInvalidatableEnumerator[ITwoWayLinkedNode[T]]:
-    return TwoWayNodeEnumerator[T](cookie, enumerationOrder) if isinstance(cookie, ITwoWayEnumerableLinkedListCookie) and enumerationOrder != EnumerationOrder.FIFO else NodeEnumerator[T](cookie)
+    return TwoWayNodeEnumerator(cookie, enumerationOrder) if isinstance(cookie, ITwoWayEnumerableLinkedListCookie) and enumerationOrder != EnumerationOrder.FIFO else NodeEnumerator(cookie)
 
 def GetValueEnumerator[T](nodeEnumerator: IInvalidatableEnumerator[ILinkedNode[T]]) -> IInvalidatableEnumerator[T]:
-    return ValueEnumerator[T](nodeEnumerator)
+    return ValueEnumerator(nodeEnumerator)
 def GetValueIterator[T](nodeEnumerator: IEnumerator[ILinkedNode[T]]|IEnumerator[ITwoWayLinkedNode[T]]) -> Generator[T]:
     return Select(nodeEnumerator.AsIterator(), lambda node: node.GetValue())
 

@@ -210,7 +210,7 @@ class BrowsableUpdater[T](ValueFunctionUpdater[ISortedList[IExplorable]]):
     def _Select(self, item: T) -> IExplorable:
         ...
     
-    def _GetValue(self) -> ISortedList[IExplorable]: return SortedList[IExplorable](Select(self.__items.AsIterable(), lambda item: self._Select(item)))
+    def _GetValue(self) -> ISortedList[IExplorable]: return SortedList(Select(self.__items.AsIterable(), lambda item: self._Select(item)))
 
 class BrowsableAbstract[T](RecursivelyEnumerable[IExplorable], IExplorableObject[T]):
     def __init__(self, innerObject: T) -> None:

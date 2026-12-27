@@ -100,9 +100,9 @@ class FieldParameter[T](_ColumnParameterBase[T, IOperand[T]], IFieldParameter[T]
     def __init__(self, operand: IOperand[T]) -> None: super().__init__(operand)
 
 def CreateFieldParameter[T](operand: IOperand[T]) -> FieldParameter[T]:
-    return FieldParameter[T](operand)
+    return FieldParameter(operand)
 def CreateFieldParameterFromValue[T](operator: Operator, value: T) -> FieldParameter[T]:
-    return CreateFieldParameter(Operand[T](operator, value))
+    return CreateFieldParameter(Operand(operator, value))
 
 __nullProvider: IFunction[FieldParameter[None]]
 __notNullProvider: IFunction[FieldParameter[None]]
@@ -112,7 +112,7 @@ class _NullProviderFunctionUpdater(Abstract, IFunction["FieldParameter[None]"]):
     
     @final
     def GetValue(self) -> FieldParameter[None]:
-        __nullProvider = ValueFunction(FieldParameter[None](GetNullOperand()))
+        __nullProvider = ValueFunction(FieldParameter(GetNullOperand()))
         
         return __nullProvider()
 class _NotNullProviderFunctionUpdater(Abstract, IFunction["FieldParameter[None]"]):
@@ -120,7 +120,7 @@ class _NotNullProviderFunctionUpdater(Abstract, IFunction["FieldParameter[None]"
     
     @final
     def GetValue(self) -> FieldParameter[None]:
-        __notNullProvider = ValueFunction(FieldParameter[None](GetNotNullOperand()))
+        __notNullProvider = ValueFunction(FieldParameter(GetNotNullOperand()))
         
         return __notNullProvider()
 
@@ -175,7 +175,7 @@ class TableColumnArgument(TableArgument[IColumn]):
     def Render(self, builder: IQueryBuilder) -> str: return self.GetValue().ToString(builder.FormatTableName)
 
 def MakeTableValueIterable[T](*values: T) -> Iterable[ITableArgument[T]]:
-    return Select(values, lambda value: TableValueArgument[T](value))
+    return Select(values, lambda value: TableValueArgument(value))
 def MakeTableColumnIterable(*columns: IColumn) -> Iterable[ITableArgument[IColumn]]:
     return Select(columns, lambda column: TableColumnArgument(column))
 

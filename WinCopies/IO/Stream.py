@@ -731,7 +731,7 @@ class TextStreamReaderBase[T: TextIOBase](Reader[T], TextReaderAbstract[T]):
     def TryCreateReader(cookie: IStreamCookie[T]) -> TextStreamReaderBase[T]|None:
         stream: IOBase|None = cookie.GetStream()
 
-        return TextStreamReaderBase[T](cookie) if stream is not None and stream.readable() else None
+        return TextStreamReaderBase(cookie) if stream is not None and stream.readable() else None
 class TextStreamReader(TextStreamReaderBase[TextIOBase]):
     def __init__(self, cookie: IStreamCookie[TextIOBase]) -> None: super().__init__(cookie)
     
@@ -761,7 +761,7 @@ class TextStreamWriterBase[T: TextIOBase](Writer[T], TextWriterAbstract[T]):
     def TryCreateWriter(cookie: IStreamCookie[T]) -> TextStreamWriterBase[T]|None:
         stream: IOBase|None = cookie.GetStream()
 
-        return TextStreamWriterBase[T](cookie) if stream is not None and stream.writable() else None
+        return TextStreamWriterBase(cookie) if stream is not None and stream.writable() else None
 class TextStreamWriter(TextStreamWriterBase[TextIOBase]):
     def __init__(self, cookie: IStreamCookie[TextIOBase]) -> None: super().__init__(cookie)
     
@@ -788,7 +788,7 @@ class BinaryStreamReaderBase[T: BufferedIOBase](Reader[T], BinaryReaderAbstract[
     def TryCreateReader(cookie: IStreamCookie[T]) -> BinaryStreamReaderBase[T]|None:
         stream: IOBase|None = cookie.GetStream()
 
-        return BinaryStreamReaderBase[T](cookie) if stream is not None and stream.readable() else None
+        return BinaryStreamReaderBase(cookie) if stream is not None and stream.readable() else None
 class BinaryStreamReader(BinaryStreamReaderBase[BufferedIOBase]):
     def __init__(self, cookie: IStreamCookie[BufferedIOBase]) -> None: super().__init__(cookie)
     
@@ -815,7 +815,7 @@ class BinaryStreamWriterBase[T: BufferedIOBase](Writer[T], BinaryWriterAbstract[
     def TryCreateWriter(cookie: IStreamCookie[T]) -> BinaryStreamWriterBase[T]|None:
         stream: IOBase|None = cookie.GetStream()
 
-        return BinaryStreamWriterBase[T](cookie) if stream is not None and stream.writable() else None
+        return BinaryStreamWriterBase(cookie) if stream is not None and stream.writable() else None
 class BinaryStreamWriter(BinaryStreamWriterBase[BufferedIOBase]):
     def __init__(self, cookie: IStreamCookie[BufferedIOBase]) -> None: super().__init__(cookie)
     

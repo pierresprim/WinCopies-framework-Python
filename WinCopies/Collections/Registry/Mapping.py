@@ -76,7 +76,7 @@ class KeyedObjectRegistryBase[TKey: HashableProtocol, TIn, TOut: IInvalidatable]
 
             raise
         
-        return CompositeNode(node, _KeyedNode[TKey, TOut](key, reference, items))
+        return CompositeNode(node, _KeyedNode(key, reference, items))
     
     def _Purge(self) -> int:
         def isDead(key: TKey) -> bool:

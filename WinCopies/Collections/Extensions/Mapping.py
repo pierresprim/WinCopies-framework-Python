@@ -107,7 +107,7 @@ class _ReadOnlySetContainerUpdater[T: HashableProtocol](ValueFunctionUpdater[Con
 
         self.__items: _ReadOnlySet[T] = items
     
-    def _GetValue(self) -> ContainerBase[T]: return _SetContainer[T](self.__items)
+    def _GetValue(self) -> ContainerBase[T]: return _SetContainer(self.__items)
 
 class _ReadOnlySet[T: HashableProtocol](CountableEnumerable[T], IReadOnlySet[T]):
     def __init__(self, items: IReadOnlySet[T]) -> None:
@@ -116,7 +116,7 @@ class _ReadOnlySet[T: HashableProtocol](CountableEnumerable[T], IReadOnlySet[T])
         super().__init__()
 
         self.__set: IReadOnlySet[T] = items
-        self.__container: IFunction[ContainerBase[T]] = _ReadOnlySetContainerUpdater[T](self, update) # type: ignore[no-redef]
+        self.__container: IFunction[ContainerBase[T]] = _ReadOnlySetContainerUpdater(self, update) # type: ignore[no-redef]
     
     @final
     def _GetItems(self) -> IReadOnlySet[T]:
@@ -142,7 +142,7 @@ class _ReadOnlySetUpdater[T: HashableProtocol](ValueFunctionUpdater[IReadOnlySet
 
         self.__items: Set[T] = items
     
-    def _GetValue(self) -> IReadOnlySet[T]: return _ReadOnlySet[T](self.__items)
+    def _GetValue(self) -> IReadOnlySet[T]: return _ReadOnlySet(self.__items)
 
 class Set[T: HashableProtocol](Abstract, CountableEnumerable[T], ISet[T]):
     def __init__(self) -> None:
@@ -150,7 +150,7 @@ class Set[T: HashableProtocol](Abstract, CountableEnumerable[T], ISet[T]):
         
         super().__init__()
 
-        self.__readOnly: IFunction[IReadOnlySet[T]] = _ReadOnlySetUpdater[T](self, update) # type: ignore[no-redef]
+        self.__readOnly: IFunction[IReadOnlySet[T]] = _ReadOnlySetUpdater(self, update) # type: ignore[no-redef]
     
     @final
     def AsReadOnly(self) -> IReadOnlySet[T]: return self.__readOnly.GetValue()
@@ -187,7 +187,7 @@ class _ReadOnlyDictionaryUpdater[TKey: HashableProtocol, TValue](ValueFunctionUp
 
         self.__dictionary: DictionaryBase[TKey, TValue] = dictionary
     
-    def _GetValue(self) -> IReadOnlyDictionary[TKey, TValue]: return _ReadOnlyDictionary[TKey, TValue](self.__dictionary)
+    def _GetValue(self) -> IReadOnlyDictionary[TKey, TValue]: return _ReadOnlyDictionary(self.__dictionary)
 
 class DictionaryBase[TKey: HashableProtocol, TValue](Abstract, CountableEnumerable[IKeyValuePair[TKey, TValue]], IDictionary[TKey, TValue]):
     # TODO: Should inherit from Mapping
@@ -196,7 +196,7 @@ class DictionaryBase[TKey: HashableProtocol, TValue](Abstract, CountableEnumerab
         
         super().__init__()
 
-        self.__readOnly: IFunction[IReadOnlyDictionary[TKey, TValue]] = _ReadOnlyDictionaryUpdater[TKey, TValue](self, update) # type: ignore[no-redef]
+        self.__readOnly: IFunction[IReadOnlyDictionary[TKey, TValue]] = _ReadOnlyDictionaryUpdater(self, update) # type: ignore[no-redef]
     
     @final
     def IsEmpty(self) -> bool: return self.GetCount() < 1

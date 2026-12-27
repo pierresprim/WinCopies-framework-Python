@@ -257,7 +257,7 @@ class EventManager[TSender, TArgs](Abstract, IEventManager[TSender, TArgs]):
         """
         super().__init__()
 
-        self.__cookies: IList[EventHandler[TSender, TArgs]] = List[EventHandler[TSender, TArgs]]()
+        self.__cookies: IList[EventHandler[TSender, TArgs]] = List()
         self.__events: IResumableEnumerable[INode[EventHandler[TSender, TArgs]]] = self.__cookies.AsNodeEnumerable()
         
         self.__monitor: IMonitor = Monitor() if monitor is None else monitor
@@ -270,7 +270,7 @@ class EventManager[TSender, TArgs](Abstract, IEventManager[TSender, TArgs]):
         def process(event: INode[EventHandler[TSender, TArgs]]) -> None:
             if event.GetValue()(sender, args): nodes.Push(event)
 
-        nodes: _IList[IRemovable] = Queue[IRemovable]()
+        nodes: _IList[IRemovable] = Queue()
 
         DoForEachItem(events.AsIterable(), process, _ExceptionGroupBuilderProvider(nodes))
         
@@ -300,7 +300,7 @@ class CancellableEventManager[TSender, TArgs: ICancellableEvent](EventManager[TS
 
             return True
 
-        nodes: _IList[IRemovable] = Queue[IRemovable]()
+        nodes: _IList[IRemovable] = Queue()
 
         ForEachItem(events.AsIterable(), process, _ExceptionGroupBuilderProvider(nodes))
 

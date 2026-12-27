@@ -472,12 +472,12 @@ class CompositeExpressionStackedRecursiveEnumerator[TValue, TConnector](StackedR
         return GetEnumerable(enumerationItems)
 
 def TryGetRecursiveEnumerator[TValue, TConnector](enumerator: IEnumerator[ICompositeExpression[TValue, TConnector]]|None, handler: IRecursiveEnumerationHandler[ICompositeExpression[TValue, TConnector]]|None) -> IEnumerator[ICompositeExpression[TValue, TConnector]]|None:
-    return None if enumerator is None else CompositeExpressionRecursiveEnumerator[TValue, TConnector](enumerator, handler)
+    return None if enumerator is None else CompositeExpressionRecursiveEnumerator(enumerator, handler)
 def TryGetRecursiveStackedEnumerator[TValue, TConnector](enumerator: IEnumerator[ICompositeExpression[TValue, TConnector]]|None, enumerationOrder: EnumerationOrder, handler: IRecursiveStackedEnumerationHandler[ICompositeExpression[TValue, TConnector]]|None) -> IEnumerator[ICompositeExpression[TValue, TConnector]]|None:
     return None if enumerator is None or enumerationOrder == EnumerationOrder.Null else CompositeExpressionStackedRecursiveEnumerator(enumerator, enumerationOrder, handler)
 
 def TryGetRecursiveValueEnumerator[TValue, TConnector](enumerator: IEnumerator[ICompositeExpression[TValue, TConnector]]|None) -> IEnumerator[IKeyValuePair[TValue, INullable[TConnector]]]|None:
-    return None if enumerator is None else CompositeExpressionValueEnumerator[TValue, TConnector](enumerator)
+    return None if enumerator is None else CompositeExpressionValueEnumerator(enumerator)
 
 def TryGetEnumerator[TValue, TConnector](expressionRoot: IRecursivelyEnumerable[ICompositeExpression[TValue, TConnector]], enumerationOrder: EnumerationOrder, handler: IRecursiveEnumerationHandler[ICompositeExpression[TValue, TConnector]]|None) -> IEnumerator[ICompositeExpression[TValue, TConnector]]|None:
     if enumerationOrder == EnumerationOrder.Null: return None
@@ -501,7 +501,7 @@ class _CompositeExpressionRootBase[TValue, TConnector](_AbstractCompositeExpress
     def AsIterable(self) -> Iterable[ICompositeExpression[TValue, TConnector]]: return self.__iterable.AsIterable()
     
     @final
-    def TryGetEnumerator(self) -> IEnumerator[ICompositeExpression[TValue, TConnector]]: return CompositeExpressionEnumerator[TValue, TConnector](self)
+    def TryGetEnumerator(self) -> IEnumerator[ICompositeExpression[TValue, TConnector]]: return CompositeExpressionEnumerator(self)
     
     @final
     def TryGetRecursiveEnumerator(self, enumerationOrder: EnumerationOrder = EnumerationOrder.FIFO, handler: IRecursiveEnumerationHandler[ICompositeExpression[TValue, TConnector]]|None = None) -> IEnumerator[ICompositeExpression[TValue, TConnector]]|None: return TryGetEnumerator(self, enumerationOrder, handler)
@@ -514,9 +514,9 @@ class _CompositeExpressionRootBase[TValue, TConnector](_AbstractCompositeExpress
     def TryGetRecursiveStackedValueEnumerator(self, enumerationOrder: EnumerationOrder = EnumerationOrder.FIFO, handler: IRecursiveStackedEnumerationHandler[ICompositeExpression[TValue, TConnector]]|None = None) -> IEnumerator[IKeyValuePair[TValue, INullable[TConnector]]]|None: return TryGetRecursiveValueEnumerator(self.TryGetRecursiveStackedEnumerator(enumerationOrder, handler))
 
 class CompositeExpressionValueRoot[TValue, TConnector](_CompositeExpressionRootBase[TValue, TConnector]):
-    def __init__(self, initial: TValue) -> None: super().__init__(_CompositeExpressionValue[TValue, TConnector](self._GetCookie, None, initial, None))
+    def __init__(self, initial: TValue) -> None: super().__init__(_CompositeExpressionValue(self._GetCookie, None, initial, None))
 class CompositeExpressionRoot[TValue, TConnector](_CompositeExpressionRootBase[TValue, TConnector]):
-    def __init__(self, initial: ICompositeExpressionNode[TValue, TConnector]) -> None: super().__init__(_CompositeExpression[TValue, TConnector](self._GetCookie, None, initial, None))
+    def __init__(self, initial: ICompositeExpressionNode[TValue, TConnector]) -> None: super().__init__(_CompositeExpression(self._GetCookie, None, initial, None))
 
 @final
 class _IterableUpdater[TValue, TConnector](ValueFunctionUpdater[Iterable[ICompositeExpression[TValue, TConnector]]]):
@@ -525,7 +525,7 @@ class _IterableUpdater[TValue, TConnector](ValueFunctionUpdater[Iterable[ICompos
 
         self.__enumerable: IEnumerable[ICompositeExpression[TValue, TConnector]] = enumerable
     
-    def _GetValue(self) -> Iterable[ICompositeExpression[TValue, TConnector]]: return EnumeratorProvider[ICompositeExpression[TValue, TConnector]](lambda: self.__enumerable.TryGetEnumerator())
+    def _GetValue(self) -> Iterable[ICompositeExpression[TValue, TConnector]]: return EnumeratorProvider(lambda: self.__enumerable.TryGetEnumerator())
 
 class _CompositeExpressionNodeBase[TValue, TConnector](_AbstractCompositeExpressionNode[TValue, TConnector], ICompositeExpressionNode[TValue, TConnector]):
     def __init__(self, initial: ICompositeExpression[TValue, TConnector]) -> None:
@@ -533,18 +533,18 @@ class _CompositeExpressionNodeBase[TValue, TConnector](_AbstractCompositeExpress
         
         super().__init__(initial)
 
-        self.__iterable: IFunction[Iterable[ICompositeExpression[TValue, TConnector]]] = _IterableUpdater[TValue, TConnector](self, updateIterable) # type: ignore[no-redef]
+        self.__iterable: IFunction[Iterable[ICompositeExpression[TValue, TConnector]]] = _IterableUpdater(self, updateIterable) # type: ignore[no-redef]
     
     @final
-    def TryGetEnumerator(self) -> IEnumerator[ICompositeExpression[TValue, TConnector]]|None: return CompositeExpressionEnumerator[TValue, TConnector](self)
+    def TryGetEnumerator(self) -> IEnumerator[ICompositeExpression[TValue, TConnector]]|None: return CompositeExpressionEnumerator(self)
     
     @final
     def AsIterable(self) -> Iterable[ICompositeExpression[TValue, TConnector]]: return self.__iterable.GetValue()
 
 class CompositeExpressionValueNode[TValue, TConnector](_CompositeExpressionNodeBase[TValue, TConnector]):
-    def __init__(self, initial: TValue) -> None: super().__init__(_CompositeExpressionValue[TValue, TConnector](self._GetCookie, None, initial, None))
+    def __init__(self, initial: TValue) -> None: super().__init__(_CompositeExpressionValue(self._GetCookie, None, initial, None))
 class CompositeExpressionNode[TValue, TConnector](_CompositeExpressionNodeBase[TValue, TConnector]):
-    def __init__(self, initial: ICompositeExpressionNode[TValue, TConnector]) -> None: super().__init__(_CompositeExpression[TValue, TConnector](self._GetCookie, None, initial, None))
+    def __init__(self, initial: ICompositeExpressionNode[TValue, TConnector]) -> None: super().__init__(_CompositeExpression(self._GetCookie, None, initial, None))
 
 def CreateCompositeExpressionRoot[TRoot, TValue, TConnector](constructor: Converter[TValue, TRoot], converter: Converter[TRoot, ICompositeExpressionRoot[TValue, TConnector]], connector: TConnector, values: Iterable[TValue]) -> TRoot|None:
     set: TRoot|None = None

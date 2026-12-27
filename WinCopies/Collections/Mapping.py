@@ -117,7 +117,7 @@ class IDictionary[TKey: HashableProtocol, TValue](IReadOnlyDictionary[TKey, TVal
     def TryRemove[TDefault](self, key: TKey, defaultValue: TDefault|None = None) -> DualValueBool[TValue|TDefault|None]:
         result: INullable[TValue] = self.TryRemoveItem(key)
 
-        return DualValueBool[TValue](result.GetValue(), True) if result.HasValue() else DualValueBool[TDefault|None](defaultValue, False)
+        return DualValueBool(result.GetValue(), True) if result.HasValue() else DualValueBool(defaultValue, False)
 
     @final
     def Remove(self, key: TKey) -> TValue:

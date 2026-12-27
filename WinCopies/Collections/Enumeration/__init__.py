@@ -369,7 +369,7 @@ class _EmptyIterationContext[T](IterationContext[T]):
 
     def __next__(self) -> T: raise StopIteration()
 
-__emptyIterationContext: _EmptyIterationContext[Any] = _EmptyIterationContext[Any]()
+__emptyIterationContext: _EmptyIterationContext[Any] = _EmptyIterationContext()
 
 def _GetEmptyIterationContext[T]() -> IterationContext[T]: # pyright: ignore[reportInvalidTypeVarUse]
     return __emptyIterationContext
@@ -377,9 +377,9 @@ def _GetEmptyIterationContext[T]() -> IterationContext[T]: # pyright: ignore[rep
 def _GetIterationContext[T](items: IEnumerable[T]|Iterable[T], disposeGenerator: bool = False) -> IterationContext[T]:
     match items:
         case IEnumerable(): return items.GetIterationContext()
-        case _Generator() if disposeGenerator: return _GenerationContext[T](items)
+        case _Generator() if disposeGenerator: return _GenerationContext(items)
         
-        case _: return _IterationContext[T](iter(items))
+        case _: return _IterationContext(iter(items))
 
 def TryGetIterationContext[T](items: IEnumerable[T]|Iterable[T]|None, disposeGenerator: bool = False) -> IterationContext[T]|None:
     """

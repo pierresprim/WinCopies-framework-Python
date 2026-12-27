@@ -260,7 +260,7 @@ class IImmutableSortedTupleProvider[T: SupportsEqualityAndRichComparison](_IImmu
 
     @final
     def _CreateImmutableSortedTuple(self) -> ImmutableSortedTuple[T]:
-        return _ImmutableSortedTuple[T](CreateTuple(self._GetInnerSequence()))
+        return _ImmutableSortedTuple(CreateTuple(self._GetInnerSequence()))
 
 class ISortedTupleCollection[T: SupportsEqualityAndRichComparison](ISortedTuple[T], _ISortedTupleCollection[T, "ImmutableSortedTuple[T]"], IImmutableSortedTupleProvider[T]):
     def __init__(self) -> None: super().__init__()
@@ -303,9 +303,9 @@ class _DefaultMonitor(Abstract, IResumableEnumeratorMonitor, IRevocableViewMonit
     def Remove(self) -> None: pass
 
     @final
-    def CreateEnumerator[T](self, items: _ITupleCore[T], strict: bool = False) -> IInvalidatableEnumerator[T]: return TupleEnumerator[T](items)
+    def CreateEnumerator[T](self, items: _ITupleCore[T], strict: bool = False) -> IInvalidatableEnumerator[T]: return TupleEnumerator(items)
     @final
-    def CreateResumableEnumerator[T](self, items: _ITupleCore[T], strict: bool = False) -> IInvalidatableResumableEnumerator[T]: return ResumableTupleEnumerator[T](items)
+    def CreateResumableEnumerator[T](self, items: _ITupleCore[T], strict: bool = False) -> IInvalidatableResumableEnumerator[T]: return ResumableTupleEnumerator(items)
 
 @final
 class _CollectionMonitors(_DefaultMonitor, ICollectionMonitors):
@@ -329,7 +329,7 @@ def _GetCollectionMonitors() -> ICollectionMonitors:
 class _ImmutableTuple[T](_ImmutableTupleBase[T, "_ImmutableTuple[T]"], ITuple[T]):
     def __init__(self, items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T], reversed: ImmutableTuple[T]|None = None) -> None: super().__init__(items, reversed)
 
-    def _CreateImmutableTuple(self, items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T], reversed: _ImmutableTuple[T]|None = None) -> ImmutableTuple[T]: return _ImmutableTuple[T](items, reversed)
+    def _CreateImmutableTuple(self, items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T], reversed: _ImmutableTuple[T]|None = None) -> ImmutableTuple[T]: return _ImmutableTuple(items, reversed)
     def _AsCollection(self) -> ImmutableTuple[T]: return self
 
     def GetCollectionMonitors(self) -> ICollectionMonitors: return _GetCollectionMonitors()
@@ -346,8 +346,8 @@ class _ImmutableTuple[T](_ImmutableTupleBase[T, "_ImmutableTuple[T]"], ITuple[T]
 class _ImmutableEquatableTuple[T: EquatableProtocol](_ImmutableEquatableTupleBase[T, "_ImmutableEquatableTuple[T]", _ImmutableTuple[T]], IEquatableTuple[T]):
     def __init__(self, items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T], reversed: ImmutableEquatableTuple[T]|None = None) -> None: super().__init__(items, reversed)
 
-    def _CreateTuple(self, items: ReadOnlyArray[T]) -> ImmutableTuple[T]: return _ImmutableTuple[T](items)
-    def _CreateImmutableTuple(self, items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T], reversed: ImmutableEquatableTuple[T]|None = None) -> ImmutableEquatableTuple[T]: return _ImmutableEquatableTuple[T](items, reversed)
+    def _CreateTuple(self, items: ReadOnlyArray[T]) -> ImmutableTuple[T]: return _ImmutableTuple(items)
+    def _CreateImmutableTuple(self, items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T], reversed: ImmutableEquatableTuple[T]|None = None) -> ImmutableEquatableTuple[T]: return _ImmutableEquatableTuple(items, reversed)
     def _AsCollection(self) -> ImmutableEquatableTuple[T]: return self
 
     def GetCollectionMonitors(self) -> ICollectionMonitors: return _GetCollectionMonitors()
@@ -367,8 +367,8 @@ class _ImmutableEquatableTuple[T: EquatableProtocol](_ImmutableEquatableTupleBas
 class _ImmutableSortedTuple[T: SupportsEqualityAndRichComparison](_ImmutableSortedTupleBase[T, "_ImmutableSortedTuple[T]", _ImmutableTuple[T]], ISortedTuple[T]):
     def __init__(self, items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T], reversed: ImmutableSortedTuple[T]|None = None, order: ISortOrder|None = None) -> None: super().__init__(items, reversed, order)
 
-    def _CreateTuple(self, items: ReadOnlyArray[T]) -> ImmutableTuple[T]: return _ImmutableTuple[T](items)
-    def _CreateImmutableSortedTuple(self, items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T], reversed: ImmutableSortedTuple[T]|None = None, order: ISortOrder|None = None) -> ImmutableSortedTuple[T]: return _ImmutableSortedTuple[T](items, reversed, order)
+    def _CreateTuple(self, items: ReadOnlyArray[T]) -> ImmutableTuple[T]: return _ImmutableTuple(items)
+    def _CreateImmutableSortedTuple(self, items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T], reversed: ImmutableSortedTuple[T]|None = None, order: ISortOrder|None = None) -> ImmutableSortedTuple[T]: return _ImmutableSortedTuple(items, reversed, order)
     def _AsCollection(self) -> ImmutableSortedTuple[T]: return self
 
     def GetCollectionMonitors(self) -> ICollectionMonitors: return _GetCollectionMonitors()
@@ -390,6 +390,6 @@ type ImmutableEquatableTuple[T: EquatableProtocol] = _ImmutableEquatableTuple[T]
 type ImmutableSortedTuple[T: SupportsEqualityAndRichComparison] = _ImmutableSortedTuple[T]
 
 def CreateImmutableTuple[T](items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T]) -> ImmutableTuple[T]:
-    return _ImmutableTuple[T](items)
+    return _ImmutableTuple(items)
 def CreateImmutableEquatableTuple[T: EquatableProtocol](items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T]) -> ImmutableEquatableTuple[T]:
-    return _ImmutableEquatableTuple[T](items)
+    return _ImmutableEquatableTuple(items)

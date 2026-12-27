@@ -107,7 +107,7 @@ class _Enumerator[T](EnumeratorBase[T]):
     def TryCreate(enumerator: _AbstractionEnumerator[T]) -> IEnumerator[T]:
         first: _IToken[T]|None = enumerator.GetFirst()
 
-        return enumerator if first is None else _Enumerator[T](_AbstractEnumerator[T](enumerator), first)
+        return enumerator if first is None else _Enumerator(_AbstractEnumerator(enumerator), first)
     
     def IsResetSupported(self) -> bool: return True
     
@@ -127,7 +127,7 @@ class _Enumerator[T](EnumeratorBase[T]):
         
         return False
     
-    def _OnEnded(self) -> None: self.__token = _NullToken[T]()
+    def _OnEnded(self) -> None: self.__token = _NullToken()
     
     def _ResetOverride(self) -> bool:
         token: _IToken[T]|None = self.__enumerator.GetFirst()
@@ -167,7 +167,7 @@ class _AbstractionEnumerator[T](AbstractionEnumerator[T, T]):
         
         node: IDoublyLinkedNode[T]|None = items.GetFirst() if first else items.GetLast()
 
-        return None if node is None else _Token[T](node, first)
+        return None if node is None else _Token(node, first)
     
     def GetFirst(self) -> _IToken[T]|None:
         return self.__GetToken(True)
@@ -176,7 +176,7 @@ class _AbstractionEnumerator[T](AbstractionEnumerator[T, T]):
     
     def _OnStarting(self) -> bool:
         if super()._OnStarting():
-            self.__items = List[T]()
+            self.__items = List()
 
             return True
         
@@ -214,7 +214,7 @@ class _ItemEnumerable[T](Enumerable[T]):
     def __init__(self, builder: _ICookie[T], enumerator: IEnumerator[T]) -> None:
         super().__init__()
 
-        self.__enumerator: _AbstractionEnumerator[T] = _AbstractionEnumerator[T](builder, enumerator)
+        self.__enumerator: _AbstractionEnumerator[T] = _AbstractionEnumerator(builder, enumerator)
 
     @final
     def IsResumable(self) -> bool|None: return None
@@ -240,7 +240,7 @@ class _Enumerable[T](Enumerable[T]):
 
             return None
         
-        iterable: IEnumerable[T] = _ItemEnumerable[T](self.__builder, enumerator)
+        iterable: IEnumerable[T] = _ItemEnumerable(self.__builder, enumerator)
 
         self.__builder.SetIterable(iterable)
 
@@ -261,7 +261,7 @@ class IterableBuilder[T](Enumerable[T]):
     def __init__(self, iterable: IEnumerable[T]|Iterable[T]) -> None:
         super().__init__()
 
-        self.__iterable: IEnumerable[T] = _Enumerable[T](IterableBuilder[T]._Cookie(self.__SetIterable, self.__UnsetIterable), AsEnumerable(iterable))
+        self.__iterable: IEnumerable[T] = _Enumerable(IterableBuilder[T]._Cookie(self.__SetIterable, self.__UnsetIterable), AsEnumerable(iterable))
     
     @final
     def __UpdateIterable(self, iterable: IEnumerable[T]) -> None:
@@ -285,9 +285,9 @@ def _BuildIterable[T](items: Iterable[T]) -> Iterable[T]:
         case Sequence()|Mapping(): return cast(Iterable[T], items)
         case IterableBuilder(): return items
         
-        case _: return IterableBuilder[T](items)
+        case _: return IterableBuilder(items)
 def _BuildEnumerable[T](items: IEnumerable[T]) -> IEnumerable[T]:
-    return items if items.IsResumable() else IterableBuilder[T](items)
+    return items if items.IsResumable() else IterableBuilder(items)
 
 def BuildIterable[T](items: IEnumerable[T]|Iterable[T]) -> Iterable[T]:
     return _BuildEnumerable(items).AsIterable() if isinstance(items, IEnumerable) else _BuildIterable(items)

@@ -104,8 +104,8 @@ class _CursorProvider[T](Abstract, IReadOnlyLinkedCursorProvider[T]):
     def __init__(self, source: _CursorSource[T]) -> None:
         super().__init__()
 
-        self.__queued: IReadOnlyCountableEnumerableQueue[T] = _QueuedCursor[T](source)
-        self.__stacked: IReadOnlyCountableEnumerableStack[T] = _StackedCursor[T](source)
+        self.__queued: IReadOnlyCountableEnumerableQueue[T] = _QueuedCursor(source)
+        self.__stacked: IReadOnlyCountableEnumerableStack[T] = _StackedCursor(source)
 
     def AsQueuedCursor(self) -> IReadOnlyCountableEnumerableQueue[T]: return self.__queued
     def AsStackedCursor(self) -> IReadOnlyCountableEnumerableStack[T]: return self.__stacked
@@ -116,7 +116,7 @@ class _CursorProviderUpdater[T](ValueFunctionUpdater[IReadOnlyLinkedCursorProvid
 
         self.__source: _CursorSource[T] = source
 
-    def _GetValue(self) -> IReadOnlyLinkedCursorProvider[T]: return _CursorProvider[T](self.__source)
+    def _GetValue(self) -> IReadOnlyLinkedCursorProvider[T]: return _CursorProvider(self.__source)
 
 class IRevocableViewRegistry(IRevocableViewMonitor, IActivatableMonitor):
     def __init__(self) -> None: super().__init__()
@@ -188,7 +188,7 @@ class _RevocableViewCookie[T](InvalidatableObjectProvider[T]):
 
     @staticmethod
     def Create(items: T, onDisposed: Method[DiscardReason]|None) -> _IRevocableViewCookie[T]:
-        return _RevocableViewCookie._Cookie[T](_RevocableViewCookie[T](items, onDisposed))
+        return _RevocableViewCookie._Cookie(_RevocableViewCookie(items, onDisposed))
 
     def _DisposeOverride(self, reason: DiscardReason) -> None:
         super()._DisposeOverride(reason)
@@ -224,14 +224,14 @@ class _ReversedViewProviderBase[TCollection, TMonitor](Abstract, IViewProvider[T
 class _ReversedViewProvider[T](_ReversedViewProviderBase[ITuple[T], ICollectionViewMonitor[T]]):
     def __init__(self, items: ITuple[T]) -> None: super().__init__(items)
 
-    def _CreateMonitor(self, items: ITuple[T]) -> ICollectionViewMonitor[T]: return CollectionViewMonitor[T](items)
+    def _CreateMonitor(self, items: ITuple[T]) -> ICollectionViewMonitor[T]: return CollectionViewMonitor(items)
 
     def _GetView(self, monitor: ICollectionViewMonitor[T]) -> ITuple[T]: return monitor.GetImmutableView()
 @final
 class _ReversedEquatableViewProvider[T](_ReversedViewProviderBase[IEquatableTuple[T], IEquatableCollectionViewMonitor[T]]):
     def __init__(self, items: IEquatableTuple[T]) -> None: super().__init__(items)
 
-    def _CreateMonitor(self, items: IEquatableTuple[T]) -> IEquatableCollectionViewMonitor[T]: return EquatableCollectionViewMonitor[T](items)
+    def _CreateMonitor(self, items: IEquatableTuple[T]) -> IEquatableCollectionViewMonitor[T]: return EquatableCollectionViewMonitor(items)
 
     def _GetView(self, monitor: IEquatableCollectionViewMonitor[T]) -> IEquatableTuple[T]: return monitor.GetImmutableView()
 
@@ -239,7 +239,7 @@ class _ReversedEquatableViewProvider[T](_ReversedViewProviderBase[IEquatableTupl
 class _ReversedSortedViewProvider[T: SupportsEqualityAndRichComparison](_ReversedViewProviderBase[ISortedTuple[T], ISortedCollectionViewMonitor[T]]):
     def __init__(self, items: ISortedTuple[T]) -> None: super().__init__(items)
 
-    def _CreateMonitor(self, items: ISortedTuple[T]) -> ISortedCollectionViewMonitor[T]: return SortedCollectionViewMonitor[T](items)
+    def _CreateMonitor(self, items: ISortedTuple[T]) -> ISortedCollectionViewMonitor[T]: return SortedCollectionViewMonitor(items)
 
     def _GetView(self, monitor: ISortedCollectionViewMonitor[T]) -> ISortedTuple[T]: return monitor.GetImmutableView()
 
@@ -388,7 +388,7 @@ class _IRevocableView[TItem, TCollection](_IRevocableViewBase[TItem, TCollection
 
     @final
     def _CreateCursorProviderUpdater(self, updater: Method[IFunction[IReadOnlyLinkedCursorProvider[TItem]]]) -> _CursorProviderUpdater[TItem]:
-        return _CursorProviderUpdater[TItem](_CursorSource[TItem](self, lambda: self._AsContainer(self._GetSource())), updater)
+        return _CursorProviderUpdater(_CursorSource(self, lambda: self._AsContainer(self._GetSource())), updater)
 
     @abstractmethod
     def _GetCookie(self) -> _IRevocableViewCookie[TCollection]:
@@ -436,7 +436,7 @@ class _RevocableView[T](RevocableViewBase[T], _IRevocableView[T, ITuple[T]]):
 
     def _AsReversedView(self, items: ITuple[T]) -> ITuple[T]: return items.AsReversed()
 
-    def _CreateViewProvider(self, items: ITuple[T]) -> IViewProvider[ITuple[T]]: return _ReversedViewProvider[T](items)
+    def _CreateViewProvider(self, items: ITuple[T]) -> IViewProvider[ITuple[T]]: return _ReversedViewProvider(items)
 
     def ToImmutable(self) -> ImmutableTuple[T]: return self._GetSource().ToImmutable()
 @final
@@ -458,7 +458,7 @@ class _EquatableRevocableView[T](EquatableRevocableViewBase[T], _IRevocableView[
     def ToImmutable(self) -> ImmutableTuple[T]: return self._GetSource().ToImmutable()
     def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._GetSource().ToImmutableEquatable()
 
-    def _CreateViewProvider(self, items: IEquatableTuple[T]) -> IViewProvider[IEquatableTuple[T]]: return _ReversedEquatableViewProvider[T](items)
+    def _CreateViewProvider(self, items: IEquatableTuple[T]) -> IViewProvider[IEquatableTuple[T]]: return _ReversedEquatableViewProvider(items)
 
     def Equals(self, item: Self|object) -> bool: return self._GetSource().Equals(item)
 
@@ -481,7 +481,7 @@ class _SortedRevocableView[T: SupportsEqualityAndRichComparison](SortedRevocable
     def ToImmutable(self) -> ImmutableTuple[T]: return self._GetSource().ToImmutable()
     def ToImmutableSorted(self) -> ImmutableSortedTuple[T]: return self._GetSource().ToImmutableSorted()
 
-    def _CreateViewProvider(self, items: ISortedTuple[T]) -> IViewProvider[ISortedTuple[T]]: return _ReversedSortedViewProvider[T](items)
+    def _CreateViewProvider(self, items: ISortedTuple[T]) -> IViewProvider[ISortedTuple[T]]: return _ReversedSortedViewProvider(items)
 
     def TryBisect(self, item: T, right: bool = False) -> DualValueBool[int]: return self._GetSource().TryBisect(item, right)
     def TryBisectWithKey[U: SupportsEqualityAndRichComparison](self, item: U, converter: Converter[T, U], right: bool = False) -> DualValueBool[int]: return self._GetSource().TryBisectWithKey(item, converter, right)

@@ -429,7 +429,7 @@ class FrameHierarchy(Abstract):
                 hierarchy: Sequence[str] = moduleName.split('.')
                 parent: str|None = None
 
-                return GetNullable(Array[str]([parent for i in range(1, len(hierarchy)) if (parent := hierarchy[i]) in modules]))
+                return GetNullable(Array([parent for i in range(1, len(hierarchy)) if (parent := hierarchy[i]) in modules]))
             
             self.__hierarchy = tryGetHierarchy()
         
@@ -501,7 +501,7 @@ class _TypeUpdater[T](ValueFunctionUpdater[IArray[IFunctionInfo]]):
         self.__type: TypeInfo[T] = t
     
     def _GetValue(self) -> IArray[IFunctionInfo]:
-        return Array[IFunctionInfo](_Function(func.GetValue(), self.__type) for func in EnumerateFunctions(self.__type.GetType()))
+        return Array(_Function(func.GetValue(), self.__type) for func in EnumerateFunctions(self.__type.GetType()))
 
 class TypeInfo[T](Abstract, ITypeInfo):
     def __init__(self, type: Type[T]) -> None:
@@ -510,7 +510,7 @@ class TypeInfo[T](Abstract, ITypeInfo):
         super().__init__()
 
         self.__type: Type[T] = type
-        self.__functions: IFunction[IArray[IFunctionInfo]] = _TypeUpdater[T](self, update) # type: ignore[no-redef]
+        self.__functions: IFunction[IArray[IFunctionInfo]] = _TypeUpdater(self, update) # type: ignore[no-redef]
     
     @final
     def GetType(self) -> Type[T]: return self.__type

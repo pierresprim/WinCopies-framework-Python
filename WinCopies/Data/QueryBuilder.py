@@ -162,7 +162,7 @@ class _ConditionalQueryWriter[T: IConditionalQueryWriter](Abstract, IConditional
     def __init__(self, prefix: str, writer: T) -> None:
         super().__init__()
         
-        self.__builder: _IConditionalQueryWriterCookie[T] = _ConditionalQueryWriterCookie[T](prefix, writer)
+        self.__builder: _IConditionalQueryWriterCookie[T] = _ConditionalQueryWriterCookie(prefix, writer)
     
     @final
     def _GetBuilder(self) -> T:
@@ -199,7 +199,7 @@ class _ConditionalQueryWriter[T: IConditionalQueryWriter](Abstract, IConditional
 
         builder.Dispose()
 
-        self.__builder = _NullConditionalQueryWriterCookie[T](builder)
+        self.__builder = _NullConditionalQueryWriterCookie(builder)
 @final
 class _SelectionQueryWriter(_ConditionalQueryWriter[ISelectionQueryWriter], ISelectionQueryWriter):
     def __init__(self, prefix: str, writer: ISelectionQueryWriter) -> None: super().__init__(prefix, writer)
@@ -221,7 +221,7 @@ class ConditionalQueryBuilder(Abstract, IConditionalQueryBuilder):
 
         self.__query: IQueryBase[object] = query
         self.__stream: IMemoryTextStream = MemoryTextStream()
-        self.__args: ICountableEnumerableList[object] = CountableEnumerableQueue[object]()
+        self.__args: ICountableEnumerableList[object] = CountableEnumerableQueue()
     
     @final
     def _GetQuery(self) -> IQueryBase[object]:

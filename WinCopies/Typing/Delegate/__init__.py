@@ -120,7 +120,7 @@ class _ValueConverterInitializer[TIn, TOut](Abstract, IInitializableConverter[TI
         return self.__converter.ConvertValue(value)
     
     def __Update(self, value: TOut) -> None:
-        self.__updater(_ValueConverter[TIn, TOut](value))
+        self.__updater(_ValueConverter(value))
 
     @final
     def Convert(self, value: TIn) -> TOut:
@@ -144,7 +144,7 @@ class _UpdatableValueConverterInitializer[TIn, TOut](Abstract, IInitializableCon
         return self.__converter.GetValueConverter()
     
     def __Update(self, value: TIn) -> IInitializableConverter[TIn, TOut]:
-        converter: IInitializableConverter[TIn, TOut] = _UpdatableValueConverter[TIn, TOut](value, self.__GetConverter())
+        converter: IInitializableConverter[TIn, TOut] = _UpdatableValueConverter(value, self.__GetConverter())
 
         self.__updater(converter)
 
@@ -205,7 +205,7 @@ class ValueFunctionUpdater[T](ValueFunctionUpdaterBase[T, IFunction[T]]):
     def _AsFunction(self, function: IFunction[T]) -> IFunction[T]: return function
     
     @final
-    def _CreateFunction(self, value: T) -> IFunction[T]: return ValueFunction[T](value)
+    def _CreateFunction(self, value: T) -> IFunction[T]: return ValueFunction(value)
 
 class ConverterUpdater[TIn, TOut](Abstract, IInitializableConverter[TIn, TOut]):
     def __init__(self, updater: Method[IInitializableConverter[TIn, TOut]]) -> None:
@@ -236,7 +236,7 @@ class ValueConverterUpdater[TIn, TOut](ConverterUpdater[TIn, TOut]):
     
     @final
     def _GetConverter(self, updater: Method[IInitializableConverter[TIn, TOut]]) -> IInitializableConverter[TIn, TOut]:
-        return _ValueConverterInitializer[TIn, TOut](self, updater)
+        return _ValueConverterInitializer(self, updater)
 class UpdatableValueConverterUpdater[TIn, TOut](ConverterUpdater[TIn, TOut]):
     def __init__(self, updater: Method[IInitializableConverter[TIn, TOut]]) -> None: super().__init__(updater)
     
@@ -246,7 +246,7 @@ class UpdatableValueConverterUpdater[TIn, TOut](ConverterUpdater[TIn, TOut]):
     
     @final
     def _GetConverter(self, updater: Method[IInitializableConverter[TIn, TOut]]) -> IInitializableConverter[TIn, TOut]:
-        return _UpdatableValueConverterInitializer[TIn, TOut](self, updater)
+        return _UpdatableValueConverterInitializer(self, updater)
 
 class SelectionUpdater[TClass, TInterface](ValueFunctionUpdater[TInterface], GenericConstraint[TClass, TInterface]):
     def __init__(self, value: TClass, updater: Method[IFunction[TInterface]]) -> None:
@@ -289,7 +289,7 @@ class ValueProvider[T](Abstract, IFunction[T]):
         
         super().__init__()
 
-        self.__valueProvider: IFunction[T] = _ValueProviderUpdater[T](valueProvider, update) # type: ignore[no-redef]
+        self.__valueProvider: IFunction[T] = _ValueProviderUpdater(valueProvider, update) # type: ignore[no-redef]
     
     def GetValue(self) -> T: return self.__valueProvider.GetValue()
 
@@ -333,7 +333,7 @@ class _StructFunctionUpdater[T](ValueFunctionUpdater[IFunction[T]]):
 
         self.__struct: IStruct[T] = struct
     
-    def _GetValue(self) -> IFunction[T]: return _StructFunction[T](self.__struct)
+    def _GetValue(self) -> IFunction[T]: return _StructFunction(self.__struct)
 @final
 class _StructMethodUpdater[T](ValueFunctionUpdater[IMethod[T]]):
     def __init__(self, struct: IStruct[T], updater: Method[IFunction[IMethod[T]]]) -> None:
@@ -341,7 +341,7 @@ class _StructMethodUpdater[T](ValueFunctionUpdater[IMethod[T]]):
 
         self.__struct: IStruct[T] = struct
     
-    def _GetValue(self) -> IMethod[T]: return _StructMethod[T](self.__struct)
+    def _GetValue(self) -> IMethod[T]: return _StructMethod(self.__struct)
 
 class StructBase[T](Abstract, IStruct[T]):
     def __init__(self) -> None:
@@ -350,11 +350,11 @@ class StructBase[T](Abstract, IStruct[T]):
         
         super().__init__()
 
-        self.__function: IFunction[IFunction[T]] = _StructFunctionUpdater[T](self, updateFunction) # type: ignore[no-redef]
-        self.__method: IFunction[IMethod[T]] = _StructMethodUpdater[T](self, updateMethod) # type: ignore[no-redef]
+        self.__function: IFunction[IFunction[T]] = _StructFunctionUpdater(self, updateFunction) # type: ignore[no-redef]
+        self.__method: IFunction[IMethod[T]] = _StructMethodUpdater(self, updateMethod) # type: ignore[no-redef]
 
     @final
-    def Copy(self) -> IStruct[T]: return Struct[T](self.GetValue())
+    def Copy(self) -> IStruct[T]: return Struct(self.GetValue())
     
     @final
     def AsFunction(self) -> IFunction[T]: return self.__function.GetValue()
@@ -401,7 +401,7 @@ class ValueStructUpdater[T](StructUpdater[T]):
     def __init__(self, updater: Method[IStruct[T]]) -> None: super().__init__(updater)
     
     @final
-    def _GetStruct(self, value: T) -> IStruct[T]: return Struct[T](value)
+    def _GetStruct(self, value: T) -> IStruct[T]: return Struct(value)
 
 @final
 class _HandleUpdater[T](ValueStructUpdater[T]):
@@ -419,7 +419,7 @@ class Handle[T](StructBase[T]):
         
         super().__init__()
 
-        self.__struct: IStructBase[T] = _HandleUpdater[T](valueProvider, update) # type: ignore[no-redef]
+        self.__struct: IStructBase[T] = _HandleUpdater(valueProvider, update) # type: ignore[no-redef]
     
     def GetValue(self) -> T: return self.__struct.GetValue()
     def SetValue(self, value: T) -> None: self.__struct.SetValue(value)

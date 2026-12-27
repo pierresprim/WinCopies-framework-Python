@@ -203,9 +203,9 @@ class _Indices(Abstract):
     def __init__(self) -> None:
         super().__init__()
 
-        self.__byName: IOrderedSet[_Indices._ByName] = OrderedSet[_Indices._ByName]()
-        self.__byField: IOrderedSet[_Indices._ByField] = OrderedSet[_Indices._ByField]()
-        self.__byFields: IOrderedSet[_Indices._ByFields] = OrderedSet[_Indices._ByFields]()
+        self.__byName: IOrderedSet[_Indices._ByName] = OrderedSet()
+        self.__byField: IOrderedSet[_Indices._ByField] = OrderedSet()
+        self.__byFields: IOrderedSet[_Indices._ByFields] = OrderedSet()
     
     def __TryAddIndex(self, index: IIndex) -> bool:
         return self.__byName.TryAdd(_Indices._ByName(index))
@@ -219,7 +219,7 @@ class _Collection[T: IIndex](ReadOnlyCollection[T], IIndexList[T]):
     def __init__(self) -> None:
         super().__init__()
 
-        self.__indices: ICountableEnumerableList[T] = CountableEnumerableQueue[T]()
+        self.__indices: ICountableEnumerableList[T] = CountableEnumerableQueue()
     
     @final
     def _GetIndices(self) -> ICountableEnumerableList[T]:
@@ -276,8 +276,8 @@ class IndexCollection(GeneratorBase[IIndex], IIndexCollection):
 
         indices: _Indices = _Indices()
         
-        self.__normalIndices: _SingleColumnIndexCollection[ISingleColumnIndex] = _SingleColumnIndexCollection[ISingleColumnIndex](indices)
-        self.__foreignKeys: _SingleColumnIndexCollection[IForeignKey] = _SingleColumnIndexCollection[IForeignKey](indices)
+        self.__normalIndices: _SingleColumnIndexCollection[ISingleColumnIndex] = _SingleColumnIndexCollection(indices)
+        self.__foreignKeys: _SingleColumnIndexCollection[IForeignKey] = _SingleColumnIndexCollection(indices)
         self.__unicityIndices: _MultiColumnIndexCollection = _MultiColumnIndexCollection(indices)
 
         self.__primaryKey: IMultiColumnKey = primaryKey

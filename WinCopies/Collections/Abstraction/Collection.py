@@ -99,7 +99,7 @@ def _GetListSlice[T](items: _MutableSequence[T], key: slice) -> _MutableSequence
     """
     result: _MutableSequence[T] = items[key]
 
-    return _OwnedListSource[T](result) if AreSameClass(type(items), list) else result
+    return _OwnedListSource(result) if AreSameClass(type(items), list) else result
 
 class TupleAbstractBase[TItem, TSequence](Sequence[TItem], _TupleAbstractBase[TItem], IStringable, GenericConstraint[TSequence, _Sequence[TItem]]):
     def __init__(self) -> None: super().__init__()
@@ -212,7 +212,7 @@ class Tuple[T](PolymorphTuple[T], _Tuple[T], _IStringableTuple[T]):
     def __init__(self, items: _Sequence[T]|Iterable[T]) -> None: super().__init__(items)
     
     @final
-    def SliceAt(self, key: slice) -> ITuple[T]: return Tuple[T](_GetSequenceSlice(self._GetInnerContainer(), key))
+    def SliceAt(self, key: slice) -> ITuple[T]: return Tuple(_GetSequenceSlice(self._GetInnerContainer(), key))
 class EquatableTuple[T: EquatableProtocol](PolymorphTuple[T], _EquatableTuple[T], _IEquatableTuple[T], _IStringableTuple[T], IImmutableEquatableProjectionProvider[T]):
     def __init__(self, items: _Sequence[T]|Iterable[T], copyIfNotTuple: bool = False) -> None:
         super().__init__(items, copyIfNotTuple)
@@ -230,7 +230,7 @@ class EquatableTuple[T: EquatableProtocol](PolymorphTuple[T], _EquatableTuple[T]
     def _GetItems(self) -> _Sequence[T]: return self._GetInnerContainer()
     
     @final
-    def SliceAt(self, key: slice) -> IEquatableTuple[T]: return EquatableTuple[T](_GetSequenceSlice(self._GetInnerContainer(), key))
+    def SliceAt(self, key: slice) -> IEquatableTuple[T]: return EquatableTuple(_GetSequenceSlice(self._GetInnerContainer(), key))
 
     # Kept strongly over a source that cannot change, as ToImmutable is. Otherwise, kept by this tuple if it is tracked, and
     # copied at each call if not.
@@ -263,7 +263,7 @@ class HashableTuple[T: HashableProtocol](TupleBase[T, ReadOnlyArray[T]], _Hashab
     def TryGetSourceMutability(self) -> None: return None
     
     @final
-    def SliceAt(self, key: slice) -> IHashableTuple[T]: return HashableTuple[T](self._GetContainer()[key])
+    def SliceAt(self, key: slice) -> IHashableTuple[T]: return HashableTuple(self._GetContainer()[key])
 
     # The immutable tuples share the tuple that this one holds, which cannot change, and are kept as views would be.
     @final
@@ -363,7 +363,7 @@ class Array[T](ArrayBase[T, _MutableSequence[T]], _Array[T], _IStringableTuple[T
     @final
     def SliceAt(self, key: slice) -> IArray[T]: return CreateArray(_GetListSlice(self._GetContainer(), key))
 class SizedArray[T](Array[T]):
-    def __init__(self, length: int, defaultValue: T) -> None: super().__init__(_OwnedListSource[T]([defaultValue] * length))
+    def __init__(self, length: int, defaultValue: T) -> None: super().__init__(_OwnedListSource([defaultValue] * length))
 
 def _TryAsBuiltinSequence[T](items: Iterable[T]) -> _Sequence[T]|None:
     """
@@ -697,7 +697,7 @@ class SizedList[T](ListBase[T], ISizedList[T]):
     
     @staticmethod
     def Create(length: int) -> ISizedList[T]:
-        return SizedList[T](_SizedListLengthInitializer[T](length))
+        return SizedList(_SizedListLengthInitializer(length))
 
 @final
 class _ArrayCollectionValueIterator[T](Abstract, Iterator[T]):
@@ -725,7 +725,7 @@ class _ArrayCollectionValueIterable[T](Abstract, Iterable[T]):
 
         self.__values: IArray[IStruct[T]] = values
 
-    def __iter__(self) -> Iterator[T]: return _ArrayCollectionValueIterator[T](self.__values)
+    def __iter__(self) -> Iterator[T]: return _ArrayCollectionValueIterator(self.__values)
 
 def _CreateArray[TItem, TStruct](items: Iterable[TItem], selector: Converter[TItem, TStruct]) -> IArray[TStruct]: return CreateArray(Select(items, selector))
 
@@ -745,7 +745,7 @@ class _ArrayCollection[T](Sequence[T], _ArrayCollectionBase[T], IArray[T], _IStr
 
         self.__cursorProvider: IFunction[IReadOnlyLinkedCursorProvider[T]] = self._CreateCursorProvider(updateCursorProvider) # type: ignore[no-redef]
 
-        self.__values: Iterable[T] = _ArrayCollectionValueIterable[T](self._GetItems())
+        self.__values: Iterable[T] = _ArrayCollectionValueIterable(self._GetItems())
 
         # Created once needed, so that building a collection builds nothing more.
         self.__immutableProjection: IImmutableProjection[T]|None = None
@@ -808,7 +808,7 @@ class _ArrayCollection[T](Sequence[T], _ArrayCollectionBase[T], IArray[T], _IStr
         self._GetItems()._SwapDefault(x, y)
     
     @final
-    def SliceAt(self, key: slice) -> IArray[T]: return _ArrayCollection[T](_CreateArray(self._GetItems().SliceAt(key).AsIterable(), lambda item: item.Copy()))
+    def SliceAt(self, key: slice) -> IArray[T]: return _ArrayCollection(_CreateArray(self._GetItems().SliceAt(key).AsIterable(), lambda item: item.Copy()))
     
     @final
     def TryGetEnumerator(self) -> IEnumerator[T]: return self._GetEnumeratorMonitor().CreateEnumerator(self)
@@ -839,7 +839,7 @@ class ArrayCollection[T](_ArrayCollection[T]):
     def __init__(self, items: Iterable[T]) -> None: super().__init__(_CreateArray(items, Struct))
 
 class ArrayList[T](_ArrayCollection[T]):
-    def __init__(self, length: int, func: IFunction[T]) -> None: super().__init__(_CreateArray(range(length), lambda _: Handle[T](func)))
+    def __init__(self, length: int, func: IFunction[T]) -> None: super().__init__(_CreateArray(range(length), lambda _: Handle(func)))
 
 class SortedList[T: SupportsEqualityAndRichComparison](ListAbstractBase[T, ISortedList[T]], _Sequence[T], _SortedList[T], IImmutableSortedProjectionsProvider[T], IGenericSpecializedConstraintImplementation[_Sequence[T], _MutableSequence[T]]):
     def __init__(self, items: Iterable[T]|None = None) -> None:
@@ -848,7 +848,7 @@ class SortedList[T: SupportsEqualityAndRichComparison](ListAbstractBase[T, ISort
                 case None: return None
                 case _OwnedSortedListSource(): return items
                 
-                case _: return _OwnedSortedListSource[T](sorted(items))
+                case _: return _OwnedSortedListSource(sorted(items))
         
         super().__init__(getItems())
 
@@ -909,7 +909,7 @@ class SortedList[T: SupportsEqualityAndRichComparison](ListAbstractBase[T, ISort
     
     @final
     def SliceAt(self, key: slice) -> ISortedList[T]:
-        def createSortedList() -> ISortedList[T]: return CreateSortedList(_OwnedSortedListSource[T](items))
+        def createSortedList() -> ISortedList[T]: return CreateSortedList(_OwnedSortedListSource(items))
 
         items: _MutableSequence[T] = self._GetContainer()[key]
         step: int|None = key.step
@@ -938,48 +938,48 @@ class SortedList[T: SupportsEqualityAndRichComparison](ListAbstractBase[T, ISort
 type ValueArray[T] = _ArrayCollection[T]
 
 def CreateTuple[T](items: _Sequence[T]|Iterable[T]) -> ITuple[T]:
-    return Tuple[T](items)
+    return Tuple(items)
 def MakeTuple[T](*items: T) -> ITuple[T]:
     return CreateTuple(items)
 
 def CreateEquatableTuple[T: EquatableProtocol](items: _Sequence[T]|Iterable[T], copyIfNotTuple: bool = False) -> IEquatableTuple[T]:
-    return EquatableTuple[T](items, copyIfNotTuple)
+    return EquatableTuple(items, copyIfNotTuple)
 def MakeEquatableTuple[T: EquatableProtocol](*items: T) -> IEquatableTuple[T]:
     return CreateEquatableTuple(items)
 
 def CreateHashableTuple[T: HashableProtocol](items: _Sequence[T]|Iterable[T]) -> IHashableTuple[T]:
-    return HashableTuple[T](items)
+    return HashableTuple(items)
 def MakeHashableTuple[T: HashableProtocol](*items: T) -> IHashableTuple[T]:
     return CreateHashableTuple(items)
 
 def CreateArray[T](items: _MutableSequence[T]|Iterable[T]) -> IArray[T]:
-    return Array[T](items)
+    return Array(items)
 def MakeArray[T](*items: T) -> IArray[T]:
     return CreateArray(items)
 
 def CreateList[T](items: _MutableSequence[T]|Iterable[T]|None = None) -> IList[T]:
-    return List[T](items)
+    return List(items)
 def MakeList[T](*items: T) -> IList[T]:
     return CreateList(items)
 
 def CreateSizedList[T](items: _MutableSequence[T]|_Sequence[T]) -> ISizedList[T]:
-    return SizedList[T](_SizedListSequenceInitializer[T](items))
+    return SizedList(_SizedListSequenceInitializer(items))
 def TryCreateSizedList[T](length: int, items: _MutableSequence[T]|_Sequence[T]|None) -> ISizedList[T]|None:
-    return SizedList[T].Create(length) if items is None else (None if length < len(items) else SizedList[T](_SizedListInitializer[T](length, items)))
+    return SizedList[T].Create(length) if items is None else (None if length < len(items) else SizedList(_SizedListInitializer(length, items)))
 
 def MakeSizedList[T](*items: T) -> ISizedList[T]:
     return CreateSizedList(items)
 
 def CreateArrayCollection[T](items: Iterable[T]) -> IArray[T]:
-    return ArrayCollection[T](items)
+    return ArrayCollection(items)
 def MakeArrayCollection[T](*items: T) -> IArray[T]:
     return CreateArrayCollection(items)
 
 def CreateArrayList[T](length: int, func: IFunction[T]) -> IArray[T]:
-    return ArrayList[T](length, func)
+    return ArrayList(length, func)
 
 def CreateSortedList[T: SupportsEqualityAndRichComparison](items: Iterable[T]) -> ISortedList[T]:
-    return SortedList[T](items)
+    return SortedList(items)
 def MakeSortedList[T: SupportsEqualityAndRichComparison](*items: T) -> ISortedList[T]:
     return CreateSortedList(items)
 

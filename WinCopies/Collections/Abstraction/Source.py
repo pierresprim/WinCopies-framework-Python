@@ -255,7 +255,7 @@ def CreateUntrackedSequenceSource[T](collection: _Sequence[T]) -> UntrackedSeque
     Returns:
         An untracked source that holds collection.
     """
-    return UntrackedSequenceSource[T](collection)
+    return UntrackedSequenceSource(collection)
 def CreateTupleSource[T](items: Iterable[T]) -> TupleSource[T]:
     """
     Creates a tracked source that holds the given items as a tuple.
@@ -266,7 +266,7 @@ def CreateTupleSource[T](items: Iterable[T]) -> TupleSource[T]:
     Returns:
         A tracked source that holds items if they are a tuple, or a copy of them in a tuple otherwise.
     """
-    return TupleSource[T](items)
+    return TupleSource(items)
 def CreateForwardingSource[T](collection: ITuple[T]) -> ForwardingSource[T]:
     """
     Creates a source that holds the given collection of the framework, and answers as it does.
@@ -277,7 +277,7 @@ def CreateForwardingSource[T](collection: ITuple[T]) -> ForwardingSource[T]:
     Returns:
         A source that holds collection.
     """
-    return ForwardingSource[T](collection)
+    return ForwardingSource(collection)
 
 def CreateUntrackedMutableSequenceSource[T](collection: _MutableSequence[T]) -> UntrackedMutableSequenceSource[T]:
     """
@@ -289,7 +289,7 @@ def CreateUntrackedMutableSequenceSource[T](collection: _MutableSequence[T]) -> 
     Returns:
         An untracked source that holds collection.
     """
-    return UntrackedMutableSequenceSource[T](collection)
+    return UntrackedMutableSequenceSource(collection)
 def _CreateTrackedMutableSequenceSource[T](items: Iterable[T]|None = None) -> _TrackedMutableSequenceSource[T]:
     """
     Creates a tracked source that holds a new list.
@@ -300,7 +300,7 @@ def _CreateTrackedMutableSequenceSource[T](items: Iterable[T]|None = None) -> _T
     Returns:
         A tracked source that holds a new list of items.
     """
-    return _TrackedMutableSequenceSource[T](items)
+    return _TrackedMutableSequenceSource(items)
 def CreateMutableForwardingSource[T](collection: IList[T]) -> MutableForwardingSource[T]:
     """
     Creates a source that holds the given list of the framework, and answers as it does.
@@ -311,7 +311,7 @@ def CreateMutableForwardingSource[T](collection: IList[T]) -> MutableForwardingS
     Returns:
         A source that holds collection.
     """
-    return MutableForwardingSource[T](collection)
+    return MutableForwardingSource(collection)
 
 def GetTupleSource[T](items: _Sequence[T]|Iterable[T], copyIfNotTuple: bool = False) -> IterableCollectionSource[T]:
     """

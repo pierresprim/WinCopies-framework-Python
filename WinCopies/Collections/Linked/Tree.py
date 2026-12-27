@@ -56,7 +56,7 @@ class _RecursiveUpdater[T](ValueFunctionUpdater[IEnumerable[T]]):
 
         self.__tree: ITree[T] = tree
     
-    def _GetValue(self) -> IEnumerable[T]: return EnumeratorProvider[T](lambda: self.__tree.TryGetRecursiveEnumerator())
+    def _GetValue(self) -> IEnumerable[T]: return EnumeratorProvider(lambda: self.__tree.TryGetRecursiveEnumerator())
 @final
 class _NodeRecursiveUpdater[T](ValueFunctionUpdater[IRecursivelyEnumerable[ITreeNode[T]]]):
     def __init__(self, tree: ITree[T], updater: Method[IFunction[IRecursivelyEnumerable[ITreeNode[T]]]]) -> None:
@@ -64,7 +64,7 @@ class _NodeRecursiveUpdater[T](ValueFunctionUpdater[IRecursivelyEnumerable[ITree
 
         self.__tree: ITree[T] = tree
     
-    def _GetValue(self) -> IRecursivelyEnumerable[ITreeNode[T]]: return _RecursivelyEnumerable[T](self.__tree)
+    def _GetValue(self) -> IRecursivelyEnumerable[ITreeNode[T]]: return _RecursivelyEnumerable(self.__tree)
 
 class TreeValueEnumeratorBase[TItem, TNode](ConverterEnumeratorBase[TNode, TItem]):
     def __init__(self, enumerator: IEnumerator[TNode]) -> None: super().__init__(enumerator)
@@ -93,7 +93,7 @@ class _CookieProvider[T](CookieProvider[T, ITreeNode[T]]):
     def __init__(self, items: ITwoWayLinkedListCookie[ITreeNode[T]]) -> None:
         super().__init__(items)
 
-        self.__enumerableNodeCookie: ITwoWayEnumerableLinkedListCookie[T] = _EnumerableNodeCookie[T](items)
+        self.__enumerableNodeCookie: ITwoWayEnumerableLinkedListCookie[T] = _EnumerableNodeCookie(items)
     
     def GetEnumerableLinkedListCookie(self) -> ITwoWayEnumerableLinkedListCookie[T]: return self.__enumerableNodeCookie
 
@@ -102,22 +102,22 @@ class TreeBase[TItem, TNode: _INode](EnumerableListBase[TItem, TNode, ITreeNode[
         def updateRecursive(func: IFunction[IEnumerable[TItem]]) -> None: self.__recursive = func
         def updateNodeRecursive(func: IFunction[IRecursivelyEnumerable[ITreeNode[TItem]]]) -> None: self.__nodeRecursive = func
         
-        self.__cookie: ICookieProvider[TItem, ITreeNode[TItem]] = _CookieProvider[TItem](self)
+        self.__cookie: ICookieProvider[TItem, ITreeNode[TItem]] = _CookieProvider(self)
 
         super().__init__(items)
 
-        self.__recursive: IFunction[IEnumerable[TItem]] = _RecursiveUpdater[TItem](self, updateRecursive) # type: ignore[no-redef]
-        self.__nodeRecursive: IFunction[IRecursivelyEnumerable[ITreeNode[TItem]]] = _NodeRecursiveUpdater[TItem](self, updateNodeRecursive) # type: ignore[no-redef]
+        self.__recursive: IFunction[IEnumerable[TItem]] = _RecursiveUpdater(self, updateRecursive) # type: ignore[no-redef]
+        self.__nodeRecursive: IFunction[IRecursivelyEnumerable[ITreeNode[TItem]]] = _NodeRecursiveUpdater(self, updateNodeRecursive) # type: ignore[no-redef]
     
     @final
     def __TryGetRecursiveEnumerator(self, enumerator: IEnumerator[ITreeNode[TItem]]|None) -> IEnumerator[TItem]|None:
-        return None if enumerator is None else TreeValueEnumerator[TItem](enumerator)
+        return None if enumerator is None else TreeValueEnumerator(enumerator)
     
     def _GetNextNode(self, node: ITreeNode[TItem]) -> ITreeNode[TItem]|None: return node.GetNext()
     
     @final
     def _GetNodeEnumerator(self, cookie: ITwoWayLinkedListCookie[ITreeNode[TItem]]) -> IInvalidatableEnumerator[ITreeNode[TItem]]:
-        return TreeNodeEnumerator[TItem](cookie)
+        return TreeNodeEnumerator(cookie)
 
     @final
     def _GetEnumerationCookieAsInterface(self, cookie: ITwoWayLinkedListCookie[ITreeNode[TItem]]) -> ITwoWayLinkedListCookie[ILinkedNode[TItem]]: return cookie
@@ -133,20 +133,20 @@ class TreeBase[TItem, TNode: _INode](EnumerableListBase[TItem, TNode, ITreeNode[
     def AsNodeRecursivelyEnumerable(self) -> IRecursivelyEnumerable[ITreeNode[TItem]]: return self.__nodeRecursive.GetValue()
     
     @final
-    def TryGetRecursiveEnumerator(self, enumerationOrder: EnumerationOrder = EnumerationOrder.FIFO, handler: IRecursiveEnumerationHandler[TItem]|None = None) -> IEnumerator[TItem]|None: return self.__TryGetRecursiveEnumerator(self.AsNodeRecursivelyEnumerable().TryGetRecursiveEnumerator(enumerationOrder, None if handler is None else RecursiveEnumerationHandlerConverter[ITreeNode[TItem], TItem](handler, lambda item: item.GetValue())))
+    def TryGetRecursiveEnumerator(self, enumerationOrder: EnumerationOrder = EnumerationOrder.FIFO, handler: IRecursiveEnumerationHandler[TItem]|None = None) -> IEnumerator[TItem]|None: return self.__TryGetRecursiveEnumerator(self.AsNodeRecursivelyEnumerable().TryGetRecursiveEnumerator(enumerationOrder, None if handler is None else RecursiveEnumerationHandlerConverter(handler, lambda item: item.GetValue())))
     @final
-    def TryGetRecursiveStackedEnumerator(self, enumerationOrder: EnumerationOrder = EnumerationOrder.FIFO, handler: IRecursiveStackedEnumerationHandler[TItem]|None = None) -> IEnumerator[TItem]|None: return self.__TryGetRecursiveEnumerator(self.AsNodeRecursivelyEnumerable().TryGetRecursiveStackedEnumerator(enumerationOrder, None if handler is None else RecursiveStackedEnumerationHandlerConverter[ITreeNode[TItem], TItem](handler, lambda node: node.GetValue())))
+    def TryGetRecursiveStackedEnumerator(self, enumerationOrder: EnumerationOrder = EnumerationOrder.FIFO, handler: IRecursiveStackedEnumerationHandler[TItem]|None = None) -> IEnumerator[TItem]|None: return self.__TryGetRecursiveEnumerator(self.AsNodeRecursivelyEnumerable().TryGetRecursiveStackedEnumerator(enumerationOrder, None if handler is None else RecursiveStackedEnumerationHandlerConverter(handler, lambda node: node.GetValue())))
     
     @final
     def _GetResumableNodeEnumerator(self, cookie: ITwoWayLinkedListCookie[ITreeNode[TItem]]) -> IInvalidatableResumableEnumerator[ITreeNode[TItem]]:
-        return ResumableTreeNodeEnumerator[TItem](cookie)
+        return ResumableTreeNodeEnumerator(cookie)
 
 @final
 class _TreeNode[T](DoublyLinkedNodeBase[T, "_TreeNode[T]", TreeBase[T, "_TreeNode[T]"], TreeBase[T, "_TreeNode[T]"]], NodeBase[T, "_TreeNode[T]"], ITreeNode[T], ListNodeBase["_TreeNode[T]"], IGenericConstraintImplementation[IEnumerableListBase[T, ITreeNode[T]]]):
     def __init__(self, value: T, l: TreeBase[T, _TreeNode[T]]|None, itemCookie: IListCookie[_TreeNode[T]], cookie: INodeCookie[_TreeNode[T]], previousNode: _TreeNode[T]|None, nextNode: _TreeNode[T]|None) -> None:
         super().__init__(value, l, itemCookie, cookie, previousNode, nextNode)
 
-        self.__items: ITree[T] = Tree[T]()
+        self.__items: ITree[T] = Tree()
     
     def _AsLinkedNode(self, node: _TreeNode[T]) -> _TreeNode[T]:
         return node
@@ -164,7 +164,7 @@ class _TreeNode[T](DoublyLinkedNodeBase[T, "_TreeNode[T]", TreeBase[T, "_TreeNod
     
     @final
     def _CreateNode(self, value: T, previous: Self|None, next: Self|None) -> _TreeNode[T]:
-        return _TreeNode[T](value, self._GetList(), self._GetItemCookie(), self._GetCookie(), previous, next)
+        return _TreeNode(value, self._GetList(), self._GetItemCookie(), self._GetCookie(), previous, next)
     
     @final
     def GetItems(self) -> ITree[T]: return self.__items
@@ -181,7 +181,7 @@ class _Tree[T](ListBase[T, _TreeNode[T], ITreeNode[T]], IViewProvider, IGenericC
         super().__init__(values)
     
     def _CreateNode(self, value: T) -> _TreeNode[T]:
-        return _TreeNode[T](value, self.__items, self, self._GetCookie(), None, None)
+        return _TreeNode(value, self.__items, self, self._GetCookie(), None, None)
     
     def _GetNodeAsClass(self, node: _TreeNode[T]) -> ITreeNode[T]:
         return node
@@ -205,7 +205,7 @@ class Tree[T](TreeBase[T, _TreeNode[T]]):
     
     @final
     def _CreateList(self) -> _Tree[T]:
-        return _Tree[T](self, self._GetCollectionRegistries())
+        return _Tree(self, self._GetCollectionRegistries())
 
     @final
     def _GetItemsAsClass(self, items: _Tree[T]) -> ListBase[T, _TreeNode[T], ITreeNode[T]]:

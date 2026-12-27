@@ -29,7 +29,7 @@ def GetGenerator(stream: IStreamReader[str], events: Events) -> Generator[IKeyVa
 def GetEnumerator(stream: ITextStreamReader, events: Events) -> IEnumerator[IKeyValuePair[Element, Events]]:
     return AsEnumerator(GetGenerator(stream, events))
 def GetEnumerable(stream: ITextStreamReader, events: Events) -> IEnumerable[IKeyValuePair[Element, Events]]:
-    return IteratorProvider[IKeyValuePair[Element, Events]](lambda: GetGenerator(stream, events))
+    return IteratorProvider(lambda: GetGenerator(stream, events))
 
 class _GeneratorProvider(ManagedGeneratorProvider[Element]):
     def __init__(self) -> None: super().__init__()

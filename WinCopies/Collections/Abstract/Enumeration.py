@@ -130,7 +130,7 @@ class EnumerableAbstract[TIn, TOut](ConverterBase[TIn, TOut], IEnumerable[TOut])
     def TryGetEnumerator(self) -> IEnumerator[TOut]|None:
         result: IEnumerator[TIn]|None = self._TryGetEnumerator()
 
-        return None if result is None else _Enumerator[TIn, TOut](self, result)
+        return None if result is None else _Enumerator(self, result)
 class EnumerableBase[TIn, TOut, TEnumerable](Abstract, EnumerableAbstract[TIn, TOut], _IEnumerable[TIn, TOut, TEnumerable]):
     def __init__(self, enumerable: TEnumerable) -> None:
         super().__init__()
@@ -162,7 +162,7 @@ class _ResumableEnumerable[TIn, TOut](ConverterBase[TIn, TOut], IResumableEnumer
     def TryGetResumableEnumerator(self) -> IResumableEnumerator[TOut]|None:
         result: IResumableEnumerator[TIn]|None = self._TryGetResumableEnumerator()
 
-        return None if result is None else _ResumableEnumerator[TIn, TOut](self, result)
+        return None if result is None else _ResumableEnumerator(self, result)
 class ResumableEnumerableAbstract[TIn, TOut](EnumerableAbstract[TIn, TOut], _ResumableEnumerable[TIn, TOut]):
     def __init__(self) -> None: super().__init__()
 class ResumableEnumerableBase[TIn, TOut, TEnumerable](EnumerableBase[TIn, TOut, TEnumerable], _ResumableEnumerable[TIn, TOut]):
@@ -209,6 +209,6 @@ class ReversableCountableEnumerable[TIn, TOut](EnumerableBase[TIn, TOut, IRevers
     def _AsCountableEnumerableItems(self, items: ICountableEnumerable[TIn]) -> ICountableEnumerable[TIn]: return items
 
 def CreateEnumerator[TIn, TOut](enumerable: EnumerableAbstract[TIn, TOut], enumerator: IEnumerator[TIn]) -> IEnumerator[TOut]:
-    return _Enumerator[TIn, TOut](enumerable, enumerator)
+    return _Enumerator(enumerable, enumerator)
 def CreateResumableEnumerator[TIn, TOut](enumerable: EnumerableAbstract[TIn, TOut], enumerator: IResumableEnumerator[TIn]) -> IResumableEnumerator[TOut]:
-    return _ResumableEnumerator[TIn, TOut](enumerable, enumerator)
+    return _ResumableEnumerator(enumerable, enumerator)

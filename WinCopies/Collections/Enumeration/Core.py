@@ -246,7 +246,7 @@ class CountableEnumerable[T](Enumerable[T], ICountableEnumerable[T]):
         
         super().__init__()
         
-        self.__countable: IFunction[ICountable] = _CountableEnumerableUpdater[T](self, update) # type: ignore[no-redef]
+        self.__countable: IFunction[ICountable] = _CountableEnumerableUpdater(self, update) # type: ignore[no-redef]
     
     @final
     def AsSized(self) -> Sized: return self.__countable.GetValue().AsSized()
@@ -1018,7 +1018,7 @@ def AsEnumerable[T](iterable: IEnumerable[T]|SystemIterable[T]|None) -> IEnumera
     match iterable:
         case None: return None
         case IEnumerable(): return iterable
-        case _: return Iterable[T](iterable)
+        case _: return Iterable(iterable)
 
 @overload
 def AsIterable[T](enumerable: IEnumerable[T]|SystemIterable[T]) -> SystemIterable[T]: ...
@@ -1044,7 +1044,7 @@ def AsEnumerator[T](iterator: IEnumerator[T]|SystemIterator[T]|None) -> IEnumera
     match iterator:
         case None: return None
         case IEnumerator(): return iterator
-        case _: return Iterator[T](iterator)
+        case _: return Iterator(iterator)
 
 @overload
 def AsIterator[T](enumerator: IEnumerator[T]|SystemIterator[T]) -> SystemIterator[T]: ...
@@ -1067,7 +1067,7 @@ def CreateIteratorProvider(iteratorProvider: None) -> None: ...
 def CreateIteratorProvider[T](iteratorProvider: Function[SystemIterator[T]|None]|None) -> Enumerable[T]|None: ...
 
 def CreateIteratorProvider[T](iteratorProvider: Function[SystemIterator[T]|None]|None) -> Enumerable[T]|None:
-    return None if iteratorProvider is None else IteratorProvider[T](iteratorProvider)
+    return None if iteratorProvider is None else IteratorProvider(iteratorProvider)
 
 @overload
 def CreateEnumeratorProvider[T](enumeratorProvider: Function[IEnumerator[T]|None]) -> Enumerable[T]: ...
@@ -1077,7 +1077,7 @@ def CreateEnumeratorProvider(enumeratorProvider: None) -> None: ...
 def CreateEnumeratorProvider[T](enumeratorProvider: Function[IEnumerator[T]|None]|None) -> Enumerable[T]|None: ...
 
 def CreateEnumeratorProvider[T](enumeratorProvider: Function[IEnumerator[T]|None]|None) -> Enumerable[T]|None:
-    return None if enumeratorProvider is None else EnumeratorProvider[T](enumeratorProvider)
+    return None if enumeratorProvider is None else EnumeratorProvider(enumeratorProvider)
 
 def CreateCountableIterable[T](items: Collection[T]) -> ICountableEnumerable[T]:
-    return CountableIterable[T](items)
+    return CountableIterable(items)

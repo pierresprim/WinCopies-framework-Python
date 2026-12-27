@@ -435,7 +435,7 @@ class DataBase(Abstract, IDataBase, _ITransactionCheckable):
     def __init__(self) -> None:
         super().__init__()
 
-        self.__tables: IList[_TableBase] = List[_TableBase]()
+        self.__tables: IList[_TableBase] = List()
     
     @abstractmethod
     def _GetConnection(self) -> IConnection:
@@ -512,7 +512,7 @@ class DataBase(Abstract, IDataBase, _ITransactionCheckable):
                 yield table
     @final
     def GetTables(self) -> IEnumerable[ITable]:
-        return IteratorProvider[ITable](self.EnumerateTables)
+        return IteratorProvider(self.EnumerateTables)
     
     def Dispose(self) -> None:
         tables: IList[_TableBase] = self.__tables

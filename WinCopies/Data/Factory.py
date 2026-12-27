@@ -111,7 +111,7 @@ class QueryFactory(Abstract, IQueryFactory):
             def getColumns() -> ITuple[IColumn]: return CreateTuple(AsColumns(keys.GetKeys().AsIterable()))
             
             def onSinglePrimaryKey(columns: ITuple[IColumn], values: Iterable[ITuple[object]]) -> Generator[IConditionParameterSet]:
-                def process(column: IColumn, values: Iterable[HashableProtocol]) -> IConditionParameterSet|None: return MakeConjunctionSet(CreateDualResult(column, CreateFieldParameter(SetOperand[HashableProtocol](CreateSet(values)))))
+                def process(column: IColumn, values: Iterable[HashableProtocol]) -> IConditionParameterSet|None: return MakeConjunctionSet(CreateDualResult(column, CreateFieldParameter(SetOperand(CreateSet(values)))))
                 
                 conditionSet: IConditionParameterSet|None = process(GetFirst(columns.AsIterable()).GetValue(), Select(values, lambda items: items.GetAt(0)))
 
@@ -124,13 +124,13 @@ class QueryFactory(Abstract, IQueryFactory):
                     def process(columns: Iterable[IColumn], values: Iterable[HashableProtocol]) -> ICompositeExpressionNode[IKeyValuePair[IColumn, IParameter[IOperandValue]|None], ConditionalOperator]:
                         iterator: Generator[IKeyValuePair[IColumn, IParameter[IOperandValue]|None]] = processItems(columns, values)
                         first: IKeyValuePair[IColumn, IParameter[IOperandValue]|None] = GetFirst(iterator).GetValue()
-                        node: ICompositeExpressionNode[IKeyValuePair[IColumn, IParameter[IOperandValue]|None], ConditionalOperator] = CompositeExpressionNode[IKeyValuePair[IColumn, IParameter[IOperandValue]|None], ConditionalOperator](CompositeExpressionValueNode[IKeyValuePair[IColumn, IParameter[IOperandValue]|None], ConditionalOperator](first))
+                        node: ICompositeExpressionNode[IKeyValuePair[IColumn, IParameter[IOperandValue]|None], ConditionalOperator] = CompositeExpressionNode(CompositeExpressionValueNode(first))
 
                         for items in iterator: node.GetLast().SetNext(ConditionalOperator.And, items)
 
                         return node
 
-                    root: FieldConditionNodeSet[IColumn] = FieldConditionNodeSet[IColumn](process(columns, GetFirst(iterator).GetValue()))
+                    root: FieldConditionNodeSet[IColumn] = FieldConditionNodeSet(process(columns, GetFirst(iterator).GetValue()))
                     
                     for items in iterator: root.GetLast().SetNextExpression(ConditionalOperator.Or, process(columns, items))
 

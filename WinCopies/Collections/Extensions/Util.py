@@ -236,7 +236,7 @@ def TryGetEnumerator[T](items: ITuple[T], enumeratorMonitor: IResumableEnumerato
 def GetEnumerator[T](items: ITuple[T], enumeratorMonitor: IResumableEnumeratorMonitor|None, strict: bool = False) -> IEnumerator[T]:
     enumerator: IEnumerator[T]|None = TryGetEnumerator(items, enumeratorMonitor, strict)
 
-    return TupleEnumerator[T](items) if enumerator is None else enumerator
+    return TupleEnumerator(items) if enumerator is None else enumerator
 
 @overload
 def TryGetResumableEnumerator[T](items: ITuple[T], enumeratorMonitor: IResumableEnumeratorMonitor, strict: bool = False) -> IResumableEnumerator[T]: ...
@@ -250,4 +250,4 @@ def TryGetResumableEnumerator[T](items: ITuple[T], enumeratorMonitor: IResumable
 def GetResumableEnumerator[T](items: ITuple[T], enumeratorMonitor: IResumableEnumeratorMonitor|None, strict: bool = False) -> IResumableEnumerator[T]:
     enumerator: IResumableEnumerator[T]|None = TryGetResumableEnumerator(items, enumeratorMonitor, strict)
 
-    return ResumableTupleEnumerator[T](items) if enumerator is None else enumerator
+    return ResumableTupleEnumerator(items) if enumerator is None else enumerator

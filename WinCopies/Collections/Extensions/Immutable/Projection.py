@@ -59,7 +59,7 @@ class ImmutableTupleReferenceAbstract[T](Abstract, IImmutableTupleReferenceAbstr
     def __init__(self) -> None:
         super().__init__()
 
-        self.__reference: IUpdatableWeakReference[T] = UpdatableWeakReference[T]()
+        self.__reference: IUpdatableWeakReference[T] = UpdatableWeakReference()
 
     @final
     def _SetValue(self, value: T) -> T|None:
@@ -303,7 +303,7 @@ class ImmutableProjection[T](ImmutableProjectionBase, IImmutableProjection[T]):
     def __init__(self) -> None:
         super().__init__()
 
-        self.__immutable: IImmutableTupleReference[T] = ImmutableTupleReference[T]()
+        self.__immutable: IImmutableTupleReference[T] = ImmutableTupleReference()
     
     @final
     def GetImmutable(self, items: Iterable[T]) -> ImmutableTuple[T]: return self._Get(self.__immutable, items)
@@ -317,7 +317,7 @@ class ImmutableEquatableProjections[T: EquatableProtocol](ImmutableProjection[T]
     def __init__(self) -> None:
         super().__init__()
 
-        self.__immutableEquatable: IImmutableEquatableTupleReference[T] = ImmutableEquatableTupleReference[T]()
+        self.__immutableEquatable: IImmutableEquatableTupleReference[T] = ImmutableEquatableTupleReference()
     
     @final
     def GetImmutableEquatable(self, items: Iterable[T]) -> ImmutableEquatableTuple[T]: return self._Get(self.__immutableEquatable, items)
@@ -369,7 +369,7 @@ class ImmutableSortedProjections[T: SupportsEqualityAndRichComparison](Immutable
         super().__init__()
 
     @final
-    def _CreateReference(self) -> IImmutableSortedTupleReference[T]: return ImmutableSortedTupleReference[T](self.__func)
+    def _CreateReference(self) -> IImmutableSortedTupleReference[T]: return ImmutableSortedTupleReference(self.__func)
 
 class IImmutableEquatableProjection[T](IActivatableMonitor):
     """
@@ -395,7 +395,7 @@ class ImmutableEquatableProjection[T: EquatableProtocol](ImmutableProjectionBase
     def __init__(self) -> None:
         super().__init__()
 
-        self.__immutableEquatable: IImmutableEquatableTupleReference[T] = ImmutableEquatableTupleReference[T]()
+        self.__immutableEquatable: IImmutableEquatableTupleReference[T] = ImmutableEquatableTupleReference()
     
     @final
     def GetImmutableEquatable(self, items: Iterable[T]) -> ImmutableEquatableTuple[T]: return self._Get(self.__immutableEquatable, items)
@@ -476,7 +476,7 @@ class IImmutableProjectionProvider[T](IImmutableProjectionProviderBase[IImmutabl
     def __init__(self) -> None: super().__init__()
 
     @final
-    def _CreateImmutableProjectionOverride(self) -> IImmutableProjection[T]: return ImmutableProjection[T]()
+    def _CreateImmutableProjectionOverride(self) -> IImmutableProjection[T]: return ImmutableProjection()
 class IImmutableEquatableProjectionsProvider[T](IImmutableProjectionProviderBase[IImmutableEquatableProjections[T]]):
     """
     Provides the monitor of an equatable collection, an ImmutableEquatableProjections, which keeps the plain and the equatable forms of immutable tuple.
@@ -484,7 +484,7 @@ class IImmutableEquatableProjectionsProvider[T](IImmutableProjectionProviderBase
     def __init__(self) -> None: super().__init__()
 
     @final
-    def _CreateImmutableProjectionOverride(self) -> IImmutableEquatableProjections[T]: return ImmutableEquatableProjections[T]()
+    def _CreateImmutableProjectionOverride(self) -> IImmutableEquatableProjections[T]: return ImmutableEquatableProjections()
 
 class IImmutableSortedProjectionsProvider[T: SupportsEqualityAndRichComparison](IImmutableProjectionProviderBase[IImmutableSortedProjections[T]]):
     """
@@ -502,7 +502,7 @@ class IImmutableSortedProjectionsProvider[T: SupportsEqualityAndRichComparison](
         ...
 
     @final
-    def _CreateImmutableProjectionOverride(self) -> IImmutableSortedProjections[T]: return ImmutableSortedProjections[T](self._GetImmutableSortedTupleProvider())
+    def _CreateImmutableProjectionOverride(self) -> IImmutableSortedProjections[T]: return ImmutableSortedProjections(self._GetImmutableSortedTupleProvider())
 
 class IImmutableEquatableProjectionProvider[T](IImmutableProjectionProviderBase[IImmutableEquatableProjection[T]]):
     """
@@ -511,4 +511,4 @@ class IImmutableEquatableProjectionProvider[T](IImmutableProjectionProviderBase[
     def __init__(self) -> None: super().__init__()
 
     @final
-    def _CreateImmutableProjectionOverride(self) -> IImmutableEquatableProjection[T]: return ImmutableEquatableProjection[T]()
+    def _CreateImmutableProjectionOverride(self) -> IImmutableEquatableProjection[T]: return ImmutableEquatableProjection()

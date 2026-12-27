@@ -330,9 +330,9 @@ class SelectionQuery(SelectionQueryBase, NullableQuery[ISelectionQueryExecutionR
     def __init__(self, tables: ITableParameterSet|str, columns: IColumnParameterSet[IFormattable], conditions: IConditionParameterSet|None) -> None:
         super().__init__(tables, conditions)
 
-        self.__cases: ICollection[IBranchSet[HashableProtocol]] = List[IBranchSet[HashableProtocol]]()
-        self.__joins: ICollection[IJoin] = List[IJoin]()
-        self.__ordering: IDictionary[IColumn, Ordering] = Dictionary[IColumn, Ordering]()
+        self.__cases: ICollection[IBranchSet[HashableProtocol]] = List()
+        self.__joins: ICollection[IJoin] = List()
+        self.__ordering: IDictionary[IColumn, Ordering] = Dictionary()
         self.__columns: IColumnParameterSet[IFormattable] = columns
     
     @final
@@ -475,12 +475,12 @@ class InsertionQuery(InsertionQueryBase[IDictionary[str, object]], IInsertionQue
     
     @final
     def _GetQueryOverride(self) -> QueryResult:
-        args: ICountableEnumerableList[object] = CountableEnumerableQueue[object]()
+        args: ICountableEnumerableList[object] = CountableEnumerableQueue()
 
         def getValues() -> DualResult[str, str]:
             def join(values: Iterable[str]) -> str: return ", ".join(values)
 
-            columns: IList[str] = Queue[str]()
+            columns: IList[str] = Queue()
 
             def addValue(item: IKeyValuePair[str, object]) -> str:
                 columns.Push(self.FormatTableName(item.GetKey()))
@@ -490,11 +490,11 @@ class InsertionQuery(InsertionQueryBase[IDictionary[str, object]], IInsertionQue
             
             result: str = join(Select(self.GetItems().AsIterable(), addValue)) # Needs to be executed before values.AsGenerator().
 
-            return DualResult[str, str](join(columns.AsGenerator()), result)
+            return DualResult(join(columns.AsGenerator()), result)
         
         result: DualResult[str, str] = getValues()
         
-        return DualResult[str, ICountableEnumerable[object]|None](f"{self._GetStatement(self.IgnoreExisting())} {self.GetFormattedTableName()} ({result.GetKey()}) VALUES ({result.GetValue()})", CreateCountableEnumerable(args))
+        return DualResult(f"{self._GetStatement(self.IgnoreExisting())} {self.GetFormattedTableName()} ({result.GetKey()}) VALUES ({result.GetValue()})", CreateCountableEnumerable(args))
 class MultiInsertionQuery(InsertionQueryBase[Iterable[Iterable[object]]], IMultiInsertionQuery):
     def __init__(self, tableName: str, columns: ICountableEnumerable[str], items: Iterable[Iterable[object]], ignoreExisting: bool = False) -> None:
         super().__init__(tableName, items, ignoreExisting)
@@ -508,7 +508,7 @@ class MultiInsertionQuery(InsertionQueryBase[Iterable[Iterable[object]]], IMulti
     def _GetQueryOverride(self) -> QueryResult:
         def join(values: Iterable[str]) -> str: return ", ".join(values)
         
-        globalArgs: ICountableEnumerableList[object] = CountableEnumerableQueue[object]()
+        globalArgs: ICountableEnumerableList[object] = CountableEnumerableQueue()
         columns: ICountableEnumerable[str] = self.GetColumns()
 
         def getArguments(values: Iterable[object]) -> str:
@@ -520,7 +520,7 @@ class MultiInsertionQuery(InsertionQueryBase[Iterable[Iterable[object]]], IMulti
 
                     return '?'
 
-                args = CountableQueue[object]()
+                args = CountableQueue()
                 result: str = join(getArgument(value) for value in values)
 
                 if args.GetCount() == columns.GetCount():
@@ -536,7 +536,7 @@ class MultiInsertionQuery(InsertionQueryBase[Iterable[Iterable[object]]], IMulti
             
             return result
         
-        return DualResult[str, ICountableEnumerable[object]|None](f"{self._GetStatement(self.IgnoreExisting())} {self.GetFormattedTableName()} ({join(Select(columns.AsIterable(), lambda column: self.FormatTableName(column)))}) VALUES {join(Select(self.GetItems(), getArguments))}", CreateCountableEnumerable(globalArgs))
+        return DualResult(f"{self._GetStatement(self.IgnoreExisting())} {self.GetFormattedTableName()} ({join(Select(columns.AsIterable(), lambda column: self.FormatTableName(column)))}) VALUES {join(Select(self.GetItems(), getArguments))}", CreateCountableEnumerable(globalArgs))
 
 class _IWriteQuery[T: IQueryExecutionResult](IWriteQueryAbstract[T], IQueryBase[QueryResult], _IQuery[QueryResult], IConditionalQuery):
     def __init__(self) -> None: super().__init__()

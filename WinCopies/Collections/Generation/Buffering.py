@@ -26,7 +26,7 @@ class _BuilderNode[T](Abstract):
 
     @final
     def SetNext(self, value: T) -> _BuilderNode[T]:
-        next: _BuilderNode[T] = _BuilderNode[T](value)
+        next: _BuilderNode[T] = _BuilderNode(value)
 
         self.__next = next
 
@@ -76,7 +76,7 @@ class Builder[T](Abstract, IBuilder[T]):
 
             self.__last = last.SetNext(value)
 
-        first: _BuilderNode[T] = _BuilderNode[T](value)
+        first: _BuilderNode[T] = _BuilderNode(value)
 
         self.__first = first
         self.__last = first
@@ -148,7 +148,7 @@ class AbstractionBuilder[TItem, TList](Abstract, IAbstractionBuilder[TItem, TLis
     def __init__(self) -> None:
         super().__init__()
 
-        self.__builder: IBuilder[TItem] = Builder[TItem]()
+        self.__builder: IBuilder[TItem] = Builder()
 
     @abstractmethod
     def _CreateList(self, items: Iterable[TItem]) -> TList:

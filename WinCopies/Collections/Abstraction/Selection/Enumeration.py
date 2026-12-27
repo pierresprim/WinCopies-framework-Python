@@ -43,11 +43,11 @@ class ReversableCountableEnumerable[TIn, TOut](_ReversableCountableEnumerable[TI
         return CreateEnumerable(items, self.__selector)
 
 def CreateEnumerable[TIn, TOut](enumerable: IEnumerable[TIn], selector: Converter[TIn, TOut]) -> IEnumerable[TOut]:
-    return Enumerable[TIn, TOut](enumerable, selector)
+    return Enumerable(enumerable, selector)
 def CreateResumableEnumerable[TIn, TOut](enumerable: IResumableEnumerable[TIn], selector: Converter[TIn, TOut]) -> IResumableEnumerable[TOut]:
-    return ResumableEnumerable[TIn, TOut](enumerable, selector)
+    return ResumableEnumerable(enumerable, selector)
 
 def CreateCountableEnumerable[TIn, TOut](enumerable: ICountableEnumerable[TIn], selector: Converter[TIn, TOut]) -> ICountableEnumerable[TOut]:
-    return CountableEnumerable[TIn, TOut](enumerable, selector)
+    return CountableEnumerable(enumerable, selector)
 def CreateReversableCountableEnumerable[TIn, TOut](enumerable: IReversableCountableEnumerable[TIn], selector: Converter[TIn, TOut]) -> IReversableCountableEnumerable[TOut]:
-    return ReversableCountableEnumerable[TIn, TOut](enumerable, selector)
+    return ReversableCountableEnumerable(enumerable, selector)

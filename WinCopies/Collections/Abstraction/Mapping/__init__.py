@@ -30,7 +30,7 @@ class Set[T: HashableProtocol](_Set[T]):
     def __init__(self, items: set[T]|None = None) -> None:
         super().__init__()
 
-        self.__set: set[T] = set[T]() if items is None else items
+        self.__set: set[T] = set() if items is None else items
     
     @final
     def __TryAdd(self, item: T) -> int:
@@ -123,7 +123,7 @@ class DictionaryEnumerator[TKey: HashableProtocol, TValue](EnumeratorBase[IKeyVa
         if self.__iterator is None: return False
         
         if self.__iterator.MoveNext():
-            self.__current = GetNullable(EnumerationKeyValuePair[TKey, TValue](self.__iterator.GetCurrent()))
+            self.__current = GetNullable(EnumerationKeyValuePair(self.__iterator.GetCurrent()))
 
             return True
         
@@ -199,7 +199,7 @@ class Dictionary[TKey: HashableProtocol, TValue](_Dictionary[TKey, TValue]):
     def __init__(self, dictionary: MutableMapping[TKey, TValue]|None = None) -> None:
         super().__init__()
 
-        self.__dictionary: MutableMapping[TKey, TValue] = dict[TKey, TValue]() if dictionary is None else dictionary
+        self.__dictionary: MutableMapping[TKey, TValue] = dict() if dictionary is None else dictionary
         
         self.__keys: ICountableEnumerable[TKey] = Dictionary._KeyEnumerable(self)
         self.__values: ICountableEnumerable[TValue] = Dictionary._ValueEnumerable(self)
@@ -266,12 +266,12 @@ class Dictionary[TKey: HashableProtocol, TValue](_Dictionary[TKey, TValue]):
     def Clear(self) -> None: self._GetDictionary().clear()
     
     @final
-    def TryGetEnumerator(self) -> IEnumerator[IKeyValuePair[TKey, TValue]]: return DictionaryEnumerator[TKey, TValue](self._GetDictionary())
+    def TryGetEnumerator(self) -> IEnumerator[IKeyValuePair[TKey, TValue]]: return DictionaryEnumerator(self._GetDictionary())
     
     def ToString(self) -> str: return str(self._GetDictionary())
 
 def __CreateSet[T: HashableProtocol](items: set[T]|None = None) -> ISet[T]:
-    return Set[T](items)
+    return Set(items)
 def __TryCreateSet[T: HashableProtocol](items: set[T]|Iterable[T]) -> DualResult[INullable[T], ISet[T]|None]:
     def createSet(items: set[T]) -> DualResult[INullable[T], ISet[T]]: return DualResult[INullable[T], ISet[T]](GetNullValue(), __CreateSet(items))
 
@@ -279,7 +279,7 @@ def __TryCreateSet[T: HashableProtocol](items: set[T]|Iterable[T]) -> DualResult
 
     duplicate: INullable[T] = HasDuplicateItem(items if isinstance(items, Collection) else (items := CreateEnumerableQueue(items)))
 
-    return CreateDualResult(duplicate, None) if duplicate.HasValue() else createSet(set[T](items))
+    return CreateDualResult(duplicate, None) if duplicate.HasValue() else createSet(set(items))
 
 @overload
 def TryCreateSetInfo[T: HashableProtocol](items: set[T]|Iterable[T]) -> DualResult[INullable[T], ISet[T]|None]: ...
@@ -321,7 +321,7 @@ def MakeSet[T: HashableProtocol](*items: T) -> ISet[T]:
     return CreateSet(items)
 
 def CreateDictionary[TKey: HashableProtocol, TValue](dictionary: MutableMapping[TKey, TValue]|None = None) -> IDictionary[TKey, TValue]:
-    return Dictionary[TKey, TValue](dictionary)
+    return Dictionary(dictionary)
 
 def GetSet[T: HashableProtocol](items: ISet[T]|set[T]|Iterable[T]|None = None) -> ISet[T]:
     return items if isinstance(items, ISet) else CreateSet(items)

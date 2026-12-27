@@ -88,7 +88,7 @@ class EnumeratorRegistryBase[T: IEnumeratorMonitor](_EnumeratorRegistry[T, IEnum
 
     @final
     def CreateEnumerator[U](self, items: ITuple[U], strict: bool = False) -> IInvalidatableEnumerator[U]:
-        enumerator: IInvalidatableEnumerator[U] = TupleEnumerator[U](items)
+        enumerator: IInvalidatableEnumerator[U] = TupleEnumerator(items)
 
         self.RegisterEnumerator(enumerator, strict)
 
@@ -113,7 +113,7 @@ class ResumableEnumeratorRegistry(EnumeratorRegistryBase[IResumableEnumeratorMon
     
     @final
     def CreateResumableEnumerator[U](self, items: ITuple[U], strict: bool = False) -> IInvalidatableResumableEnumerator[U]:
-        enumerator: IInvalidatableResumableEnumerator[U] = ResumableTupleEnumerator[U](items)
+        enumerator: IInvalidatableResumableEnumerator[U] = ResumableTupleEnumerator(items)
 
         self.RegisterEnumerator(enumerator, strict)
         

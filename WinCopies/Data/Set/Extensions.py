@@ -139,7 +139,7 @@ def AsColumns(columnNames: Iterable[str], tableName: str|None = None) -> Generat
     return Select(columnNames, (lambda columnName: Column(columnName)) if tableName is None else (lambda columnName: TableColumn(tableName, columnName)))
 
 def CreateColumnParameterSet(columns: Iterable[IColumn]) -> IColumnParameterSet[IFormattable]:
-    return ColumnParameterSet[IFormattable](dict.fromkeys(columns))
+    return ColumnParameterSet(dict.fromkeys(columns))
 def CreateColumnParameterSetFromNames(columnNames: Iterable[str], tableName: str|None = None) -> IColumnParameterSet[IFormattable]:
     return CreateColumnParameterSet(AsColumns(columnNames, tableName))
 
@@ -166,7 +166,7 @@ class _Expression[TColumn: IColumn, TParameter: IParameter[IOperandValue]](Abstr
     def TryGetItems(self) -> IEnumerable[IFieldParameterSetItem[TColumn, TParameter]]|None:
         expression: ICompositeExpressionNode[IKeyValuePair[TColumn, TParameter|None], ConditionalOperator]|None = self.__expression.TryGetItems()
 
-        return None if expression is None else IteratorProvider[IFieldParameterSetItem[TColumn, TParameter]](lambda: Select(expression.AsIterable(), lambda expression: _Expression(expression)))
+        return None if expression is None else IteratorProvider(lambda: Select(expression.AsIterable(), lambda expression: _Expression(expression)))
 
 def _GetEnumerable[TColumn: IColumn, TParameter: IParameter[IOperandValue]](enumerationItems: IFieldParameterSetItem[TColumn, TParameter]) -> IEnumerable[IFieldParameterSetItem[TColumn, TParameter]]:
     items: IEnumerable[IFieldParameterSetItem[TColumn, TParameter]]|None = enumerationItems.TryGetItems()
@@ -215,7 +215,7 @@ class FieldParameterRecursivelyEnumerable[TColumn: IColumn, TParameter: IParamet
     @final
     def AsIterable(self) -> Iterable[IFieldParameterSetItem[TColumn, TParameter]]: return self.__iterable.AsIterable()
     
-    def TryGetEnumerator(self) -> IEnumerator[IFieldParameterSetItem[TColumn, TParameter]]|None: return AsEnumerator(Select(self.__items.AsIterable(), lambda expression: _Expression[TColumn, TParameter](expression)))
+    def TryGetEnumerator(self) -> IEnumerator[IFieldParameterSetItem[TColumn, TParameter]]|None: return AsEnumerator(Select(self.__items.AsIterable(), lambda expression: _Expression(expression)))
     
     @final
     def TryGetRecursiveEnumerator(self, enumerationOrder: EnumerationOrder = EnumerationOrder.FIFO, handler: IRecursiveEnumerationHandler[IFieldParameterSetItem[TColumn, TParameter]]|None = None) -> IEnumerator[IFieldParameterSetItem[TColumn, TParameter]]|None: return _TryGetEnumerator(self, enumerationOrder, handler)
@@ -229,7 +229,7 @@ class RecursivelyParameterEnumerableUpdater[TColumn: IColumn, TParameter: IParam
 
         self.__items: IFieldParameterSet[TColumn, TParameter] = items
     
-    def _GetValue(self) -> IFieldParameterRecursivelyEnumerable[TColumn, TParameter]: return FieldParameterRecursivelyEnumerable[TColumn, TParameter](self.__items)
+    def _GetValue(self) -> IFieldParameterRecursivelyEnumerable[TColumn, TParameter]: return FieldParameterRecursivelyEnumerable(self.__items)
 
 class FieldParameterNodeSet[TColumn: IColumn, TParameter: IParameter[IOperandValue]](CompositeExpressionRoot[IKeyValuePair[TColumn, TParameter|None], ConditionalOperator], IFieldParameterSet[TColumn, TParameter]):
     def __init__(self, initialNode: ICompositeExpressionNode[IKeyValuePair[TColumn, TParameter|None], ConditionalOperator]) -> None:
@@ -237,7 +237,7 @@ class FieldParameterNodeSet[TColumn: IColumn, TParameter: IParameter[IOperandVal
         
         super().__init__(initialNode)
 
-        self.__parameterEnumerable: IFunction[IFieldParameterRecursivelyEnumerable[TColumn, TParameter]] = RecursivelyParameterEnumerableUpdater[TColumn, TParameter](self, update) # type: ignore[no-redef]
+        self.__parameterEnumerable: IFunction[IFieldParameterRecursivelyEnumerable[TColumn, TParameter]] = RecursivelyParameterEnumerableUpdater(self, update) # type: ignore[no-redef]
     
     @final
     def AsRecursivelyParameterEnumerable(self) -> IFieldParameterRecursivelyEnumerable[TColumn, TParameter]: return self.__parameterEnumerable.GetValue()
@@ -247,7 +247,7 @@ class FieldParameterSet[TColumn: IColumn, TParameter: IParameter[IOperandValue]]
         
         super().__init__(initialValue)
 
-        self.__parameterEnumerable: IFunction[IFieldParameterRecursivelyEnumerable[TColumn, TParameter]] = RecursivelyParameterEnumerableUpdater[TColumn, TParameter](self, update) # type: ignore[no-redef]
+        self.__parameterEnumerable: IFunction[IFieldParameterRecursivelyEnumerable[TColumn, TParameter]] = RecursivelyParameterEnumerableUpdater(self, update) # type: ignore[no-redef]
     
     @final
     def AsRecursivelyParameterEnumerable(self) -> IFieldParameterRecursivelyEnumerable[TColumn, TParameter]: return self.__parameterEnumerable.GetValue()
@@ -318,7 +318,7 @@ class ConditionParameterSet[T: IColumn](IConditionParameterSet):
         return DoForEachItem(self.__set.GetRecursiveEnumerable(handler = _ConditionParameterSetHandler[T](writer)).AsIterable(), process)
 
 def CreateConditionSetFromConditions[T: IColumn](set: IFieldConditionRecursivelyEnumerable[T]) -> IConditionParameterSet:
-    return ConditionParameterSet[T](set)
+    return ConditionParameterSet(set)
 def TryCreateConditionSetFromConditions[T: IColumn](set: IFieldConditionRecursivelyEnumerable[T]|None) -> IConditionParameterSet|None:
     return None if set is None else CreateConditionSetFromConditions(set)
 
@@ -409,7 +409,7 @@ class CaseSet[TKey: HashableProtocol, TValue](BranchSet[TKey], ICaseSet[TKey, TV
         super().__init__(alias, defaultValue)
 
         self.__column: IColumn = column
-        self.__conditions: IDictionary[TKey, TValue] = Dictionary[TKey, TValue]() if conditions is None else conditions
+        self.__conditions: IDictionary[TKey, TValue] = Dictionary() if conditions is None else conditions
     
     @abstractmethod
     def _RenderValue(self, value: TValue, writer: ISelectionQueryWriter) -> None:

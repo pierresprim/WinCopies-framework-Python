@@ -84,7 +84,7 @@ class _Enumerator[TKey: EquatableProtocol, TValueIn, TValueOut](Enumerator[IKeyV
         self.__dictionary: _ICookie[TValueIn, TValueOut] = dictionary
     
     def _Convert(self, item: IKeyValuePair[TKey, TValueIn]) -> IKeyValuePair[TKey, TValueOut]:
-        return KeyValuePair[TKey, TValueOut](item.GetKey(), self.__dictionary.Convert(item.GetValue()))
+        return KeyValuePair(item.GetKey(), self.__dictionary.Convert(item.GetValue()))
 
 class Dictionary[TKey: HashableProtocol, TValueIn, TValueOut](DictionaryBase[TKey, TValueOut], IAbstractionSetter[TKey, TValueIn, TValueOut, IDictionary[TKey, TValueIn]]):
     @final
@@ -100,7 +100,7 @@ class Dictionary[TKey: HashableProtocol, TValueIn, TValueOut](DictionaryBase[TKe
         super().__init__()
 
         self.__items: IDictionary[TKey, TValueIn] = GetDictionary(dictionary)
-        self.__valueEnumerable: ICountableEnumerable[TValueOut] = _ValueEnumerable[TKey, TValueIn, TValueOut](self._GetItems(), self._Convert)
+        self.__valueEnumerable: ICountableEnumerable[TValueOut] = _ValueEnumerable(self._GetItems(), self._Convert)
 
     @final
     def _GetItems(self) -> IDictionary[TKey, TValueIn]: return self.__items
@@ -155,4 +155,4 @@ class Dictionary[TKey: HashableProtocol, TValueIn, TValueOut](DictionaryBase[TKe
     def TryGetEnumerator(self) -> IEnumerator[IKeyValuePair[TKey, TValueOut]]|None:
         enumerator: IEnumerator[IKeyValuePair[TKey, TValueIn]]|None = self._GetItems().TryGetEnumerator()
 
-        return None if enumerator is None else _Enumerator[TKey, TValueIn, TValueOut](Dictionary[TKey, TValueIn, TValueOut]._Cookie(self), enumerator)
+        return None if enumerator is None else _Enumerator(Dictionary[TKey, TValueIn, TValueOut]._Cookie(self), enumerator)

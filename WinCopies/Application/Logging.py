@@ -32,7 +32,7 @@ class Logger(Abstract, ILogger):
 
         log: LoggerBase = getLogger(name)
         
-        handler: StreamHandler[TextIO] = StreamHandler[TextIO](sys.stderr)
+        handler: StreamHandler[TextIO] = StreamHandler(sys.stderr)
 
         handler.setFormatter(Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s"))
         log.addHandler(handler)

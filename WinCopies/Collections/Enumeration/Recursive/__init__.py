@@ -74,9 +74,9 @@ class IRecursivelyScannable[T](IRecursivelyScannableBase[T]):
     def GetRecursiveStackedEnumerator(self, enumerationOrder: EnumerationOrder = EnumerationOrder.FIFO, handler: IRecursiveStackedEnumerationHandler[T]|None = None) -> IEnumerator[T]: return GetEnumerator(self.TryGetRecursiveStackedEnumerator(enumerationOrder, handler))
 
     @final
-    def GetRecursiveEnumerable(self, enumerationOrder: EnumerationOrder = EnumerationOrder.FIFO, handler: IRecursiveEnumerationHandler[T]|None = None) -> IEnumerable[T]: return EnumeratorProvider[T](lambda: self.TryGetRecursiveEnumerator(enumerationOrder, handler))
+    def GetRecursiveEnumerable(self, enumerationOrder: EnumerationOrder = EnumerationOrder.FIFO, handler: IRecursiveEnumerationHandler[T]|None = None) -> IEnumerable[T]: return EnumeratorProvider(lambda: self.TryGetRecursiveEnumerator(enumerationOrder, handler))
     @final
-    def GetRecursiveStackedEnumerable(self, enumerationOrder: EnumerationOrder = EnumerationOrder.FIFO, handler: IRecursiveStackedEnumerationHandler[T]|None = None) -> IEnumerable[T]: return EnumeratorProvider[T](lambda: self.TryGetRecursiveStackedEnumerator(enumerationOrder, handler))
+    def GetRecursiveStackedEnumerable(self, enumerationOrder: EnumerationOrder = EnumerationOrder.FIFO, handler: IRecursiveStackedEnumerationHandler[T]|None = None) -> IEnumerable[T]: return EnumeratorProvider(lambda: self.TryGetRecursiveStackedEnumerator(enumerationOrder, handler))
     
     @abstractmethod
     def AsRecursivelyIterable(self) -> Iterable[T]:
@@ -134,14 +134,14 @@ class RecursiveStackedEnumerationHandlerUpdater[T](ValueFunctionUpdater[IRecursi
 
         self.__handler: IRecursiveEnumerationHandler[T] = handler
     
-    def _GetValue(self) -> IRecursiveStackedEnumerationHandler[T]: return _Handler[T](self.__handler)
+    def _GetValue(self) -> IRecursiveStackedEnumerationHandler[T]: return _Handler(self.__handler)
 class RecursiveEnumerationHandler[T](RecursiveEnumerationHandlerBase[T, None], IRecursiveEnumerationHandler[T]):
     def __init__(self) -> None:
         def update(func: IFunction[IRecursiveStackedEnumerationHandler[T]]) -> None: self.__handler = func
         
         super().__init__()
     
-        self.__handler: IFunction[IRecursiveStackedEnumerationHandler[T]] = RecursiveStackedEnumerationHandlerUpdater[T](self, update) # type: ignore[no-redef]
+        self.__handler: IFunction[IRecursiveStackedEnumerationHandler[T]] = RecursiveStackedEnumerationHandlerUpdater(self, update) # type: ignore[no-redef]
     
     @final
     def AsStackHandler(self) -> IRecursiveStackedEnumerationHandler[T]: return self.__handler.GetValue()
@@ -183,7 +183,7 @@ class RecursiveEnumerationHandlerAbstractor[TIn, TOut](RecursiveEnumerationHandl
 
         super().__init__(handler)
 
-        self.__handler: IFunction[IRecursiveStackedEnumerationHandler[TIn]] = RecursiveStackedEnumerationHandlerUpdater[TIn](self, update)
+        self.__handler: IFunction[IRecursiveStackedEnumerationHandler[TIn]] = RecursiveStackedEnumerationHandlerUpdater(self, update)
     
     @final
     def OnExitingEnumerationLevel(self, cookie: None) -> None: self._GetHandler().OnExitingEnumerationLevel(cookie)
@@ -233,7 +233,7 @@ class _RecursiveUpdater[T](ValueFunctionUpdater[IEnumerable[T]]):
 
         self.__enumerable: IRecursivelyScannableBase[T] = enumerable
     
-    def _GetValue(self) -> IEnumerable[T]: return EnumeratorProvider[T](lambda: self.__enumerable.TryGetRecursiveEnumerator())
+    def _GetValue(self) -> IEnumerable[T]: return EnumeratorProvider(lambda: self.__enumerable.TryGetRecursiveEnumerator())
 @final
 class _IterableUpdater[T](ValueFunctionUpdater[Iterable[T]]):
     def __init__(self, enumerable: IRecursivelyEnumerableBase[T], updater: Method[IFunction[Iterable[T]]]) -> None:
@@ -241,7 +241,7 @@ class _IterableUpdater[T](ValueFunctionUpdater[Iterable[T]]):
 
         self.__enumerable: IRecursivelyEnumerableBase[T] = enumerable
     
-    def _GetValue(self) -> Iterable[T]: return EnumeratorProvider[T](lambda: self.__enumerable.TryGetEnumerator())
+    def _GetValue(self) -> Iterable[T]: return EnumeratorProvider(lambda: self.__enumerable.TryGetEnumerator())
 
 class RecursivelyScannableProvider[T](Abstract):
     def __init__(self, enumerable: IRecursivelyScannableBase[T]) -> None:
@@ -249,7 +249,7 @@ class RecursivelyScannableProvider[T](Abstract):
         
         super().__init__()
 
-        self.__recursive: IFunction[IEnumerable[T]] = _RecursiveUpdater[T](enumerable, updateRecursive) # type: ignore[no-redef]
+        self.__recursive: IFunction[IEnumerable[T]] = _RecursiveUpdater(enumerable, updateRecursive) # type: ignore[no-redef]
     
     @final
     def AsRecursivelyEnumerable(self) -> IEnumerable[T]: return self.__recursive.GetValue()
@@ -259,12 +259,12 @@ class RecursivelyIterableProvider[T](RecursivelyScannableProvider[T]):
         
         super().__init__(enumerable)
 
-        self.__iterable: IFunction[Iterable[T]] = _IterableUpdater[T](enumerable, updateIterable) # type: ignore[no-redef]
+        self.__iterable: IFunction[Iterable[T]] = _IterableUpdater(enumerable, updateIterable) # type: ignore[no-redef]
     
     @final
     def AsIterable(self) -> Iterable[T]: return self.__iterable.GetValue()
 
 def CreateRecursivelyScannableProvider[T](enumerable: IRecursivelyScannableBase[T]) -> RecursivelyScannableProvider[T]:
-    return RecursivelyScannableProvider[T](enumerable)
+    return RecursivelyScannableProvider(enumerable)
 def CreateRecursivelyIterableProvider[T](enumerable: IRecursivelyEnumerableBase[T]) -> RecursivelyIterableProvider[T]:
-    return RecursivelyIterableProvider[T](enumerable)
+    return RecursivelyIterableProvider(enumerable)

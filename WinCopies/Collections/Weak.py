@@ -5,9 +5,9 @@ from WinCopies.Collections.Extensions.Mapping import IDictionary
 from WinCopies.Typing.Comparison import HashableProtocol
 
 class WeakKeyDictionary[TKey: HashableProtocol, TValue](Dictionary[TKey, TValue]):
-    def __init__(self, dictionary: WeakKeyDictionaryBase[TKey, TValue]|None = None) -> None: super().__init__(WeakKeyDictionaryBase[TKey, TValue]() if dictionary is None else dictionary)
+    def __init__(self, dictionary: WeakKeyDictionaryBase[TKey, TValue]|None = None) -> None: super().__init__(WeakKeyDictionaryBase() if dictionary is None else dictionary)
 class WeakValueDictionary[TKey: HashableProtocol, TValue](Dictionary[TKey, TValue]):
-    def __init__(self, dictionary: WeakValueDictionaryBase[TKey, TValue]|None = None) -> None: super().__init__(WeakValueDictionaryBase[TKey, TValue]() if dictionary is None else dictionary)
+    def __init__(self, dictionary: WeakValueDictionaryBase[TKey, TValue]|None = None) -> None: super().__init__(WeakValueDictionaryBase() if dictionary is None else dictionary)
 
 def CreateWeakKeyDictionary[TKey: HashableProtocol, TValue](dictionary: WeakKeyDictionaryBase[TKey, TValue]|None = None) -> IDictionary[TKey, TValue]:
     """
@@ -20,7 +20,7 @@ def CreateWeakKeyDictionary[TKey: HashableProtocol, TValue](dictionary: WeakKeyD
     Iteration safety: changes triggered by garbage collection during iteration are
     handled transparently by the underlying weakref.WeakKeyDictionary.
     """
-    return WeakKeyDictionary[TKey, TValue](dictionary)
+    return WeakKeyDictionary(dictionary)
 def CreateWeakValueDictionary[TKey: HashableProtocol, TValue](dictionary: WeakValueDictionaryBase[TKey, TValue]|None = None) -> IDictionary[TKey, TValue]:
     """
     Returns an IDictionary whose values are held by weak reference. Entries vanish
@@ -32,4 +32,4 @@ def CreateWeakValueDictionary[TKey: HashableProtocol, TValue](dictionary: WeakVa
     Iteration safety: changes triggered by garbage collection during iteration are
     handled transparently by the underlying weakref.WeakValueDictionary.
     """
-    return WeakValueDictionary[TKey, TValue](dictionary)
+    return WeakValueDictionary(dictionary)

@@ -100,29 +100,29 @@ class DualNullableValueNullableBool[T](DualNullableValueNullableInfo[T, bool], I
     def AsNullableBool(self) -> bool|None:
         return self.GetValue()
 
-__null: DualNullableValueBool[None] = DualNullableValueBool[None](None, False) # type: ignore[no-redef]
+__null: DualNullableValueBool[None] = DualNullableValueBool(None, False) # type: ignore[no-redef]
 
 def CreateKeyValuePair[TKey, TValue](key: TKey, value: TValue) -> IKeyValuePair[TKey, TValue]:
-    return KeyValuePair[TKey, TValue](key, value)
+    return KeyValuePair(key, value)
 
 def CreateDualResult[TValue, TInfo](value: TValue, info: TInfo) -> DualResult[TValue, TInfo]:
-    return DualResult[TValue, TInfo](value, info)
+    return DualResult(value, info)
 
 def CreateDualNullableValueInfo[TValue, TInfo](value: TValue|None, info: TInfo) -> DualNullableValueInfo[TValue, TInfo]:
-    return DualNullableValueInfo[TValue, TInfo](value, info)
+    return DualNullableValueInfo(value, info)
 def CreateDualValueNullableInfo[TValue, TInfo](value: TValue, info: TInfo|None) -> DualValueNullableInfo[TValue, TInfo]:
-    return DualValueNullableInfo[TValue, TInfo](value, info)
+    return DualValueNullableInfo(value, info)
 
 def CreateDualNullableValueNullableInfo[TValue, TInfo](value: TValue|None, info: TInfo|None) -> DualNullableValueNullableInfo[TValue, TInfo]:
-    return DualNullableValueNullableInfo[TValue, TInfo](value, info)
+    return DualNullableValueNullableInfo(value, info)
 
 def CreateDualValueBool[T](value: T, info: bool) -> DualValueBool[T]:
-    return DualValueBool[T](value, info)
+    return DualValueBool(value, info)
 
 def CreateDualNullableValueBool[T](value: T|None, info: bool) -> DualNullableValueBool[T]:
-    return DualNullableValueBool[T](value, info)
+    return DualNullableValueBool(value, info)
 def CreateDualValueNullableBool[T](value: T, info: bool|None) -> DualValueNullableBool[T]:
-    return DualValueNullableBool[T](value, info)
+    return DualValueNullableBool(value, info)
 
 def CreateDualNullableValueNullableBool[T](value: T|None, info: bool|None) -> DualNullableValueNullableBool[T]:
     return DualNullableValueNullableBool(value, info)

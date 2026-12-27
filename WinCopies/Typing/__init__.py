@@ -178,7 +178,7 @@ class NullableItem[T](_NullableValue[T], INullableItem[T]):
 
             self.__value: NullableItem[_T] = value
 
-        def SetValue(self, value: _T) -> None: self.__value._SetValue(NullableValue[_T](value))
+        def SetValue(self, value: _T) -> None: self.__value._SetValue(NullableValue(value))
         def UnsetValue(self) -> None: pass
     @final
     class _NullableValueUpdater[_T](Abstract, _INullableValueUpdater[_T]):
@@ -198,16 +198,16 @@ class NullableItem[T](_NullableValue[T], INullableItem[T]):
         _value, updater = self.__GetInitialValue(value)
 
         self.__value: INullableValue[T] = _value
-        self.__readOnly: INullable[T] = _ReadOnlyNullableValue[T](self)
+        self.__readOnly: INullable[T] = _ReadOnlyNullableValue(self)
 
         self.__updater: _INullableValueUpdater[T] = updater
 
     @final
     def __GetInitializer(self) -> _INullableValueUpdater[T]:
-        return NullableItem._NullableValueInitializer[T](self)
+        return NullableItem._NullableValueInitializer(self)
     @final
     def __GetUpdater(self) -> _INullableValueUpdater[T]:
-        return NullableItem._NullableValueUpdater[T](self)
+        return NullableItem._NullableValueUpdater(self)
 
     @final
     def __GetInitialValue(self, value: INullableValue[T]|None) -> tuple[INullableValue[T], _INullableValueUpdater[T]]:
@@ -239,14 +239,14 @@ class NullableItem[T](_NullableValue[T], INullableItem[T]):
     @final
     def AsReadOnly(self) -> INullable[T]: return self.__readOnly
 
-__nullValue: _NullValue[Any] = _NullValue[Any]()
-__nullItem: INullableValue[Any] = _NullItem[Any]()
+__nullValue: _NullValue[Any] = _NullValue()
+__nullItem: INullableValue[Any] = _NullItem()
 
 def _GetNullValue[T]() -> INullableValue[T]: # pyright: ignore[reportInvalidTypeVarUse]
     return __nullItem
 
 def GetNullable[T](value: T) -> INullable[T]:
-    return _Nullable[T](value)
+    return _Nullable(value)
 def GetNullValue[T]() -> INullable[T]: # pyright: ignore[reportInvalidTypeVarUse]
     return __nullValue
 
@@ -257,12 +257,12 @@ def TryGetNullable[T](value: INullable[T]|None) -> INullable[T]:
     return GetNullValue() if value is None else value
 
 def CreateNullableValue[T](value: T) -> INullableValue[T]:
-    return NullableValue[T](value)
+    return NullableValue(value)
 def GetNullableItem[T](value: T|None) -> INullableItem[T]:
     return CreateNullableItem(None if value is None else CreateNullableValue(value))
 
 def CreateNullableItem[T](value: INullableValue[T]|None = None) -> INullableItem[T]:
-    return NullableItem[T](value)
+    return NullableItem(value)
 def CreateNullableValueItem[T](value: T) -> INullableItem[T]:
     return CreateNullableItem(CreateNullableValue(value))
 

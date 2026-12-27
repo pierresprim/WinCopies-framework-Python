@@ -71,7 +71,7 @@ class _Node(Abstract):
         
         super().__init__()
 
-        self.__action: WeakReferenceFinalizer[INotifyCallback] = WeakReferenceFinalizer[INotifyCallback](action, finalizerProvider)
+        self.__action: WeakReferenceFinalizer[INotifyCallback] = WeakReferenceFinalizer(action, finalizerProvider)
 
         self.__remove: FunctionCall[Any] = remove # type: ignore[no-redef]
 

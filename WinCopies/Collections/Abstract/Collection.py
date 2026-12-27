@@ -71,7 +71,7 @@ class _GeneratorProvider[T](Abstract, CountableEnumerable[T]):
 
     def GetCount(self) -> int: return self.__items.GetCount()
 
-    def TryGetEnumerator(self) -> IEnumerator[T]|None: return _Generator[T](self.__items)
+    def TryGetEnumerator(self) -> IEnumerator[T]|None: return _Generator(self.__items)
 
 class _ReadOnlyBufferSourceBase[TIn, TOut, TCollectionIn, TCollectionOut](Abstract):
     def __init__(self, source: TCollectionIn, items: TCollectionOut, converter: Converter[TIn, TOut]) -> None:
@@ -110,7 +110,7 @@ class _BufferSource[TIn, TOut](_ReadOnlyBufferSourceBase[TIn, TOut, IList[TIn], 
         return self.__backConverter(item)
 
     def ToReadOnly(self) -> _ReadOnlyBufferSource[TIn, TOut]:
-        return _ReadOnlyBufferSource[TIn, TOut](self.GetSource(), self.GetItems(), self._GetConverter())
+        return _ReadOnlyBufferSource(self.GetSource(), self.GetItems(), self._GetConverter())
 
 class _IReadOnlyBuffer[T](IInterface):
     def __init__(self) -> None: super().__init__()
@@ -229,7 +229,7 @@ class _Buffer[TIn, TOut](_ReadOnlyBufferBase[TIn, TOut, IList[TIn], IList[TOut],
     def Clear(self) -> None: self.__AsCursor().Clear()
 
     @final
-    def AsCountableGenerator(self) -> ICountableEnumerable[TOut]: return _GeneratorProvider[TOut](self)
+    def AsCountableGenerator(self) -> ICountableEnumerable[TOut]: return _GeneratorProvider(self)
 
 @final
 class _ReadOnlyBufferedQueue[TIn, TOut](_ReadOnlyBuffer[TIn, TOut], IReadOnlyCountableEnumerableQueue[TOut], _IReadOnlyBufferedQueue[TIn]):
@@ -243,7 +243,7 @@ class _BufferedQueue[TIn, TOut](_Buffer[TIn, TOut], ICountableEnumerableQueue[TO
     def __init__(self, bufferSource: _BufferSource[TIn, TOut]) -> None:
         super().__init__(bufferSource)
 
-        self.__readOnly: IReadOnlyCountableEnumerableQueue[TOut] = _ReadOnlyBufferedQueue[TIn, TOut](bufferSource.ToReadOnly())
+        self.__readOnly: IReadOnlyCountableEnumerableQueue[TOut] = _ReadOnlyBufferedQueue(bufferSource.ToReadOnly())
 
     def _AsCursor(self, source: IList[TIn]) -> ICountableEnumerableList[TIn]: return source.AsQueuedCursor()
 
@@ -253,7 +253,7 @@ class _BufferedStack[TIn, TOut](_Buffer[TIn, TOut], ICountableEnumerableStack[TO
     def __init__(self, bufferSource: _BufferSource[TIn, TOut]) -> None:
         super().__init__(bufferSource)
 
-        self.__readOnly: IReadOnlyCountableEnumerableStack[TOut] = _ReadOnlyBufferedStack[TIn, TOut](bufferSource.ToReadOnly())
+        self.__readOnly: IReadOnlyCountableEnumerableStack[TOut] = _ReadOnlyBufferedStack(bufferSource.ToReadOnly())
 
     def _AsCursor(self, source: IList[TIn]) -> ICountableEnumerableList[TIn]: return source.AsStackedCursor()
 
@@ -264,8 +264,8 @@ class _ReadOnlyBufferProvider[TIn, TOut](Abstract, IReadOnlyLinkedCursorProvider
     def __init__(self, bufferSource: _ReadOnlyBufferSource[TIn, TOut]) -> None:
         super().__init__()
 
-        self.__queued: IReadOnlyCountableEnumerableQueue[TOut] = _ReadOnlyBufferedQueue[TIn, TOut](bufferSource)
-        self.__stacked: IReadOnlyCountableEnumerableStack[TOut] = _ReadOnlyBufferedStack[TIn, TOut](bufferSource)
+        self.__queued: IReadOnlyCountableEnumerableQueue[TOut] = _ReadOnlyBufferedQueue(bufferSource)
+        self.__stacked: IReadOnlyCountableEnumerableStack[TOut] = _ReadOnlyBufferedStack(bufferSource)
 
     def AsQueuedCursor(self) -> IReadOnlyCountableEnumerableQueue[TOut]: return self.__queued
     def AsStackedCursor(self) -> IReadOnlyCountableEnumerableStack[TOut]: return self.__stacked
@@ -276,15 +276,15 @@ class _ReadOnlyBufferProviderUpdater[TIn, TOut](ValueFunctionUpdater[IReadOnlyLi
 
         self.__bufferSource: _ReadOnlyBufferSource[TIn, TOut] = bufferSource
 
-    def _GetValue(self) -> IReadOnlyLinkedCursorProvider[TOut]: return _ReadOnlyBufferProvider[TIn, TOut](self.__bufferSource)
+    def _GetValue(self) -> IReadOnlyLinkedCursorProvider[TOut]: return _ReadOnlyBufferProvider(self.__bufferSource)
 
 @final
 class _BufferProvider[TIn, TOut](Abstract, ILinkedCursorProvider[TOut]):
     def __init__(self, bufferSource: _BufferSource[TIn, TOut]) -> None:
         super().__init__()
 
-        self.__queued: ICountableEnumerableQueue[TOut] = _BufferedQueue[TIn, TOut](bufferSource)
-        self.__stacked: ICountableEnumerableStack[TOut] = _BufferedStack[TIn, TOut](bufferSource)
+        self.__queued: ICountableEnumerableQueue[TOut] = _BufferedQueue(bufferSource)
+        self.__stacked: ICountableEnumerableStack[TOut] = _BufferedStack(bufferSource)
 
     def AsQueuedCursor(self) -> ICountableEnumerableQueue[TOut]: return self.__queued
     def AsStackedCursor(self) -> ICountableEnumerableStack[TOut]: return self.__stacked
@@ -295,7 +295,7 @@ class _BufferProviderUpdater[TIn, TOut](ValueFunctionUpdater[ILinkedCursorProvid
 
         self.__bufferSource: _BufferSource[TIn, TOut] = bufferSource
 
-    def _GetValue(self) -> ILinkedCursorProvider[TOut]: return _BufferProvider[TIn, TOut](self.__bufferSource)
+    def _GetValue(self) -> ILinkedCursorProvider[TOut]: return _BufferProvider(self.__bufferSource)
 
 class TupleCollectionAbstractBase[TIn, TOut, TSequence: IStringable](StringableConverter[TIn, TOut, TSequence, ITuple[TIn]], Sequence[TOut], _TupleAbstract[TOut], ResumableEnumerableAbstract[TIn, TOut]):
     def __init__(self) -> None: super().__init__()
@@ -347,7 +347,7 @@ class _IReadOnlyCursorProvider[TIn, TOut](IReadOnlyLinkedCursorProvider[TOut]):
 
     @final
     def _CreateCursorProvider(self, bufferSource: _ReadOnlyBufferSource[TIn, TOut], updater: Method[IFunction[IReadOnlyLinkedCursorProvider[TOut]]]) -> IFunction[IReadOnlyLinkedCursorProvider[TOut]]:
-        return _ReadOnlyBufferProviderUpdater[TIn, TOut](bufferSource, updater)
+        return _ReadOnlyBufferProviderUpdater(bufferSource, updater)
 
     @abstractmethod
     def _GetCursorProvider(self) -> IFunction[IReadOnlyLinkedCursorProvider[TOut]]:
@@ -365,7 +365,7 @@ class _ICursorProvider[TIn, TOut](ILinkedCursorProvider[TOut]):
 
     @final
     def _CreateCursorProvider(self, bufferSource: _BufferSource[TIn, TOut], updater: Method[IFunction[ILinkedCursorProvider[TOut]]]) -> IFunction[ILinkedCursorProvider[TOut]]:
-        return _BufferProviderUpdater[TIn, TOut](bufferSource, updater)
+        return _BufferProviderUpdater(bufferSource, updater)
 
     @abstractmethod
     def _GetCursorProvider(self) -> IFunction[ILinkedCursorProvider[TOut]]:
@@ -386,8 +386,8 @@ class Tuple[TIn, TOut](TupleCollectionBase[TOut], TupleBase[TIn, TOut, ITuple[TI
         super().__init__()
 
         self.__items: ITuple[TIn] = (items := GetTuple(items))
-        self.__cursorProvider: IFunction[IReadOnlyLinkedCursorProvider[TOut]] = self._CreateCursorProvider(_ReadOnlyBufferSource[TIn, TOut](items, self, self._Convert), update) # type: ignore[no-redef]
-        self.__monitor: ICollectionViewMonitor[TOut]|None = None if items.IsImmutable() else CollectionViewMonitor[TIn, TOut](items, self)
+        self.__cursorProvider: IFunction[IReadOnlyLinkedCursorProvider[TOut]] = self._CreateCursorProvider(_ReadOnlyBufferSource(items, self, self._Convert), update) # type: ignore[no-redef]
+        self.__monitor: ICollectionViewMonitor[TOut]|None = None if items.IsImmutable() else CollectionViewMonitor(items, self)
 
         # Created once needed, so that building a tuple builds nothing more.
         self.__immutableProjection: IImmutableProjection[TOut]|None = None
@@ -431,8 +431,8 @@ class EquatableTuple[TIn: EquatableProtocol, TOut: EquatableProtocol](EquatableT
         super().__init__()
 
         self.__items: IEquatableTuple[TIn] = (items := GetEquatableTuple(items, True))
-        self.__cursorProvider: IFunction[IReadOnlyLinkedCursorProvider[TOut]] = self._CreateCursorProvider(_ReadOnlyBufferSource[TIn, TOut](items, self, self._Convert), update) # type: ignore[no-redef]
-        self.__monitor: IEquatableCollectionViewMonitor[TOut]|None = None if items.IsImmutable() else EquatableCollectionViewMonitor[TIn, TOut](items, self)
+        self.__cursorProvider: IFunction[IReadOnlyLinkedCursorProvider[TOut]] = self._CreateCursorProvider(_ReadOnlyBufferSource(items, self, self._Convert), update) # type: ignore[no-redef]
+        self.__monitor: IEquatableCollectionViewMonitor[TOut]|None = None if items.IsImmutable() else EquatableCollectionViewMonitor(items, self)
         # Created once needed, so that building a tuple builds nothing more.
         self.__immutableProjections: IImmutableEquatableProjections[TOut]|None = None
 
@@ -478,7 +478,7 @@ class HashableTuple[TIn: HashableProtocol, TOut: HashableProtocol](HashableTuple
         super().__init__()
 
         self.__items: IHashableTuple[TIn] = (items := GetHashableTuple(items))
-        self.__cursorProvider: IFunction[IReadOnlyLinkedCursorProvider[TOut]] = self._CreateCursorProvider(_ReadOnlyBufferSource[TIn, TOut](items, self, self._Convert), update) # type: ignore[no-redef]
+        self.__cursorProvider: IFunction[IReadOnlyLinkedCursorProvider[TOut]] = self._CreateCursorProvider(_ReadOnlyBufferSource(items, self, self._Convert), update) # type: ignore[no-redef]
         # Created once needed, so that building a tuple builds nothing more.
         self.__immutableProjections: IImmutableEquatableProjections[TOut]|None = None
 
@@ -571,8 +571,8 @@ class Array[TIn, TOut](ArrayBase[TIn, TOut, IArray[TIn]], ArrayList[TOut], _IRea
         super().__init__()
 
         self.__items: IArray[TIn] = (items := GetArray(items))
-        self.__cursorProvider: IFunction[IReadOnlyLinkedCursorProvider[TOut]] = self._CreateCursorProvider(_ReadOnlyBufferSource[TIn, TOut](items, self, self._Convert), updateCursorProvider) # type: ignore[no-redef]
-        self.__monitor: ICollectionViewMonitor[TOut] = CollectionViewMonitor[TIn, TOut](items, self)
+        self.__cursorProvider: IFunction[IReadOnlyLinkedCursorProvider[TOut]] = self._CreateCursorProvider(_ReadOnlyBufferSource(items, self, self._Convert), updateCursorProvider) # type: ignore[no-redef]
+        self.__monitor: ICollectionViewMonitor[TOut] = CollectionViewMonitor(items, self)
 
         self.__reversed: IFunction[IArray[TOut]] = self._GetReversedUpdater(updateReversed) # type: ignore[no-redef]
         self.__readOnly: IFunction[ITuple[TOut]] = self._CreateReadOnlyUpdater(updateReadOnly) # type: ignore[no-redef]
@@ -613,8 +613,8 @@ class List[TIn, TOut](ArrayAbstract[TIn, TOut, IList[TIn]], CollectionBase[TOut]
         super().__init__()
 
         self.__items: IList[TIn] = (items := GetList(items))
-        self.__cursorProvider: IFunction[ILinkedCursorProvider[TOut]] = self._CreateCursorProvider(_BufferSource[TIn, TOut](items, self, self._Convert, self._ConvertBack), updateCursorProvider) # type: ignore[no-redef]
-        self.__monitor: ICollectionViewMonitor[TOut] = CollectionViewMonitor[TIn, TOut](items, self)
+        self.__cursorProvider: IFunction[ILinkedCursorProvider[TOut]] = self._CreateCursorProvider(_BufferSource(items, self, self._Convert, self._ConvertBack), updateCursorProvider) # type: ignore[no-redef]
+        self.__monitor: ICollectionViewMonitor[TOut] = CollectionViewMonitor(items, self)
 
         self.__reversed: IFunction[IList[TOut]] = self._GetReversedUpdater(updateReversed) # type: ignore[no-redef]
         self.__readOnly: IFunction[ITuple[TOut]] = self._CreateReadOnlyUpdater(updateReadOnly) # type: ignore[no-redef]

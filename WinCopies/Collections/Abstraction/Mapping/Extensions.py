@@ -185,7 +185,7 @@ class _OrderedSetListUpdater[T: HashableProtocol](ValueFunctionUpdater[IList[T]]
         self.__set: ISet[T] = s
         self.__innerSet: set[T] = innerSet
     
-    def _GetValue(self) -> IList[T]: return _OrderedSetList[T](self.__items, self.__list, self.__set, self.__innerSet)
+    def _GetValue(self) -> IList[T]: return _OrderedSetList(self.__items, self.__list, self.__set, self.__innerSet)
 
 class _ReadOnlyOrderedSetTupleBase[TItem: HashableProtocol, TCollection](SequenceAbstract[TItem], IEquatableTuple[TItem], INotHashableValue, IReadOnlyCursorProvider[TItem], GenericConstraint[TCollection, ITuple[TItem]]):
     def __init__(self, items: TCollection) -> None:
@@ -194,7 +194,7 @@ class _ReadOnlyOrderedSetTupleBase[TItem: HashableProtocol, TCollection](Sequenc
         super().__init__()
         
         self.__items: TCollection = items
-        self.__monitor: IEquatableCollectionViewMonitor[TItem] = EquatableCollectionViewMonitor[TItem](self)
+        self.__monitor: IEquatableCollectionViewMonitor[TItem] = EquatableCollectionViewMonitor(self)
         self.__cursorProvider: IFunction[IReadOnlyLinkedCursorProvider[TItem]] = self._CreateCursorProvider(update) # type: ignore[no-redef]
     
     @final
@@ -264,7 +264,7 @@ class _ReadOnlyOrderedSetReversedTupleUpdater[T: HashableProtocol](ValueFunction
 
         self.__items: IEquatableTuple[T] = items
     
-    def _GetValue(self) -> IEquatableTuple[T]: return _ReadOnlyOrderedSetReversedTuple[T](self.__items) # The _ReadOnlyOrderedSetReversedTuple type already reverses indices.
+    def _GetValue(self) -> IEquatableTuple[T]: return _ReadOnlyOrderedSetReversedTuple(self.__items) # The _ReadOnlyOrderedSetReversedTuple type already reverses indices.
 
 @final
 class _ReadOnlyOrderedSetTuple[T: HashableProtocol](_ReadOnlyOrderedSetTupleBase[T, ITuple[T]], IImmutableEquatableProjectionProvider[T], IGenericConstraintImplementation[ITuple[T]]):
@@ -273,7 +273,7 @@ class _ReadOnlyOrderedSetTuple[T: HashableProtocol](_ReadOnlyOrderedSetTupleBase
         
         super().__init__(items)
 
-        self.__reversed: IFunction[IEquatableTuple[T]] = _ReadOnlyOrderedSetReversedTupleUpdater[T](self, update) # type: ignore[no-redef]
+        self.__reversed: IFunction[IEquatableTuple[T]] = _ReadOnlyOrderedSetReversedTupleUpdater(self, update) # type: ignore[no-redef]
         # Created once needed, so that building a tuple builds nothing more.
         self.__immutableProjection: IImmutableEquatableProjection[T]|None = None
 
@@ -305,7 +305,7 @@ class _ReadOnlyOrderedSetTupleUpdater[T: HashableProtocol](ValueFunctionUpdater[
 
         self.__items: IOrderedSet[T] = items
     
-    def _GetValue(self) -> IEquatableTuple[T]: return _ReadOnlyOrderedSetTuple[T](self.__items.AsList())
+    def _GetValue(self) -> IEquatableTuple[T]: return _ReadOnlyOrderedSetTuple(self.__items.AsList())
 
 @final
 class _ReadOnlyOrderedSetList[T: HashableProtocol](CountableEnumerable[T], IReadOnlyOrderedSet[T]):
@@ -333,7 +333,7 @@ class _ReadOnlyOrderedSetListUpdater[T: HashableProtocol](ValueFunctionUpdater[I
 
         self.__items: IOrderedSet[T] = items
     
-    def _GetValue(self) -> IReadOnlyOrderedSet[T]: return _ReadOnlyOrderedSetList[T](self.__items)
+    def _GetValue(self) -> IReadOnlyOrderedSet[T]: return _ReadOnlyOrderedSetList(self.__items)
 
 class OrderedSet[T: HashableProtocol](CountableEnumerable[T], IOrderedSet[T]):
     def __init__(self, items: Iterable[T]|None = None) -> None:
@@ -344,17 +344,17 @@ class OrderedSet[T: HashableProtocol](CountableEnumerable[T], IOrderedSet[T]):
         
         super().__init__()
 
-        innerSet: set[T] = set[T]()
+        innerSet: set[T] = set()
 
-        l: IList[T] = List[T]()
-        s: ISet[T] = Set[T](innerSet)
+        l: IList[T] = List()
+        s: ISet[T] = Set(innerSet)
         
         self.__set: ISet[T] = s
         self.__items: IList[T] = l
 
-        self.__readOnly: IFunction[IReadOnlyOrderedSet[T]] = _ReadOnlyOrderedSetListUpdater[T](self, updateReadOnly) # type: ignore[no-redef]
-        self.__list: IFunction[IList[T]] = _OrderedSetListUpdater[T](self, l, s, innerSet, updateList) # type: ignore[no-redef]
-        self.__tuple: IFunction[IEquatableTuple[T]] = _ReadOnlyOrderedSetTupleUpdater[T](self, updateTuple) # type: ignore[no-redef]
+        self.__readOnly: IFunction[IReadOnlyOrderedSet[T]] = _ReadOnlyOrderedSetListUpdater(self, updateReadOnly) # type: ignore[no-redef]
+        self.__list: IFunction[IList[T]] = _OrderedSetListUpdater(self, l, s, innerSet, updateList) # type: ignore[no-redef]
+        self.__tuple: IFunction[IEquatableTuple[T]] = _ReadOnlyOrderedSetTupleUpdater(self, updateTuple) # type: ignore[no-redef]
 
         # TryAdd rather than Add: the set starts empty, so a refusal here can only be an item the
         # caller gives twice, which is not an item the set already held.
@@ -447,7 +447,7 @@ class _ReadOnlyKeyedSetUpdater[TKey: HashableProtocol, TValue](ValueFunctionUpda
 
         self.__items: KeyedSet[TKey, TValue] = items
     
-    def _GetValue(self) -> IReadOnlyKeyedSet[TKey, TValue]: return _ReadOnlyKeyedSet[TKey, TValue](self.__items)
+    def _GetValue(self) -> IReadOnlyKeyedSet[TKey, TValue]: return _ReadOnlyKeyedSet(self.__items)
 class KeyedSet[TKey: HashableProtocol, TValue](CountableEnumerable[ITuple[TValue]], IKeyedSet[TKey, TValue]):
     def __init__(self, keys: Iterable[TKey], values: Iterable[ITuple[TValue]]|None = None) -> None:
         def validate(values: ITuple[TValue]) -> ITuple[TValue]:
@@ -462,7 +462,7 @@ class KeyedSet[TKey: HashableProtocol, TValue](CountableEnumerable[ITuple[TValue
         self.__keys: IReadOnlyOrderedSet[TKey] = CreateOrderedSet(keys).AsReadOnly()
         self.__values: ICountableEnumerableQueue[ITuple[TValue]] = CreateCountableEnumerableQueue(Select(values, validate))
 
-        self.__readOnly: IFunction[IReadOnlyKeyedSet[TKey, TValue]] = _ReadOnlyKeyedSetUpdater[TKey, TValue](self, update) # type: ignore[no-redef]
+        self.__readOnly: IFunction[IReadOnlyKeyedSet[TKey, TValue]] = _ReadOnlyKeyedSetUpdater(self, update) # type: ignore[no-redef]
     
     @final
     def _GetValues(self) -> ICountableEnumerableQueue[ITuple[TValue]]:
@@ -500,12 +500,12 @@ class KeyedSet[TKey: HashableProtocol, TValue](CountableEnumerable[ITuple[TValue
     def AsReadOnly(self) -> IReadOnlyKeyedSet[TKey, TValue]: return self.__readOnly.GetValue()
 
 def CreateOrderedSet[T: HashableProtocol](items: Iterable[T]) -> IOrderedSet[T]:
-    return OrderedSet[T](items)
+    return OrderedSet(items)
 def MakeOrderedSet[T: HashableProtocol](*items: T) -> IOrderedSet[T]:
     return CreateOrderedSet(items)
 
 def CreateKeyedSet[TKey: HashableProtocol, TValue](keys: Iterable[TKey], values: Iterable[ITuple[TValue]]|None = None) -> IKeyedSet[TKey, TValue]:
-    return KeyedSet[TKey, TValue](keys, values)
+    return KeyedSet(keys, values)
 def MakeKeyedSet[TKey: HashableProtocol, TValue](keys: Iterable[TKey], *values: ITuple[TValue]) -> IKeyedSet[TKey, TValue]:
     return CreateKeyedSet(keys, values)
 

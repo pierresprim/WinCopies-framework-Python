@@ -420,14 +420,14 @@ def TryCompare[T: IntegerEnum](x: IEnum[T]|T|None, y: IEnum[T]|T|None) -> INulla
     return _TryCompare(x, y)
 
 def CreateIntegerEnum[T: IntegerEnum](value: T) -> IComparableEnumValue[T, int]:
-    return IntegerEnumValue[T](value)
+    return IntegerEnumValue(value)
 def TryCreateIntegerEnum[T: IntegerEnum](e: TypeBase[T], v: int) -> IComparableEnumValue[T, int]|None:
     result: T|None = TryGetFieldFromValue(e, v)
 
     return None if result is None else CreateIntegerEnum(result)
 
 def CreateStringEnum[T: StringEnum](value: T) -> IEnumValue[T, str]:
-    return StringEnumValue[T](value)
+    return StringEnumValue(value)
 def TryCreateStringEnum[T: StringEnum](e: TypeBase[T], v: str) -> IEnumValue[T, str]|None:
     result: T|None = TryGetFieldFromValue(e, v)
 
@@ -542,9 +542,9 @@ class DefaultReference[T](Reference[T]):
     def ToString(self) -> str: return super(IInterface, self).__str__()
 
 def CreateType[T](value: T|TypeBase[T]) -> IType[T]:
-    return Type[T](GetType(value))
+    return Type(GetType(value))
 def CreateReference[T](value: T) -> IReference[T]:
-    return DefaultReference[T](value)
+    return DefaultReference(value)
 
 class IDate(IItemObject[date, "time|datetime|timedelta|DateTimeOrDeltaItem"], IComparable["date|IDate|ITime|IDateTime|ITimeDelta"]):
     def __init__(self) -> None: super().__init__()

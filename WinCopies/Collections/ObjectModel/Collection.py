@@ -291,7 +291,7 @@ class IObservableCollectionEvents[T](IInterface):
 @final
 class _ObservableCollectionEvent[T](Abstract):
     def __init__(self, monitor: IMonitor) -> None:
-        def createEventManager() -> IEventManager[IObservableCollection[T], CollectionChangedEventArgs]: return EventManager[IObservableCollection[T], CollectionChangedEventArgs](monitor)
+        def createEventManager() -> IEventManager[IObservableCollection[T], CollectionChangedEventArgs]: return EventManager(monitor)
         
         super().__init__()
         
@@ -356,9 +356,9 @@ class _ObservableCollectionEvents[T](SharedEventMonitor, IObservableCollectionEv
     def __init__(self, sender: IObservableCollection[T]) -> None:
         super().__init__()
 
-        events: _ObservableCollectionEvent[T] = _ObservableCollectionEvent[T](self._GetMonitor())
+        events: _ObservableCollectionEvent[T] = _ObservableCollectionEvent(self._GetMonitor())
         
-        self.__invoker: _ObservableCollectionEventInvoker[T] = _ObservableCollectionEventInvoker[T](sender, events)
+        self.__invoker: _ObservableCollectionEventInvoker[T] = _ObservableCollectionEventInvoker(sender, events)
         self.__events: _ObservableCollectionEvent[T] = events
     
     def AsInvoker(self) -> _ObservableCollectionEventInvoker[T]:
@@ -477,14 +477,14 @@ class _ReadOnlyObservableCollectionUpdater[T](ValueFunctionUpdater[IReadOnlyObse
 
         self.__items: IObservableCollection[T] = items
     
-    def _GetValue(self) -> IReadOnlyObservableCollection[T]: return _ReadOnlyObservableCollection[T](self.__items)
+    def _GetValue(self) -> IReadOnlyObservableCollection[T]: return _ReadOnlyObservableCollection(self.__items)
 class _FixedSizeObservableCollectionUpdater[T](ValueFunctionUpdater[IFixedSizeObservableCollection[T]]):
     def __init__(self, items: IObservableCollection[T], updater: Method[IFunction[IFixedSizeObservableCollection[T]]]) -> None:
         super().__init__(updater)
 
         self.__items: IObservableCollection[T] = items
     
-    def _GetValue(self) -> IFixedSizeObservableCollection[T]: return _FixedSizeObservableCollection[T](self.__items)
+    def _GetValue(self) -> IFixedSizeObservableCollection[T]: return _FixedSizeObservableCollection(self.__items)
 
 class ObservableCollection[T](Collection[T], CollectionAbstract[T], IObservableCollection[T]):
     def __init__(self, items: IList[T]) -> None:
@@ -495,14 +495,14 @@ class ObservableCollection[T](Collection[T], CollectionAbstract[T], IObservableC
         
         super().__init__(items)
 
-        events: _ObservableCollectionEvents[T] = _ObservableCollectionEvents[T](self)
+        events: _ObservableCollectionEvents[T] = _ObservableCollectionEvents(self)
 
-        self.__eventManager: _ObservableCollectionEventManager[T] = _ObservableCollectionEventManager[T](events)
+        self.__eventManager: _ObservableCollectionEventManager[T] = _ObservableCollectionEventManager(events)
         self.__invoker: _ObservableCollectionEventInvoker[T] = events.AsInvoker()
         self.__events: _ObservableCollectionEvents[T] = events
 
-        self.__readOnly: IFunction[IReadOnlyObservableCollection[T]] = _ReadOnlyObservableCollectionUpdater[T](self, updateReadOnly) #type: ignore[no-redef]
-        self.__fixedSize: IFunction[IFixedSizeObservableCollection[T]] = _FixedSizeObservableCollectionUpdater[T](self, updateFixedSize) #type: ignore[no-redef]
+        self.__readOnly: IFunction[IReadOnlyObservableCollection[T]] = _ReadOnlyObservableCollectionUpdater(self, updateReadOnly) #type: ignore[no-redef]
+        self.__fixedSize: IFunction[IFixedSizeObservableCollection[T]] = _FixedSizeObservableCollectionUpdater(self, updateFixedSize) #type: ignore[no-redef]
         
         self.__reversed: IFunction[IList[T]] = self._GetReversedUpdater(updateReversed) #type: ignore[no-redef]
     

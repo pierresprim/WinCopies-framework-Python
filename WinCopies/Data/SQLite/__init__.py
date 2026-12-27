@@ -130,7 +130,7 @@ class _Table(Table):
         return self.__factoryProvider.GetQueryFactory()
     
     def __GetArray[T](self, func: Function[Iterable[T]]) -> IArray[T]:
-        return Array[T](func())
+        return Array(func())
     
     def _GetConnection(self) -> IConnection: return self.__connection.GetConnection()
     
@@ -182,7 +182,7 @@ class _Table(Table):
             def executeQuery() -> ISelectionQueryExecutionResult|None:
                 query: ISelectionQuery = self.__GetQueryFactory().GetSelectionQuery(
                     TableParameterSet({
-                        "PRAGMA_TABLE_INFO": TableParameter[str](
+                        "PRAGMA_TABLE_INFO": TableParameter(
                             't', MakeTableValueIterable(self.GetName()))}),
                     ColumnParameterSet[IFormattable]({
                         Column("name"): None,
@@ -193,7 +193,7 @@ class _Table(Table):
                 
                 uniqueFlagQuery: IExistenceQuery = ExistenceQuery(
                     "PRAGMA_INDEX_LIST",
-                    TableParameter[str](
+                    TableParameter(
                         'i',
                         MakeTableValueIterable(self.GetName())),
                     MakeConjunctionSet(
@@ -356,7 +356,7 @@ class _Table(Table):
                 newIndexName: str = ''
                 indexKind: IndexKind = IndexKind.Null
                 result: Generator[IIndex]|None = None
-                columns: IList[str] = Queue[str]()
+                columns: IList[str] = Queue()
                 func = getParser()
 
                 with indices.GetIterationContext() as rows:
@@ -486,7 +486,7 @@ class _Struct(Disposable):
     def __init__(self) -> None:
         super().__init__()
 
-        self.__struct: IStruct[_Connection|None] = Struct[_Connection|None](None)
+        self.__struct: IStruct[_Connection|None] = Struct(None)
         self.__func: IFunction[_Connection] = _Struct._Function(self)
     
     def __GetValue(self) -> _Connection|None:

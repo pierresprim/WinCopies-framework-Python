@@ -81,9 +81,9 @@ class KeyedStoredParameterDescription[T: PrimitiveValue](StoredParameterDescript
     def HasKey(self) -> bool: return True
 
 def CreateOptionalParameterDescription[T: PrimitiveValue](description: IDescription, default: T, keyed: bool = False) -> StoredParameterDescriptionBase[T]:
-    return (KeyedStoredParameterDescription[T] if keyed else StoredParameterDescription[T])(description, OptionalAction[T](default))
+    return (KeyedStoredParameterDescription if keyed else StoredParameterDescription)(description, OptionalAction(default))
 def CreateOptionalParameter[T: PrimitiveValue](description: IDescription, default: T, keyed: bool = False) -> OptionalParameter[T]:
-    return OptionalParameter[T](CreateOptionalParameterDescription(description, default, keyed))
+    return OptionalParameter(CreateOptionalParameterDescription(description, default, keyed))
 
 class Flag(ParameterDescriptionAbstract):
     def __init__(self, description: IDescription) -> None: super().__init__(description)

@@ -122,7 +122,7 @@ class _ParameterBase[T](Abstract, _IDataParameter):
         super().__init__()
 
         self.__columnParameter: IColumnParameterCookie = cookie
-        self.__parameter: IParameter[IOperandValue] = FieldParameter[T](operand)
+        self.__parameter: IParameter[IOperandValue] = FieldParameter(operand)
     
     def IsKeyValuePair(self) -> bool: return False
     
@@ -131,10 +131,10 @@ class _ParameterBase[T](Abstract, _IDataParameter):
 
 @final
 class _Parameter[T](_ParameterBase[T]):
-    def __init__(self, cookie: IColumnParameterCookie, operator: Operator, value: T) -> None: super().__init__(cookie, Operand[T](operator, value))
+    def __init__(self, cookie: IColumnParameterCookie, operator: Operator, value: T) -> None: super().__init__(cookie, Operand(operator, value))
 @final
 class _SetParameter[T: IValueItem](_ParameterBase[IReadOnlySet[T]]):
-    def __init__(self, cookie: IColumnParameterCookie, values: IReadOnlySet[T]) -> None: super().__init__(cookie, SetOperand[T](values))
+    def __init__(self, cookie: IColumnParameterCookie, values: IReadOnlySet[T]) -> None: super().__init__(cookie, SetOperand(values))
 
 class _INode(ICompositeExpressionNode[_IDataParameter, ConditionalOperator]):
     def __init__(self) -> None: super().__init__()
@@ -406,7 +406,7 @@ class ColumnParameterDelegateBase[TValue](Abstract, IColumnParameterDelegate[TVa
         ...
     
     @final
-    def _GetParameter(self, operator: Operator, entity: Entity, index: int, primaryKeys: IReadOnlyIndexable[IDefaultColumn]) -> _IDataParameter: return _Parameter[object](self._GetCookie(index), operator, primaryKeys.GetAt(index)._GetEntityValue(entity)) # pyright: ignore[reportPrivateUsage]
+    def _GetParameter(self, operator: Operator, entity: Entity, index: int, primaryKeys: IReadOnlyIndexable[IDefaultColumn]) -> _IDataParameter: return _Parameter(self._GetCookie(index), operator, primaryKeys.GetAt(index)._GetEntityValue(entity)) # pyright: ignore[reportPrivateUsage]
 
     @final
     def __ToCondition[TNode: ICompositeExpressionNodeBase[_IDataParameter, ConditionalOperator]](self, operator: Operator, entity: Entity, selector: Callable[[_IDataParameter, ConditionalOperator, _IDataParameter], TNode]) -> _IDataParameter|TNode:
@@ -439,10 +439,10 @@ class ColumnParameterDelegateBase[TValue](Abstract, IColumnParameterDelegate[TVa
     
     @final
     def __ToConditionParameter(self, operator: Operator, value: TValue) -> _IDataParameter:
-        return _Parameter[TValue](self._GetCookie(0), operator, value)
+        return _Parameter(self._GetCookie(0), operator, value)
     @final
     def __ToSetConditionParameter(self, values: IReadOnlySet[IValueObject[TValue]]) -> _IDataParameter:
-        return _SetParameter[IValueObject[TValue]](self._GetCookie(0), values)
+        return _SetParameter(self._GetCookie(0), values)
     
     @overload
     def ToConditionParameter(self, operator: Operator, value: TValue) -> _IDataParameter: ...
@@ -630,7 +630,7 @@ class DefaultColumnParameter[TEntity: Entity, TValue, TConfig: IColumnConfigBase
     def __init__(self, func: Converter[TEntity, object], config: TConfig) -> None:
         super().__init__(func, config)
 
-        self.__delegate: IColumnParameterDelegate[TValue] = ColumnParameterDelegate[TValue](self._GetCookie())
+        self.__delegate: IColumnParameterDelegate[TValue] = ColumnParameterDelegate(self._GetCookie())
     
     @final
     def ToConditionParameter(self, operator: Operator, value: TValue) -> _IDataParameter|_ValueNode: return self.__delegate.ToConditionParameter(operator, value)
@@ -683,7 +683,7 @@ class ForeignKeyParameter[TEntity: Entity, TValue: Entity](Abstract, IForeignKey
 
             self.__parameter: ForeignKeyParameter[_TEntity, _TValue] = parameter
         
-        def GetAt(self, index: int) -> IColumnParameterCookie: return ForeignKeyParameter._CookieProvider._ColumnProvider[_TEntity, _TValue](self.__parameter, index)
+        def GetAt(self, index: int) -> IColumnParameterCookie: return ForeignKeyParameter._CookieProvider._ColumnProvider(self.__parameter, index)
     
     def __init__(self, name: str, config: IForeignKeyConfig[TValue]) -> None:
         def getNames() -> Iterable[str]:
@@ -699,7 +699,7 @@ class ForeignKeyParameter[TEntity: Entity, TValue: Entity](Abstract, IForeignKey
         self.__name: str = name
         self.__type: Type[TValue] = config.GetType()
         self.__columns: IInitializableConverter[str, ITuple[ITableColumn]] = _ForeignKeyParameterUpdater(getNames(), update) # type: ignore[no-redef]
-        self.__delegate: IColumnParameterDelegate[TValue] = ForeignKeyParameterDelegate[TValue](ForeignKeyParameter._CookieProvider[TEntity, TValue](self))
+        self.__delegate: IColumnParameterDelegate[TValue] = ForeignKeyParameterDelegate(ForeignKeyParameter._CookieProvider(self))
     
     @final
     def GetColumnName(self) -> str: return self.__name
@@ -799,7 +799,7 @@ class _ColumnConfigDecorator(_ColumnConfigDecoratorBase[IColumnConfig]):
         super().__init__(config)
     
     def __call__[TEntity: Entity, TValue](self, func: Property[TEntity, TValue]) -> IColumn[TEntity, TValue]:
-        return _Column[TEntity, TValue](func, self._GetConfig())
+        return _Column(func, self._GetConfig())
 
 class _ReadOnlyColumnConfigDecoratorBase[TConfig: IColumnConfigBase](Abstract):
     def __init__(self, config: TConfig) -> None:
@@ -820,21 +820,21 @@ class _ReadOnlyColumnConfigDecorator(_ReadOnlyColumnConfigDecoratorBase[IColumnC
     def __init__(self, config: IColumnConfig) -> None: super().__init__(config)
     
     def __call__[TEntity: Entity, TValue](self, func: GetterBase[TEntity, TValue]) -> IReadOnlyColumn[TEntity, TValue]:
-        return _ReadOnlyColumn[TEntity, TValue](func, self._GetConfig())
+        return _ReadOnlyColumn(func, self._GetConfig())
 
 @final
 class _PrimaryKeyConfigDecorator(_ReadOnlyColumnConfigDecoratorBase[IPrimaryKeyConfig]):
     def __init__(self, config: IPrimaryKeyConfig) -> None: super().__init__(config)
     
     def __call__[TEntity: Entity, TValue](self, func: GetterBase[TEntity, TValue]) -> IReadOnlyColumn[TEntity, TValue]:
-        return _PrimaryKey[TEntity, TValue](func, self._GetConfig())
+        return _PrimaryKey(func, self._GetConfig())
 @final
 class _AutoPrimaryKeyConfigDecorator(_ColumnConfigDecoratorBase[IPrimaryKeyConfig]):
     def __init__(self, config: IPrimaryKeyConfig) -> None:
         super().__init__(config)
 
     def __call__[TEntity: Entity, TValue](self, func: Property[TEntity, TValue]) -> IReadOnlyColumn[TEntity, TValue]:
-        return _AutoPrimaryKey[TEntity, TValue](func, self._GetConfig())
+        return _AutoPrimaryKey(func, self._GetConfig())
 
 class _EntityColumnConfigDecoratorBase[TValue: Entity, TConfig, TColumn](Abstract):
     def __init__(self, config: TConfig) -> None:
@@ -855,13 +855,13 @@ class _EntityColumnConfigDecorator[TValue: Entity](_EntityColumnConfigDecoratorB
     def __init__(self, config: IEntityColumnConfig[TValue]) -> None: super().__init__(config)
     
     def __call__[TEntity: Entity](self, func: Property[TEntity, TValue]) -> IEntityColumn[TEntity, TValue]:
-        return _EntityColumn[TEntity, TValue](func, self._GetConfig())
+        return _EntityColumn(func, self._GetConfig())
 @final
 class _ForeignKeyConfigDecorator[TValue: Entity](_EntityColumnConfigDecoratorBase[TValue, IForeignKeyConfig[TValue], IDefaultForeignKey]):
     def __init__(self, config: IForeignKeyConfig[TValue]) -> None: super().__init__(config)
     
     def __call__[TEntity: Entity](self, func: Property[TEntity, TValue]) -> IForeignKey[TEntity, TValue]:
-        return _ForeignKey[TEntity, TValue](func, self._GetConfig())
+        return _ForeignKey(func, self._GetConfig())
 
 def readOnlyColumnConfig(name: str|None = None) -> _ReadOnlyColumnConfigDecorator:
     return _ReadOnlyColumnConfigDecorator(ColumnConfig(name))
@@ -874,10 +874,10 @@ def autoPrimaryKeyConfig(name: str|None = None) -> _AutoPrimaryKeyConfigDecorato
     return _AutoPrimaryKeyConfigDecorator(PrimaryKeyConfig(name))
 
 def entityColumnConfig[T: Entity](t: Type[T], name: str|None = None) -> _EntityColumnConfigDecorator[T]:
-    return _EntityColumnConfigDecorator[T](EntityColumnConfig[T](t, name))
+    return _EntityColumnConfigDecorator(EntityColumnConfig(t, name))
 
 def foreignKeyConfiguration[T: Entity](t: Type[T], columns: IReadOnlyDictionary[IParameterKey, str|None]) -> _ForeignKeyConfigDecorator[T]:
-    return _ForeignKeyConfigDecorator[T](ForeignKeyConfig[T](t, columns))
+    return _ForeignKeyConfigDecorator(ForeignKeyConfig(t, columns))
 def foreignKeyConfig[T: Entity](t: Type[T], columns: Iterable[tuple[IColumnParameterAbstract, str|None]]) -> _ForeignKeyConfigDecorator[T]:
     return foreignKeyConfiguration(t, CreateDictionary(dict[IParameterKey, str|None](Select(columns, lambda column: (ParameterKey(column[0]), column[1])))).AsReadOnly())
 
@@ -990,7 +990,7 @@ class _ReadOnlyColumnAbstract[TEntity: Entity, TValue, TConfig: IColumnConfigBas
 
         _func: GetterBase[TEntity, TValue] = self._AsFunction(func)
 
-        self.__decorator: _ReadOnlyColumnDecorator[TEntity, TValue, IColumnParameter[TValue]] = _ReadOnlyColumnDecorator[TEntity, TValue, IColumnParameter[TValue]](ColumnParameter[TEntity, TValue](_func, config), _func)
+        self.__decorator: _ReadOnlyColumnDecorator[TEntity, TValue, IColumnParameter[TValue]] = _ReadOnlyColumnDecorator(ColumnParameter[TEntity, TValue](_func, config), _func)
     
     @final
     def _AsDecorator(self, decorator: _ReadOnlyColumnDecorator[TEntity, TValue, IColumnParameter[TValue]]) -> _ColumnDecoratorBase[TEntity, TValue, IColumnParameter[TValue], GetterBase[TEntity, TValue]]: return decorator
@@ -1024,7 +1024,7 @@ class _ColumnBase[TEntity: Entity, TValue, TConfig: IColumnConfigBase, TParamete
     def __init__(self, func: Property[TEntity, TValue], config: TConfig) -> None:
         super().__init__(func)
 
-        self.__decorator: _ColumnDecorator[TEntity, TValue, TParameter] = _ColumnDecorator[TEntity, TValue, TParameter](self._CreateParameter(func, config), self._GetFunc())
+        self.__decorator: _ColumnDecorator[TEntity, TValue, TParameter] = _ColumnDecorator(self._CreateParameter(func, config), self._GetFunc())
     
     @abstractmethod
     def _CreateParameter(self, func: Property[TEntity, TValue], config: TConfig) -> TParameter:
@@ -1051,7 +1051,7 @@ class _ReadOnlyColumn[TEntity: Entity, TValue](_ReadOnlyColumnBase[TEntity, TVal
 class _Column[TEntity: Entity, TValue](_ColumnBase[TEntity, TValue, IColumnConfig, IColumnParameter[TValue]], IColumn[TEntity, TValue]):
     def __init__(self, func: Property[TEntity, TValue], config: IColumnConfig) -> None: super().__init__(func, config)
     
-    def _CreateParameter(self, func: Property[TEntity, TValue], config: IColumnConfig) -> IColumnParameter[TValue]: return ColumnParameter[TEntity, TValue](func, config)
+    def _CreateParameter(self, func: Property[TEntity, TValue], config: IColumnConfig) -> IColumnParameter[TValue]: return ColumnParameter(func, config)
 
 @final
 class _PrimaryKey[TEntity: Entity, TValue](_ReadOnlyColumnBase[TEntity, TValue, IPrimaryKeyConfig], IReadOnlyColumn[TEntity, TValue]):
@@ -1069,14 +1069,14 @@ class _AutoPrimaryKey[TEntity: Entity, TValue](_AutoPrimaryKeyBase[TEntity, TVal
 class _EntityColumn[TEntity: Entity, TValue: Entity](_ColumnBase[TEntity, TValue, IEntityColumnConfig[TValue], IEntityColumnParameter[TValue]], IEntityColumn[TEntity, TValue]):
     def __init__(self, func: Property[TEntity, TValue], config: IEntityColumnConfig[TValue]) -> None: super().__init__(func, config)
     
-    def _CreateParameter(self, func: Property[TEntity, TValue], config: IEntityColumnConfig[TValue]) -> IEntityColumnParameter[TValue]: return EntityColumnParameter[TEntity, TValue](func, config)
+    def _CreateParameter(self, func: Property[TEntity, TValue], config: IEntityColumnConfig[TValue]) -> IEntityColumnParameter[TValue]: return EntityColumnParameter(func, config)
 
 @final
 class _ForeignKey[TEntity: Entity, TValue: Entity](_ColumnAbstract[TEntity, TValue, IForeignKeyParameter[TValue]], IForeignKey[TEntity, TValue]):
     def __init__(self, func: Property[TEntity, TValue], config: IForeignKeyConfig[TValue]) -> None:
         super().__init__(func)
 
-        self.__decorator: _ColumnDecorator[TEntity, TValue, IForeignKeyParameter[TValue]] = _ColumnDecorator[TEntity, TValue, IForeignKeyParameter[TValue]](ForeignKeyParameter[TEntity, TValue](func.__name__, config), func)
+        self.__decorator: _ColumnDecorator[TEntity, TValue, IForeignKeyParameter[TValue]] = _ColumnDecorator(ForeignKeyParameter[TEntity, TValue](func.__name__, config), func)
     
     def __GetName(self) -> str:
         return self.__decorator.GetColumnParameter().GetColumnName()
@@ -1098,7 +1098,7 @@ def tableConfig(name: str) -> Selector[Type[Entity]]:
                     
                     yield member
         
-        cls.__columns = ValueFunction[_Columns](_Columns(getColumns())) # pyright: ignore[reportPrivateUsage]
+        cls.__columns = ValueFunction(_Columns(getColumns())) # pyright: ignore[reportPrivateUsage]
 
         return cls
     
@@ -1289,8 +1289,8 @@ class EntityMapper[T: Entity](Abstract, IEntityMapper[T]):
     def __init__(self, t: Type[T], context: DataContextBase) -> None:
         super().__init__()
 
-        self.__type: IType[T] = TypeObject[T](t)
-        self.__items: IDictionary[IEntityKey[IItem], T] = Dictionary[IEntityKey[IItem], T]()
+        self.__type: IType[T] = TypeObject(t)
+        self.__items: IDictionary[IEntityKey[IItem], T] = Dictionary()
         self.__context: DataContextBase = context
     
     @final
@@ -1310,7 +1310,7 @@ class EntityMapper[T: Entity](Abstract, IEntityMapper[T]):
         if keys.GetCount() == count:
             if count < 1: raise InvalidOperationError("No primary key found.")
             
-            return CompositeEntityKey[IValueItem](CreateHashableTuple(Select(keys.AsIterable(), getKey))) if count > 1 else EntityKey[IValueItem](getKey(keys.GetAt(0)))
+            return CompositeEntityKey(CreateHashableTuple(Select(keys.AsIterable(), getKey))) if count > 1 else EntityKey(getKey(keys.GetAt(0)))
 
         raise ValueError(f"The given key collection's length does not match the primary keys length of {t}.")
     
@@ -1399,7 +1399,7 @@ class Entity(Abstract, IDisposable):
         
         def __Snapshot(self) -> IDictionary[str, Any]:
             entity: Entity = self._GetEntity()
-            snapshot: IDictionary[str, Any] = Dictionary[str, Any]()
+            snapshot: IDictionary[str, Any] = Dictionary()
 
             for column in self.__GetTrackedColumns(): snapshot.AddOrUpdate(column.GetColumnParameter().GetColumnName(), _GetEntityValue(entity, column))
 
@@ -1434,8 +1434,8 @@ class Entity(Abstract, IDisposable):
             super().__init__(entity)
 
             self.__isReady: bool = False
-            self.__values: IDictionary[str, Any] = Dictionary[str, Any]()
-            self.__dirty: IDictionary[str, Any] = Dictionary[str, Any]()
+            self.__values: IDictionary[str, Any] = Dictionary()
+            self.__dirty: IDictionary[str, Any] = Dictionary()
 
         def GetOrigin(self) -> CookieOrigin:
             return CookieOrigin.DataBase
@@ -1631,7 +1631,7 @@ def __InitializeStubs(items: Iterable[Entity], context: DataContextBase) -> Iter
     def populate(stub: Entity) -> None:
         def getPKs() -> Iterable[IDefaultColumn]: return pks.AsIterable()
         
-        t: IType[Entity] = TypeObject[Entity](type(stub))
+        t: IType[Entity] = TypeObject(type(stub))
         ks: IKeyedSet[str, object]|None = keyedSetsByType.TryGetValue(t).TryGetValue()
         pks: ITuple[IDefaultColumn] = _GetPrimaryKeys(t.GetValue())
 
@@ -1639,8 +1639,8 @@ def __InitializeStubs(items: Iterable[Entity], context: DataContextBase) -> Iter
         
         ks.TryAdd(CreateTuple(Select(getPKs(), lambda pk: _GetEntityValue(stub, pk))))
 
-    keyedSetsByType: IDictionary[IType[Entity], IKeyedSet[str, object]] = Dictionary[IType[Entity], IKeyedSet[str, object]]()
-    seen: ISet[IReference[Entity]] = Set[IReference[Entity]]()
+    keyedSetsByType: IDictionary[IType[Entity], IKeyedSet[str, object]] = Dictionary()
+    seen: ISet[IReference[Entity]] = Set()
 
     with GetIterationContext(items) as parents:
         for parent in parents:
@@ -1649,15 +1649,15 @@ def __InitializeStubs(items: Iterable[Entity], context: DataContextBase) -> Iter
             for col in ConcatenateEnumerables(cols.GetEntityColumns(), cols.GetForeignKeys()):
                 stub: Entity|None = cast(Entity|None, _GetEntityValue(parent, col))
 
-                if not (stub is None or stub.IsReady()) and seen.TryAdd(DefaultReference[Entity](stub)): populate(stub)
+                if not (stub is None or stub.IsReady()) and seen.TryAdd(DefaultReference(stub)): populate(stub)
     
     if keyedSetsByType.GetCount() < 1: return None
 
-    fresh: ICountableEnumerableList[Entity] = CountableEnumerableQueue[Entity]()
+    fresh: ICountableEnumerableList[Entity] = CountableEnumerableQueue()
 
     with keyedSetsByType.GetIterationContext() as keyedSets:
         for item in keyedSets:
-            hydrator: _Hydrator[Entity] = _Hydrator[Entity](item.GetKey().GetValue(), context)
+            hydrator: _Hydrator[Entity] = _Hydrator(item.GetKey().GetValue(), context)
             results: Generator[ISelectionQueryExecutionResult]|None = _GetTable(context, item.GetKey().GetValue()).SelectByKeys(hydrator.GetSelectionColumnSet(), item.GetValue())
 
             if results is not None: fresh.PushItems(hydrator.Enumerate(results).AsIterable())
@@ -1690,7 +1690,7 @@ class EntityCollection[T: Entity](Abstract):
         super().__init__()
 
         self.__context: DataContextBase = context
-        self.__hydrator: _Hydrator[T] = _Hydrator[T](self._GetType(), context)
+        self.__hydrator: _Hydrator[T] = _Hydrator(self._GetType(), context)
     
     @abstractmethod
     def _GetType(self) -> Type[T]:
@@ -1810,21 +1810,21 @@ class _Journal(Abstract):
         super().__init__()
 
         self.__context: DataContextBase = context
-        self.__seen: ISet[IReference[Entity]] = Set[IReference[Entity]]()
-        self.__ledger: IEnumerableList[_IReversibleRecord] = EnumerableQueue[_IReversibleRecord]() # Unified revert-family ledger: carries both inserts and deletes; Revert sweeps it to undo them.
-        self.__updated: ISet[IReference[Entity]] = Set[IReference[Entity]]()
+        self.__seen: ISet[IReference[Entity]] = Set()
+        self.__ledger: IEnumerableList[_IReversibleRecord] = EnumerableQueue() # Unified revert-family ledger: carries both inserts and deletes; Revert sweeps it to undo them.
+        self.__updated: ISet[IReference[Entity]] = Set()
     
     def IsSeen(self, entity: Entity) -> bool:
-        return self.__seen.Contains(DefaultReference[Entity](entity))
+        return self.__seen.Contains(DefaultReference(entity))
     def MarkSeen(self, entity: Entity) -> None:
-        self.__seen.TryAdd(DefaultReference[Entity](entity))
+        self.__seen.TryAdd(DefaultReference(entity))
 
     def RecordInserted[TEntity: Entity, TValue](self, mapper: IEntityMapper[TEntity], key: IEntityKey[IItem], entity: TEntity, generatedColumn: _IAutoPrimaryKey[TEntity, TValue]|None = None, oldValue: TValue|None = None) -> None:
-        self.__ledger.Push(_InsertionRecord[TEntity, TValue](mapper, key, entity, generatedColumn, oldValue))
+        self.__ledger.Push(_InsertionRecord(mapper, key, entity, generatedColumn, oldValue))
     def RecordUpdated(self, entity: Entity) -> None:
-        self.__updated.TryAdd(DefaultReference[Entity](entity))
+        self.__updated.TryAdd(DefaultReference(entity))
     def RecordDeleted[TEntity: Entity](self, mapper: IEntityMapper[TEntity], key: IEntityKey[IItem], entity: TEntity, wasPersisted: bool) -> None:
-        self.__ledger.Push(_DeletionRecord[TEntity](mapper, key, entity, wasPersisted, self.__context))
+        self.__ledger.Push(_DeletionRecord(mapper, key, entity, wasPersisted, self.__context))
 
     def Revert(self) -> None:
         for record in self.__ledger.AsGenerator(): record.Revert()
@@ -1899,7 +1899,7 @@ class _EntityEnumerable(RecursivelyEnumerable[IReference[Entity]]):
                 ConcatenateEnumerables(
                     cols.GetEntityColumns(), cols.GetForeignKeys()),
                 lambda edge: cast(Entity|None, _GetEntityValue(e, edge))),
-            lambda e: DefaultReference[Entity](e)), GetTruthyPredicate(lambda entity: _TryAdd(entity, self.__data))))
+            lambda e: DefaultReference(e)), GetTruthyPredicate(lambda entity: _TryAdd(entity, self.__data))))
 
 def _Contains(items: IContainer[str], column: IColumnAbstract) -> bool: return items.Contains(column.GetColumnParameter().GetColumnName())
 
@@ -1952,7 +1952,7 @@ class _WriterBase(Abstract):
 
         def getRange(columns: ICountable) -> range: return range(columns.GetCount())
 
-        row: IDictionary[str, object] = Dictionary[str, object]()
+        row: IDictionary[str, object] = Dictionary()
 
         addColumns(WhereNotOfType(_IAutoPrimaryKey, cols.GetPrimaryKeys().AsIterable())) # type: ignore[type-abstract]
         addColumns(cols.GetColumns().AsIterable())
@@ -2063,7 +2063,7 @@ class _Adder(_Writer):
         
         context: DataContextBase = self._GetContext()
         data: _EntityEnumerationData = _EntityEnumerationData(context, journal, onStack)
-        ref: IReference[Entity] = DefaultReference[Entity](e)
+        ref: IReference[Entity] = DefaultReference(e)
         
         if _TryAdd(ref, data):
             persist(ref)
@@ -2073,9 +2073,9 @@ class _Adder(_Writer):
         return False
     
     def Persist(self, entity: Entity, journal: _Journal) -> bool:
-        return self.__Persist(entity, journal, Set[IReference[Entity]]())
+        return self.__Persist(entity, journal, Set())
     def PersistRange(self, items: Iterable[Entity], journal: _Journal) -> bool|None:
-        return Scan(items, lambda item: self.__Persist(item, journal, Set[IReference[Entity]]()))
+        return Scan(items, lambda item: self.__Persist(item, journal, Set()))
 
     def Promote(self, journal: _Journal) -> None:
         context: DataContextBase = self._GetContext()
@@ -2480,7 +2480,7 @@ class _ITransactionCookie(IInterface):
         ...
 
 def SelectEntities(entities: Iterable[Entity]) -> Iterable[IReference[Entity]]:
-    return Select(entities, lambda entity: DefaultReference[Entity](entity))
+    return Select(entities, lambda entity: DefaultReference(entity))
 
 class DataContextBase(Abstract):
     @final
@@ -2498,9 +2498,9 @@ class DataContextBase(Abstract):
     def __init__(self) -> None:
         super().__init__()
 
-        self.__items: IDictionary[IType[Entity], IEntityMapperBase[Entity]] = Dictionary[IType[Entity], IEntityMapperBase[Entity]]()
+        self.__items: IDictionary[IType[Entity], IEntityMapperBase[Entity]] = Dictionary()
 
-        self.__persisted: ISet[IReference[Entity]] = Set[IReference[Entity]]()
+        self.__persisted: ISet[IReference[Entity]] = Set()
         self.__unresolved: ISet[IReference[Entity]]|None = None
 
         self.__transaction: ITransaction|None = None
@@ -2523,14 +2523,14 @@ class DataContextBase(Abstract):
 
     @final
     def _IsInstancePersisted(self, entity: Entity) -> bool:
-        return self.__persisted.Contains(DefaultReference[Entity](entity))
+        return self.__persisted.Contains(DefaultReference(entity))
     @final
     def _MarkPersisted(self, entities: Iterable[Entity]) -> None:
         self.__persisted.TryAddRange(SelectEntities(entities))
     @final
     def _UnmarkPersisted(self, entity: Entity) -> None:
         # Called only when wasPersisted is True (the element is present, so Remove is safe).
-        self.__persisted.Remove(DefaultReference[Entity](entity))
+        self.__persisted.Remove(DefaultReference(entity))
 
     @final
     def _ArmUnresolvedRollback(self, entities: Iterable[Entity]) -> None:
@@ -2585,7 +2585,7 @@ class DataContextBase(Abstract):
 
     @final
     def _GetMapper[T: Entity](self, t: Type[T]) -> IEntityMapper[T]:
-        _t: IType[T] = TypeObject[T](t)
+        _t: IType[T] = TypeObject(t)
         mapper: IEntityMapper[T]|None = cast(IEntityMapper[T]|None, self.__items.TryGetValue(_t).TryGetValue())
 
         if mapper is None: self.__items.Add(_t, mapper := EntityMapper[T](t, self))

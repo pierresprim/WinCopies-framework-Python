@@ -63,7 +63,7 @@ class BufferedQueueBase[TItems, TList](_Cursor[TItems, TList], ICountableEnumera
     def __init__(self, items: TList) -> None:
         super().__init__(items)
 
-        self.__readOnly: IReadOnlyCountableEnumerableQueue[TItems] = _ReadOnlyBufferedQueue[TItems](self._GetInnerContainer())
+        self.__readOnly: IReadOnlyCountableEnumerableQueue[TItems] = _ReadOnlyBufferedQueue(self._GetInnerContainer())
     
     @final
     def Push(self, value: TItems) -> None: self._GetSpecializedContainer().Add(value)
@@ -81,7 +81,7 @@ class BufferedStackBase[TItems, TList](_Cursor[TItems, TList], ICountableEnumera
     def __init__(self, items: TList) -> None:
         super().__init__(items)
 
-        self.__readOnly: IReadOnlyCountableEnumerableStack[TItems] = _ReadOnlyBufferedStack[TItems](self._GetInnerContainer())
+        self.__readOnly: IReadOnlyCountableEnumerableStack[TItems] = _ReadOnlyBufferedStack(self._GetInnerContainer())
 
     @final
     def __Push[T](self, items: T, containerProvider: Selector[IList[TItems]], add: Callable[[IList[TItems], bool], Predicate[T]]) -> bool:
@@ -128,23 +128,23 @@ class _CursorProviderUpdaterBase[TCollection, TCursor](ValueFunctionUpdater[TCur
 class _ReadOnlyQueuedCursorUpdater[T](_CursorProviderUpdaterBase[ITuple[T], IReadOnlyCountableEnumerableQueue[T]]):
     def __init__(self, items: ITuple[T], updater: Method[IFunction[IReadOnlyCountableEnumerableQueue[T]]]) -> None: super().__init__(items, updater)
 
-    def _CreateCursor(self, items: ITuple[T]) -> IReadOnlyCountableEnumerableQueue[T]: return _ReadOnlyBufferedQueue[T](items)
+    def _CreateCursor(self, items: ITuple[T]) -> IReadOnlyCountableEnumerableQueue[T]: return _ReadOnlyBufferedQueue(items)
 @final
 class _ReadOnlyStackedCursorUpdater[T](_CursorProviderUpdaterBase[ITuple[T], IReadOnlyCountableEnumerableStack[T]]):
     def __init__(self, items: ITuple[T], updater: Method[IFunction[IReadOnlyCountableEnumerableStack[T]]]) -> None: super().__init__(items, updater)
 
-    def _CreateCursor(self, items: ITuple[T]) -> IReadOnlyCountableEnumerableStack[T]: return _ReadOnlyBufferedStack[T](items)
+    def _CreateCursor(self, items: ITuple[T]) -> IReadOnlyCountableEnumerableStack[T]: return _ReadOnlyBufferedStack(items)
 
 @final
 class _QueuedCursorUpdater[T](_CursorProviderUpdaterBase[IList[T], ICountableEnumerableQueue[T]]):
     def __init__(self, items: IList[T], updater: Method[IFunction[ICountableEnumerableQueue[T]]]) -> None: super().__init__(items, updater)
 
-    def _CreateCursor(self, items: IList[T]) -> ICountableEnumerableQueue[T]: return _BufferedQueue[T](items)
+    def _CreateCursor(self, items: IList[T]) -> ICountableEnumerableQueue[T]: return _BufferedQueue(items)
 @final
 class _StackedCursorUpdater[T](_CursorProviderUpdaterBase[IList[T], ICountableEnumerableStack[T]]):
     def __init__(self, items: IList[T], updater: Method[IFunction[ICountableEnumerableStack[T]]]) -> None: super().__init__(items, updater)
 
-    def _CreateCursor(self, items: IList[T]) -> ICountableEnumerableStack[T]: return _BufferedStack[T](items)
+    def _CreateCursor(self, items: IList[T]) -> ICountableEnumerableStack[T]: return _BufferedStack(items)
 
 class _CursorProviderBase[TItem, TCollection, TQueue, TStack](Abstract, IReadOnlyLinkedCursorProvider[TItem]):
     def __init__(self, items: TCollection) -> None:
@@ -170,8 +170,8 @@ class _CursorProviderBase[TItem, TCollection, TQueue, TStack](Abstract, IReadOnl
 class _ReadOnlyCursorProvider[T](_CursorProviderBase[T, ITuple[T], IReadOnlyCountableEnumerableQueue[T], IReadOnlyCountableEnumerableStack[T]]):
     def __init__(self, items: ITuple[T]) -> None: super().__init__(items)
 
-    def _CreateQueueUpdater(self, items: ITuple[T], updater: Method[IFunction[IReadOnlyCountableEnumerableQueue[T]]]) -> IFunction[IReadOnlyCountableEnumerableQueue[T]]: return _ReadOnlyQueuedCursorUpdater[T](items, updater)
-    def _CreateStackUpdater(self, items: ITuple[T], updater: Method[IFunction[IReadOnlyCountableEnumerableStack[T]]]) -> IFunction[IReadOnlyCountableEnumerableStack[T]]: return _ReadOnlyStackedCursorUpdater[T](items, updater)
+    def _CreateQueueUpdater(self, items: ITuple[T], updater: Method[IFunction[IReadOnlyCountableEnumerableQueue[T]]]) -> IFunction[IReadOnlyCountableEnumerableQueue[T]]: return _ReadOnlyQueuedCursorUpdater(items, updater)
+    def _CreateStackUpdater(self, items: ITuple[T], updater: Method[IFunction[IReadOnlyCountableEnumerableStack[T]]]) -> IFunction[IReadOnlyCountableEnumerableStack[T]]: return _ReadOnlyStackedCursorUpdater(items, updater)
 
     def AsQueuedCursor(self) -> IReadOnlyCountableEnumerableQueue[T]: return self._AsQueuedCursor()
     def AsStackedCursor(self) -> IReadOnlyCountableEnumerableStack[T]: return self._AsStackedCursor()
@@ -179,8 +179,8 @@ class _ReadOnlyCursorProvider[T](_CursorProviderBase[T, ITuple[T], IReadOnlyCoun
 class _CursorProvider[T](_CursorProviderBase[T, IList[T], ICountableEnumerableQueue[T], ICountableEnumerableStack[T]], ILinkedCursorProvider[T]):
     def __init__(self, items: IList[T]) -> None: super().__init__(items)
 
-    def _CreateQueueUpdater(self, items: IList[T], updater: Method[IFunction[ICountableEnumerableQueue[T]]]) -> IFunction[ICountableEnumerableQueue[T]]: return _QueuedCursorUpdater[T](items, updater)
-    def _CreateStackUpdater(self, items: IList[T], updater: Method[IFunction[ICountableEnumerableStack[T]]]) -> IFunction[ICountableEnumerableStack[T]]: return _StackedCursorUpdater[T](items, updater)
+    def _CreateQueueUpdater(self, items: IList[T], updater: Method[IFunction[ICountableEnumerableQueue[T]]]) -> IFunction[ICountableEnumerableQueue[T]]: return _QueuedCursorUpdater(items, updater)
+    def _CreateStackUpdater(self, items: IList[T], updater: Method[IFunction[ICountableEnumerableStack[T]]]) -> IFunction[ICountableEnumerableStack[T]]: return _StackedCursorUpdater(items, updater)
 
     def AsQueuedCursor(self) -> ICountableEnumerableQueue[T]: return self._AsQueuedCursor()
     def AsStackedCursor(self) -> ICountableEnumerableStack[T]: return self._AsStackedCursor()
@@ -192,7 +192,7 @@ class _ReadOnlyCursorProviderUpdater[T](ValueFunctionUpdater[IReadOnlyLinkedCurs
 
         self.__items: ITuple[T] = items
 
-    def _GetValue(self) -> IReadOnlyLinkedCursorProvider[T]: return _ReadOnlyCursorProvider[T](self.__items)
+    def _GetValue(self) -> IReadOnlyLinkedCursorProvider[T]: return _ReadOnlyCursorProvider(self.__items)
 @final
 class _CursorProviderUpdater[T](ValueFunctionUpdater[ILinkedCursorProvider[T]]):
     def __init__(self, items: IList[T], updater: Method[IFunction[ILinkedCursorProvider[T]]]) -> None:
@@ -200,7 +200,7 @@ class _CursorProviderUpdater[T](ValueFunctionUpdater[ILinkedCursorProvider[T]]):
 
         self.__items: IList[T] = items
 
-    def _GetValue(self) -> ILinkedCursorProvider[T]: return _CursorProvider[T](self.__items)
+    def _GetValue(self) -> ILinkedCursorProvider[T]: return _CursorProvider(self.__items)
 
 class _ICursorProviderBase[TItem, TCursorProvider](ITuple[TItem]):
     def __init__(self) -> None: super().__init__()
@@ -218,7 +218,7 @@ class IReadOnlyCursorProvider[T](_ICursorProviderBase[T, IReadOnlyLinkedCursorPr
     def __init__(self) -> None: super().__init__()
 
     @final
-    def _CreateCursorProvider(self, updater: Method[IFunction[IReadOnlyLinkedCursorProvider[T]]]) -> IFunction[IReadOnlyLinkedCursorProvider[T]]: return _ReadOnlyCursorProviderUpdater[T](self, updater)
+    def _CreateCursorProvider(self, updater: Method[IFunction[IReadOnlyLinkedCursorProvider[T]]]) -> IFunction[IReadOnlyLinkedCursorProvider[T]]: return _ReadOnlyCursorProviderUpdater(self, updater)
 
     @final
     def AsQueuedCursor(self) -> IReadOnlyCountableEnumerableQueue[T]: return self._GetCursor().AsQueuedCursor()
@@ -228,7 +228,7 @@ class ICursorProvider[T](IList[T], _ICursorProviderBase[T, ILinkedCursorProvider
     def __init__(self) -> None: super().__init__()
 
     @final
-    def _CreateCursorProvider(self, updater: Method[IFunction[ILinkedCursorProvider[T]]]) -> IFunction[ILinkedCursorProvider[T]]: return _CursorProviderUpdater[T](self, updater)
+    def _CreateCursorProvider(self, updater: Method[IFunction[ILinkedCursorProvider[T]]]) -> IFunction[ILinkedCursorProvider[T]]: return _CursorProviderUpdater(self, updater)
 
     @final
     def AsQueuedCursor(self) -> ICountableEnumerableQueue[T]: return self._GetCursor().AsQueuedCursor()

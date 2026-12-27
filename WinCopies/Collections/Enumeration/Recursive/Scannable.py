@@ -119,7 +119,7 @@ class EnumerationHandler[T](EnumerationDelegate[T]):
     def __init__(self, handler: IRecursiveStackedEnumerationHandler[T]) -> None:
         super().__init__()
 
-        self.__cookie: EnumerationHandler._EnumerationCookie[T] = EnumerationHandler._EnumerationCookie[T](handler)
+        self.__cookie: EnumerationHandler._EnumerationCookie[T] = EnumerationHandler._EnumerationCookie(handler)
     
     def SetCurrent(self, value: IKeyValuePair[T, Events]) -> LoopResult:
         def getResult(result: bool|None, default: LoopResult) -> LoopResult: return LoopResult.Continue if result is True else (LoopResult.Completed if result is None else default)
@@ -136,7 +136,7 @@ class Enumerator[T](Selector[IKeyValuePair[T, Events]]):
     def __init__(self, enumerator: IEnumerator[IKeyValuePair[T, Events]], handler: IRecursiveStackedEnumerationHandler[T]|None) -> None:
         super().__init__(enumerator)
 
-        self.__delegate: IEnumerationDelegate[T] = EnumerationDelegate[T]() if handler is None else EnumerationHandler[T](handler)
+        self.__delegate: IEnumerationDelegate[T] = EnumerationDelegate() if handler is None else EnumerationHandler(handler)
         self.__moveNext: Function[bool] = BoolFalse
     
     @final
@@ -308,7 +308,7 @@ class RecursivelyScannable[T](Abstract, IRecursivelyScannable[T]):
             
             if enumerator is None: return None
             
-            enumerator = Enumerator[T](enumerator, handler)
+            enumerator = Enumerator(enumerator, handler)
             
             return getGeneratorProvider().GetIterator(enumerator) if enumerationOrder == EnumerationOrder.Both else getGeneratorProvider().GetFIFOIterator(enumerator)
         
@@ -323,7 +323,7 @@ class RecursivelyScannable[T](Abstract, IRecursivelyScannable[T]):
     
     @final
     def AsRecursivelyIterable(self) -> Iterable[T]:
-        return EnumeratorProvider[T](self.TryGetRecursiveEnumerator)
+        return EnumeratorProvider(self.TryGetRecursiveEnumerator)
 class RecursivelyIteratorProvider[T](RecursivelyScannable[T]):
     def __init__(self) -> None:
         super().__init__()
@@ -332,4 +332,4 @@ class RecursivelyIteratorProvider[T](RecursivelyScannable[T]):
     def _GetItemsIterator(self, events: Events) -> Iterator[IKeyValuePair[T, Events]]:
         ...
     @final
-    def _GetItems(self, events: Events) -> Enumerable[IKeyValuePair[T, Events]]: return IteratorProvider[IKeyValuePair[T, Events]](lambda: self._GetItemsIterator(events))
+    def _GetItems(self, events: Events) -> Enumerable[IKeyValuePair[T, Events]]: return IteratorProvider(lambda: self._GetItemsIterator(events))

@@ -52,7 +52,7 @@ class ImmutableTupleBase[TItem, TCollection](_SequenceAbstract[TItem], IReadOnly
         super().__init__()
 
         self.__items: ReadOnlyArray[TItem] = CreateTuple(items)
-        self.__reversed: IFunction[TCollection] = _ImmutableTupleUpdater[TCollection](lambda: self._ToReversed(self._GetItems()[::-1]), updateReversed) if reversed is None else ValueFunction[TCollection](reversed) # type: ignore[no-redef]
+        self.__reversed: IFunction[TCollection] = _ImmutableTupleUpdater(lambda: self._ToReversed(self._GetItems()[::-1]), updateReversed) if reversed is None else ValueFunction(reversed) # type: ignore[no-redef]
         self.__cursorProvider: IFunction[IReadOnlyLinkedCursorProvider[TItem]] = self._CreateCursorProvider(updateCursorProvider) # type: ignore[no-redef]
 
     @final
@@ -92,9 +92,9 @@ class ImmutableTupleBase[TItem, TCollection](_SequenceAbstract[TItem], IReadOnly
     def _TryGetIterator(self) -> Iterator[TItem]: return iter(self._GetItems())
 
     @final
-    def TryGetEnumerator(self) -> IEnumerator[TItem]: return TupleEnumerator[TItem](self)
+    def TryGetEnumerator(self) -> IEnumerator[TItem]: return TupleEnumerator(self)
     @final
-    def TryGetResumableEnumerator(self) -> IResumableEnumerator[TItem]: return ResumableTupleEnumerator[TItem](self)
+    def TryGetResumableEnumerator(self) -> IResumableEnumerator[TItem]: return ResumableTupleEnumerator(self)
 
     @final
     def ToString(self) -> str: return str(self._GetItems())
@@ -157,7 +157,7 @@ class ImmutableEquatableTuple[TItem: EquatableProtocol, TCollection, TTuple](Imm
 
         super().__init__(items, reversed)
 
-        self.__immutable: IFunction[TTuple] = _ImmutableTupleUpdater[TTuple](lambda: self._CreateTuple(self._GetItems()), update) # type: ignore[no-redef]
+        self.__immutable: IFunction[TTuple] = _ImmutableTupleUpdater(lambda: self._CreateTuple(self._GetItems()), update) # type: ignore[no-redef]
 
     @abstractmethod
     def _CreateTuple(self, items: ReadOnlyArray[TItem]) -> TTuple:
@@ -218,7 +218,7 @@ class ImmutableSortedTuple[TItem: SupportsEqualityAndRichComparison, TCollection
         super().__init__(items, reversed)
 
         self.__order: ISortOrder = _GetAscendingOrder() if order is None else order
-        self.__immutable: IFunction[TTuple] = _ImmutableTupleUpdater[TTuple](lambda: self._CreateTuple(self._GetItems()), update) # type: ignore[no-redef]
+        self.__immutable: IFunction[TTuple] = _ImmutableTupleUpdater(lambda: self._CreateTuple(self._GetItems()), update) # type: ignore[no-redef]
 
     @final
     def __TryBisect(self, bisect: Callable[[_Sequence[TItem], bool], DualValueBool[int]|None], right: bool) -> DualValueBool[int]: return self._Bisect(self.__order.TryBisect(self, bisect, right))

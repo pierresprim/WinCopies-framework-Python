@@ -24,7 +24,7 @@ class Tuple[TIn, TOut](_Tuple[TIn, TOut], ConverterBase[TIn, TOut]):
     @final
     def _GetConverter(self) -> _Converter[TIn, TOut]: return self.__converter
     
-    def _Clone(self, items: ITuple[TIn]) -> Tuple[TIn, TOut]: return Tuple[TIn, TOut](items, self.__converter)
+    def _Clone(self, items: ITuple[TIn]) -> Tuple[TIn, TOut]: return Tuple(items, self.__converter)
     
     @final
     def GetMutability(self) -> Mutability: return Mutability.ReadOnly
@@ -37,7 +37,7 @@ class EquatableTuple[TIn: EquatableProtocol, TOut: EquatableProtocol](_Equatable
     @final
     def _GetConverter(self) -> _Converter[TIn, TOut]: return self.__converter
     
-    def _Clone(self, items: IEquatableTuple[TIn]) -> EquatableTuple[TIn, TOut]: return EquatableTuple[TIn, TOut](items, self.__converter)
+    def _Clone(self, items: IEquatableTuple[TIn]) -> EquatableTuple[TIn, TOut]: return EquatableTuple(items, self.__converter)
     
     @final
     def GetMutability(self) -> Mutability: return Mutability.ReadOnly
@@ -50,7 +50,7 @@ class HashableTuple[TIn: HashableProtocol, TOut: HashableProtocol](_HashableTupl
     @final
     def _GetConverter(self) -> _Converter[TIn, TOut]: return self.__converter
     
-    def _Clone(self, items: IHashableTuple[TIn]) -> HashableTuple[TIn, TOut]: return HashableTuple[TIn, TOut](items, self.__converter)
+    def _Clone(self, items: IHashableTuple[TIn]) -> HashableTuple[TIn, TOut]: return HashableTuple(items, self.__converter)
 
 class Array[TIn, TOut](_Array[TIn, TOut], TwoWayConverter[TIn, TOut]):
     def __init__(self, items: IArray[TIn]|Sequence[TIn]|Iterable[TIn], converters: IConverters[TIn, TOut]) -> None:
@@ -61,7 +61,7 @@ class Array[TIn, TOut](_Array[TIn, TOut], TwoWayConverter[TIn, TOut]):
     @final
     def _GetConverters(self) -> IConverters[TIn, TOut]: return self.__converters
     
-    def _Clone(self, items: IArray[TIn]) -> Array[TIn, TOut]: return Array[TIn, TOut](items, self.__converters)
+    def _Clone(self, items: IArray[TIn]) -> Array[TIn, TOut]: return Array(items, self.__converters)
     
     @final
     def GetMutability(self) -> Mutability: return Mutability.FixedSize
@@ -75,7 +75,7 @@ class List[TIn, TOut](_List[TIn, TOut], TwoWayConverter[TIn, TOut], IDefaultMuta
     @final
     def _GetConverters(self) -> IConverters[TIn, TOut]: return self.__converters
     
-    def _Clone(self, items: IList[TIn]) -> List[TIn, TOut]: return List[TIn, TOut](items, self.__converters)
+    def _Clone(self, items: IList[TIn]) -> List[TIn, TOut]: return List(items, self.__converters)
     
     @final
     def GetMutability(self) -> Mutability: return Mutability.Mutable
@@ -101,32 +101,32 @@ class Dictionary[TKey: HashableProtocol, TValueIn, TValueOut](_Dictionary[TKey, 
     def _ConvertBack(self, item: TValueOut) -> TValueIn: return self.__converters.ConvertBack(item)
 
 def CreateTuple[TIn, TOut](items: ITuple[TIn]|Sequence[TIn]|Iterable[TIn], converter: _Converter[TIn, TOut]) -> ITuple[TOut]:
-    return Tuple[TIn, TOut](items, converter)
+    return Tuple(items, converter)
 def MakeTuple[TIn, TOut](converter: _Converter[TIn, TOut], *items: TIn) -> ITuple[TOut]:
     return CreateTuple(items, converter)
 
 def CreateEquatableTuple[TIn: EquatableProtocol, TOut: EquatableProtocol](items: IEquatableTuple[TIn]|Sequence[TIn]|Iterable[TIn], converter: _Converter[TIn, TOut]) -> IEquatableTuple[TOut]:
-    return EquatableTuple[TIn, TOut](items, converter)
+    return EquatableTuple(items, converter)
 def MakeEquatableTuple[TIn: EquatableProtocol, TOut: EquatableProtocol](converter: _Converter[TIn, TOut], *items: TIn) -> IEquatableTuple[TOut]:
     return CreateEquatableTuple(items, converter)
 
 def CreateHashableTuple[TIn: HashableProtocol, TOut: HashableProtocol](items: IHashableTuple[TIn]|Sequence[TIn]|Iterable[TIn], converter: _Converter[TIn, TOut]) -> IHashableTuple[TOut]:
-    return HashableTuple[TIn, TOut](items, converter)
+    return HashableTuple(items, converter)
 def MakeHashableTuple[TIn: HashableProtocol, TOut: HashableProtocol](converter: _Converter[TIn, TOut], *items: TIn) -> IHashableTuple[TOut]:
     return CreateHashableTuple(items, converter)
 
 def CreateArray[TIn, TOut](items: IArray[TIn]|MutableSequence[TIn]|Iterable[TIn], converters: IConverters[TIn, TOut]) -> IArray[TOut]:
-    return Array[TIn, TOut](items, converters)
+    return Array(items, converters)
 def MakeArray[TIn, TOut](converters: IConverters[TIn, TOut], *items: TIn) -> IArray[TOut]:
     return CreateArray(items, converters)
 
 def CreateList[TIn, TOut](items: IList[TIn]|MutableSequence[TIn]|Iterable[TIn], converters: IConverters[TIn, TOut]) -> IList[TOut]:
-    return List[TIn, TOut](items, converters)
+    return List(items, converters)
 def MakeList[TIn, TOut](converters: IConverters[TIn, TOut], *items: TIn) -> IList[TOut]:
     return CreateList(items, converters)
 
 def CreateSet[TIn: HashableProtocol, TOut: HashableProtocol](items: ISet[TIn]|set[TIn], converters: IConverters[TIn, TOut]) -> ISet[TOut]:
-    return Set[TIn, TOut](items, converters)
+    return Set(items, converters)
 
 def CreateDictionary[TKey: HashableProtocol, TValueIn, TValueOut](dictionary: IDictionary[TKey, TValueIn]|MutableMapping[TKey, TValueIn], converters: IConverters[TValueIn, TValueOut]) -> IDictionary[TKey, TValueOut]:
-    return Dictionary[TKey, TValueIn, TValueOut](dictionary, converters)
+    return Dictionary(dictionary, converters)

@@ -329,7 +329,7 @@ class DisposableProvider[T: IDisposableInfo](Abstract, IDisposableProvider[T]):
     def __init__(self, item: T) -> None:
         super().__init__()
 
-        self.__item: _IDisposableProviderItem[T] = _DisposableProviderItem[T](item)
+        self.__item: _IDisposableProviderItem[T] = _DisposableProviderItem(item)
     
     @final
     def _GetItem(self) -> T:

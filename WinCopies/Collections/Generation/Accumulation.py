@@ -195,7 +195,7 @@ class AccumulatorBase[TItem, TData](Abstract, Generator[TItem, TData, BaseExcept
     def __init__(self) -> None:
         super().__init__()
 
-        self.__engine: _AccumulatorEngine[TItem, TData] = _AccumulatorEngine[TItem, TData](AccumulatorBase._Cookie[TItem, TData](self, lambda: self.__engine.NotifyFault()))
+        self.__engine: _AccumulatorEngine[TItem, TData] = _AccumulatorEngine(AccumulatorBase._Cookie(self, lambda: self.__engine.NotifyFault()))
         self.__monitor: IMonitor = Monitor()
 
     @final

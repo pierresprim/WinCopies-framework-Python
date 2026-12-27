@@ -235,7 +235,7 @@ class ResumableEnumerationCursorAbstract[T](InvalidatableObjectProviderBase[ICur
 
     @final
     def _InitializeCookie(self, node: INode, cookie: ICookie[T]) -> None:
-        cookie = _Cookie[T](node, cookie)
+        cookie = _Cookie(node, cookie)
 
         self.__cookie = lambda: cookie
 
@@ -312,6 +312,6 @@ def GetResumableEnumerator[T](enumerator: IResumableEnumerator[T]|None) -> IResu
     return GetEmptyResumableEnumerator() if enumerator is None else enumerator
 
 def CreateResumableEnumeratorProvider[T](enumeratorProvider: Function[IEnumerator[T]|None], resumableEnumeratorProvider: Function[IResumableEnumerator[T]|None]) -> IResumableEnumerable[T]:
-    return ResumableEnumeratorProvider[T](enumeratorProvider, resumableEnumeratorProvider)
+    return ResumableEnumeratorProvider(enumeratorProvider, resumableEnumeratorProvider)
 def TryCreateResumableEnumeratorProvider[T](enumeratorProvider: Function[IEnumerator[T]|None]|None, resumableEnumeratorProvider: Function[IResumableEnumerator[T]|None]|None) -> IResumableEnumerable[T]|None:
     return None if enumeratorProvider is None or resumableEnumeratorProvider is None else CreateResumableEnumeratorProvider(enumeratorProvider, resumableEnumeratorProvider)

@@ -61,7 +61,7 @@ class PriorityListDictionaryAbstract[T](Abstract, IPriorityListDictionary[T]):
     def __init__(self) -> None:
         super().__init__()
 
-        self.__indices: ISortedList[int] = SortedList[int]()
+        self.__indices: ISortedList[int] = SortedList()
     
     @abstractmethod
     def _ClearArray(self) -> None:
@@ -242,7 +242,7 @@ class PriorityItemList[T](PriorityItemListBase[T, PriorityLevel]):
     
     @final
     def _CreateDictionary(self) -> IPriorityListDictionary[T]:
-        return _PriorityListDictionary[T](PriorityItemList[T]._Function(self))
+        return _PriorityListDictionary(PriorityItemList[T]._Function(self))
     @abstractmethod
     def _CreateList(self) -> IList[T]:
         ...
@@ -254,12 +254,12 @@ class PriorityItemQueue[T](PriorityItemList[T]):
     def __init__(self) -> None: super().__init__()
     
     @final
-    def _CreateList(self) -> IList[T]: return Queue[T]()
+    def _CreateList(self) -> IList[T]: return Queue()
 class PriorityItemStack[T](PriorityItemList[T]):
     def __init__(self) -> None: super().__init__()
     
     @final
-    def _CreateList(self) -> IList[T]: return Stack[T]()
+    def _CreateList(self) -> IList[T]: return Stack()
 
 class IPriorityList[TItem, TLevel](IList[TItem]):
     def __init__(self) -> None: super().__init__()
@@ -355,10 +355,10 @@ class PriorityQueue[T](PriorityList[T], IQueue[T]):
         
         super().__init__()
 
-        self.__readOnly: IFunction[IReadOnlyQueue[T]] = ReadOnlyQueueUpdater[T](self, update) # type: ignore[no-redef]
+        self.__readOnly: IFunction[IReadOnlyQueue[T]] = ReadOnlyQueueUpdater(self, update) # type: ignore[no-redef]
     
     @final
-    def _CreateDictionary(self) -> IPriorityItemList[T, PriorityLevel]: return PriorityItemQueue[T]()
+    def _CreateDictionary(self) -> IPriorityItemList[T, PriorityLevel]: return PriorityItemQueue()
 
     @final
     def AsReadOnly(self) -> IReadOnlyQueue[T]: return self.__readOnly.GetValue()
@@ -368,10 +368,10 @@ class PriorityStack[T](PriorityList[T], IStack[T]):
         
         super().__init__()
 
-        self.__readOnly: IFunction[IReadOnlyStack[T]] = ReadOnlyStackUpdater[T](self, update) # type: ignore[no-redef]
+        self.__readOnly: IFunction[IReadOnlyStack[T]] = ReadOnlyStackUpdater(self, update) # type: ignore[no-redef]
     
     @final
-    def _CreateDictionary(self) -> IPriorityItemList[T, PriorityLevel]: return PriorityItemStack[T]()
+    def _CreateDictionary(self) -> IPriorityItemList[T, PriorityLevel]: return PriorityItemStack()
 
     @final
     def AsReadOnly(self) -> IReadOnlyStack[T]: return self.__readOnly.GetValue()

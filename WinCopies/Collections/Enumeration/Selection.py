@@ -51,7 +51,7 @@ class SelectorEnumerator[T](ConditionalEnumerator[T]):
     def __init__(self, enumerator: IEnumerator[T], predicate: Predicate[T]) -> None:
         super().__init__(enumerator)
 
-        self.__predicate: _PredicateEnumerator[T] = _PredicateEnumerator[T](enumerator, predicate)
+        self.__predicate: _PredicateEnumerator[T] = _PredicateEnumerator(enumerator, predicate)
     
     def _Validate(self) -> bool: return self.__predicate.GetValue()
 
@@ -63,7 +63,7 @@ class IncluerEnumerator[T](InclusionEnumerator[T]):
     def __init__(self, enumerator: IEnumerator[T], predicate: Predicate[T]) -> None:
         super().__init__(enumerator)
 
-        self.__predicate: _PredicateEnumerator[T] = _PredicateEnumerator[T](enumerator, predicate)
+        self.__predicate: _PredicateEnumerator[T] = _PredicateEnumerator(enumerator, predicate)
     
     def _Validate(self) -> bool: return self.__predicate.GetValue()
 
@@ -78,7 +78,7 @@ class IncluerUntilEnumerator[T](InclusionUntilEnumerator[T]):
     def __init__(self, enumerator: IEnumerator[T], predicate: Predicate[T]) -> None:
         super().__init__(enumerator)
 
-        self.__predicate: _PredicateEnumerator[T] = _PredicateEnumerator[T](enumerator, predicate)
+        self.__predicate: _PredicateEnumerator[T] = _PredicateEnumerator(enumerator, predicate)
     
     def _ValidateValue(self) -> bool: return self.__predicate.GetValue()
 
@@ -114,7 +114,7 @@ class PredicateDoWhileEnumerator[T](DoWhileEnumerator[T]):
     def __init__(self, enumerator: IEnumerator[T], predicate: Predicate[T]) -> None:
         super().__init__(enumerator)
 
-        self.__predicate: _PredicateEnumerator[T] = _PredicateEnumerator[T](enumerator, predicate)
+        self.__predicate: _PredicateEnumerator[T] = _PredicateEnumerator(enumerator, predicate)
     
     def _Validate(self) -> bool: return self.__predicate.GetValue()
 
@@ -122,7 +122,7 @@ class DoUntilEnumerator[T](DoWhileEnumerator[T]):
     def __init__(self, enumerator: IEnumerator[T], predicate: Predicate[T]) -> None:
         super().__init__(enumerator)
 
-        self.__predicate: _PredicateEnumerator[T] = _PredicateEnumerator[T](enumerator, predicate)
+        self.__predicate: _PredicateEnumerator[T] = _PredicateEnumerator(enumerator, predicate)
     
     def _Validate(self) -> bool: return not self.__predicate.GetValue()
 class PredicateDoUntilEnumerator[T](DoUntilEnumerator[T]):
@@ -177,7 +177,7 @@ class ExcluerUntilEnumerator[T](ExclusionUntilEnumerator[T]):
     def __init__(self, enumerator: IEnumerator[T], predicate: Predicate[T]) -> None:
         super().__init__(enumerator)
 
-        self.__predicate: _PredicateEnumerator[T] = _PredicateEnumerator[T](enumerator, predicate)
+        self.__predicate: _PredicateEnumerator[T] = _PredicateEnumerator(enumerator, predicate)
     
     def _Validate(self) -> bool: return self.__predicate.GetValue()
 
@@ -193,6 +193,6 @@ class ExcluerEnumerator[T](ExclusionEnumerator[T]):
     def __init__(self, enumerator: IEnumerator[T], predicate: Predicate[T]) -> None:
         super().__init__(enumerator)
 
-        self.__predicate: _PredicateEnumerator[T] = _PredicateEnumerator[T](enumerator, predicate)
+        self.__predicate: _PredicateEnumerator[T] = _PredicateEnumerator(enumerator, predicate)
     
     def _Validate(self) -> bool: return self.__predicate.GetValue()

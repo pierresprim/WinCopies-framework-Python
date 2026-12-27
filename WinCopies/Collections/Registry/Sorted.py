@@ -87,7 +87,7 @@ class SortedList[TKey: SupportsEqualityAndRichComparison, TValue](Countable, ISo
     def __init__(self) -> None:
         super().__init__()
 
-        self.__items: MutableSequence[ISortedNode[TKey, TValue]] = list[ISortedNode[TKey, TValue]]()
+        self.__items: MutableSequence[ISortedNode[TKey, TValue]] = list()
     
     @final
     def GetCount(self) -> int: return len(self.__items)
@@ -178,7 +178,7 @@ class SortedObjectRegistryBase[TKey: SupportsEqualityAndRichComparison, TIn, TOu
     def __init__(self) -> None:
         super().__init__()
 
-        self.__items: ISortedList[TKey, TOut] = SortedList[TKey, TOut]()
+        self.__items: ISortedList[TKey, TOut] = SortedList()
     
     @final
     def _GetSortedItems(self) -> ISortedList[TKey, TOut]:
@@ -190,7 +190,7 @@ class SortedObjectRegistryBase[TKey: SupportsEqualityAndRichComparison, TIn, TOu
     
     def _GetRemovable(self, obj: TOut, node: INodeBase) -> INodeBase:
         items: ISortedList[TKey, TOut] = self._GetSortedItems()
-        sortedNode: _SortedNode[TKey, TOut] = _SortedNode[TKey, TOut](self._GetKey(obj), obj, items)
+        sortedNode: _SortedNode[TKey, TOut] = _SortedNode(self._GetKey(obj), obj, items)
 
         items.Add(sortedNode)
 

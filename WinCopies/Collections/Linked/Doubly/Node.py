@@ -58,7 +58,7 @@ class IListCookie[T](IInterface):
     def __init__(self) -> None: super().__init__()
     
     def _CreateCookie(self) -> INodeCookie[T]:
-        return IListCookie._LinkedListCookie[T]()
+        return IListCookie._LinkedListCookie()
     @abstractmethod
     def _GetCookie(self) -> INodeCookie[T]:
         ...

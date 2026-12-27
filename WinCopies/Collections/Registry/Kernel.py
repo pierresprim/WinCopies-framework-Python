@@ -116,18 +116,18 @@ class _ReadOnlyListUpdaterBase[TItem, TList](ValueFunctionUpdater[TList]):
 class _ReadOnlyListBaseUpdater[T: IInvalidatable](_ReadOnlyListUpdaterBase[IWeakReference[T], IReadOnlyList[IWeakReference[T]]]):
     def __init__(self, items: IReadWriteList[IWeakReference[T]], updater: Method[IFunction[IReadOnlyList[IWeakReference[T]]]]) -> None: super().__init__(items, updater)
     
-    def _GetItems(self, items: IReadWriteList[IWeakReference[T]]) -> IReadOnlyList[IWeakReference[T]]: return _ReadOnlyCollection[IWeakReference[T]](items)
+    def _GetItems(self, items: IReadWriteList[IWeakReference[T]]) -> IReadOnlyList[IWeakReference[T]]: return _ReadOnlyCollection(items)
 @final
 class _ReadOnlyListUpdater[T: IInvalidatable](_ReadOnlyListUpdaterBase[IWeakReference[T], IReadOnlyList[T]]):
     def __init__(self, items: IReadWriteList[IWeakReference[T]], updater: Method[IFunction[IReadOnlyList[T]]]) -> None: super().__init__(items, updater)
     
-    def _GetItems(self, items: IReadWriteList[IWeakReference[T]]) -> IReadOnlyList[T]: return _ReadOnlyList[T](items)
+    def _GetItems(self, items: IReadWriteList[IWeakReference[T]]) -> IReadOnlyList[T]: return _ReadOnlyList(items)
 
 @final
 class _ReadOnlyCollectionUpdater[T](_ReadOnlyListUpdaterBase[T, IReadOnlyList[T]]):
     def __init__(self, items: IReadWriteList[T], updater: Method[IFunction[IReadOnlyList[T]]]) -> None: super().__init__(items, updater)
     
-    def _GetItems(self, items: IReadWriteList[T]) -> IReadOnlyList[T]: return _ReadOnlyCollection[T](items)
+    def _GetItems(self, items: IReadWriteList[T]) -> IReadOnlyList[T]: return _ReadOnlyCollection(items)
 
 class _ListBase[TItem, TNode, TList: IClearable](ListBase[TItem, TNode, IDoublyLinkedNode[TItem]], IGenericConstraintImplementation[IDoublyLinkedNode[TItem]]):
     def __init__(self) -> None:
@@ -160,9 +160,9 @@ class _ListBase[TItem, TNode, TList: IClearable](ListBase[TItem, TNode, IDoublyL
 class _Collection[T](_ListBase[T, "_CollectionNode[T]", "_Collection[T]"]):
     def __init__(self) -> None: super().__init__()
 
-    def _CreateUpdater(self, updater: Method[IFunction[IReadOnlyList[T]]]) -> IFunction[IReadOnlyList[T]]: return _ReadOnlyCollectionUpdater[T](self, updater)
+    def _CreateUpdater(self, updater: Method[IFunction[IReadOnlyList[T]]]) -> IFunction[IReadOnlyList[T]]: return _ReadOnlyCollectionUpdater(self, updater)
     
-    def _CreateNode(self, value: T) -> _CollectionNode[T]: return _CollectionNode[T](value, self, self, self._GetCookie(), None, None)
+    def _CreateNode(self, value: T) -> _CollectionNode[T]: return _CollectionNode(value, self, self, self._GetCookie(), None, None)
 
     def _GetNodeAsObject(self, node: _CollectionNode[T]) -> _CollectionNode[T]: return node
     
@@ -175,9 +175,9 @@ class _Collection[T](_ListBase[T, "_CollectionNode[T]", "_Collection[T]"]):
 class _List[T: IInvalidatable](_ListBase[IWeakReference[T], "_Node[T]", "_List[T]"]):
     def __init__(self) -> None: super().__init__()
 
-    def _CreateUpdater(self, updater: Method[IFunction[IReadOnlyList[IWeakReference[T]]]]) -> IFunction[IReadOnlyList[IWeakReference[T]]]: return _ReadOnlyListBaseUpdater[T](self, updater)
+    def _CreateUpdater(self, updater: Method[IFunction[IReadOnlyList[IWeakReference[T]]]]) -> IFunction[IReadOnlyList[IWeakReference[T]]]: return _ReadOnlyListBaseUpdater(self, updater)
     
-    def _CreateNode(self, value: IWeakReference[T]) -> _Node[T]: return _Node[T](value, self, self, self._GetCookie(), None, None)
+    def _CreateNode(self, value: IWeakReference[T]) -> _Node[T]: return _Node(value, self, self, self._GetCookie(), None, None)
 
     def _GetNodeAsObject(self, node: _Node[T]) -> _Node[T]: return node
     
@@ -207,7 +207,7 @@ class _Node[T: IInvalidatable](_NodeBase[IWeakReference[T], "_Node[T]", _List[T]
         return self
     
     def _CreateNode(self, value: IWeakReference[T], previous: Self|None, next: Self|None) -> _Node[T]:
-        return _Node[T](value, self._GetInnerList(), self._GetItemCookie(), self._GetCookie(), previous, next)
+        return _Node(value, self._GetInnerList(), self._GetItemCookie(), self._GetCookie(), previous, next)
 @final
 class _CollectionNode[T](_NodeBase[T, "_CollectionNode[T]", _Collection[T]]):
     def __init__(self, value: T, l: _Collection[T]|None, itemCookie: IListCookie[_CollectionNode[T]], cookie: INodeCookie[_CollectionNode[T]], previousNode: Self|None, nextNode: Self|None) -> None: super().__init__(value, l, itemCookie, cookie, previousNode, nextNode)
@@ -222,7 +222,7 @@ class _CollectionNode[T](_NodeBase[T, "_CollectionNode[T]", _Collection[T]]):
         return self
     
     def _CreateNode(self, value: T, previous: Self|None, next: Self|None) -> _CollectionNode[T]:
-        return _CollectionNode[T](value, self._GetInnerList(), self._GetItemCookie(), self._GetCookie(), previous, next)
+        return _CollectionNode(value, self._GetInnerList(), self._GetItemCookie(), self._GetCookie(), previous, next)
 
 class IRegistry[TIn, TOut](IInterface):
     def __init__(self) -> None: super().__init__()
@@ -268,7 +268,7 @@ class WeakReferenceRegistry[T: IInvalidatable](Registry[IWeakReferenceRegister[T
         
         super().__init__()
         
-        self.__readOnly: IFunction[IReadOnlyList[T]] = _ReadOnlyListUpdater[T](self._GetItems(), update) # type: ignore[no-redef]
+        self.__readOnly: IFunction[IReadOnlyList[T]] = _ReadOnlyListUpdater(self._GetItems(), update) # type: ignore[no-redef]
 
     @final
     def _CreateList(self) -> IReadWriteList[IWeakReference[T]]: return _List[T]()
@@ -285,7 +285,7 @@ class ItemRegistry[T](Registry[T, T, T], IItemRegistry[T]):
     def __init__(self) -> None: super().__init__()
 
     @final
-    def _CreateList(self) -> IReadWriteList[T]: return _Collection[T]()
+    def _CreateList(self) -> IReadWriteList[T]: return _Collection()
 
     @final
     def Push(self, item: T) -> INode: return self._GetItems().AddLastNode(item)
@@ -297,6 +297,6 @@ class ItemRegistry[T](Registry[T, T, T], IItemRegistry[T]):
     def AsReadOnly(self) -> IReadOnlyList[T]: return self._GetItems().AsReadOnly()
 
 def CreateWeakReferenceRegistry[T: IInvalidatable]() -> IWeakReferenceRegistry[T]: # pyright: ignore[reportInvalidTypeVarUse]
-    return WeakReferenceRegistry[T]()
+    return WeakReferenceRegistry()
 def CreateItemRegistry[T]() -> IItemRegistry[T]: # pyright: ignore[reportInvalidTypeVarUse]
-    return ItemRegistry[T]()
+    return ItemRegistry()

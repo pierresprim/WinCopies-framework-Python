@@ -376,13 +376,13 @@ def FindLastIndex[T](sequence: Sequence[T], item: T, predicate: EqualityComparis
     return -1
 
 def __CreateReadOnlyArray[T](items: Sequence[T]|Iterable[T]) -> ReadOnlyArray[T]:
-    return tuple[T, ...](items)
+    return tuple(items)
 def __CreateSequence[T](items: Sequence[T]|Iterable[T]) -> Sequence[T]:
     return items if isinstance(items, Sequence) else __CreateReadOnlyArray(items)
 def __CreateTuple[T](items: Sequence[T]|Iterable[T]) -> ReadOnlyArray[T]:
     return items if isinstance(items, tuple) else __CreateReadOnlyArray(items)
 def __CreateList[T](items: MutableSequence[T]|Iterable[T]) -> MutableSequence[T]:
-    return items if isinstance(items, MutableSequence) else list[T](items)
+    return items if isinstance(items, MutableSequence) else list(items)
 
 def CreateSequence[T](items: Sequence[T]|Iterable[T]|None) -> Sequence[T]:
     return MakeSequence() if items is None else __CreateSequence(items)
@@ -395,17 +395,17 @@ def TryCreateTuple[T](items: Sequence[T]|Iterable[T]|None) -> ReadOnlyArray[T]|N
     return None if items is None else __CreateTuple(items)
 
 def CreateList[T](items: MutableSequence[T]|Iterable[T]|None) -> MutableSequence[T]:
-    return list[T]() if items is None else __CreateList(items)
+    return list() if items is None else __CreateList(items)
 def TryCreateList[T](items: MutableSequence[T]|Iterable[T]|None) -> MutableSequence[T]|None:
     return None if items is None else __CreateList(items)
 
 def MakeSet[T](*items: T) -> MutableSet[T]:
-    return set[T](items)
+    return set(items)
 
 def CreateSet[T](items: Iterable[T]|None) -> MutableSet[T]:
-    return MakeSet() if items is None else set[T](items)
+    return MakeSet() if items is None else set(items)
 def TryCreateSet[T](items: Iterable[T]|None) -> MutableSet[T]|None:
-    return None if items is None else set[T](items)
+    return None if items is None else set(items)
 
 def TryInsert[T](l: MutableSequence[T], index: int, item: T) -> bool|None:
     length: int = len(l)

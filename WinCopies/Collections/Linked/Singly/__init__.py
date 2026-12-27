@@ -161,7 +161,7 @@ class ICountableCollection[T](ICountableListAbstract[T]):
 
     @final
     def _AsCountableGenerator(self, updater: Method[IFunction[ICountableEnumerable[T]]]) -> IFunction[ICountableEnumerable[T]]:
-        return _EnumerableUpdater[T](self, updater)
+        return _EnumerableUpdater(self, updater)
 
 @final
 class _EnumerableUpdaterEnumerable[T](Generator[T], CountableCollectionBase, ICountableEnumerable[T]):
@@ -183,7 +183,7 @@ class _EnumerableUpdater[T](ValueFunctionUpdater[ICountableEnumerable[T]]):
 
         self.__items: ICountableListAbstract[T] = items
     
-    def _GetValue(self) -> ICountableEnumerable[T]: return _EnumerableUpdaterEnumerable[T](self.__items)
+    def _GetValue(self) -> ICountableEnumerable[T]: return _EnumerableUpdaterEnumerable(self.__items)
 
 class _CountableCollectionAbstractBase[TItems, TList](CollectionAbstract[TItems, TList], CountableCollectionBase, ICountableListBase[TItems], ICountableCollection[TItems], GenericConstraint[TList, IList[TItems]]):
     def __init__(self, l: TList) -> None:
@@ -290,7 +290,7 @@ class SinglyLinkedNode[T](LinkedNodeBase[T, "SinglyLinkedNode[T]"]):
     
     @staticmethod
     def CreateCookie(value: T, nextNode: SinglyLinkedNode[T]|None) -> SinglyLinkedNode._Cookie[T]:
-        return SinglyLinkedNode._Cookie[T](SinglyLinkedNode[T](value, nextNode))
+        return SinglyLinkedNode._Cookie(SinglyLinkedNode(value, nextNode))
 
     @final
     def GetNextNode(self) -> SinglyLinkedNode[T]|None: return self.__next
@@ -782,7 +782,7 @@ class _ReadOnlyQueue[T](ReadOnlyList[T], IReadOnlyQueue[T]):
 class ReadOnlyQueueUpdater[T](SelectionUpdater[IQueue[T], IReadOnlyQueue[T]]):
     def __init__(self, value: IQueue[T], updater: Method[IFunction[IReadOnlyQueue[T]]]) -> None: super().__init__(value, updater)
     
-    def _AsContainer(self, container: IQueue[T]) -> IReadOnlyQueue[T]: return _ReadOnlyQueue[T](container)
+    def _AsContainer(self, container: IQueue[T]) -> IReadOnlyQueue[T]: return _ReadOnlyQueue(container)
 
 @final
 class _ReadOnlyStack[T](ReadOnlyList[T], IReadOnlyStack[T]):
@@ -791,7 +791,7 @@ class _ReadOnlyStack[T](ReadOnlyList[T], IReadOnlyStack[T]):
 class ReadOnlyStackUpdater[T](SelectionUpdater[IStack[T], IReadOnlyStack[T]]):
     def __init__(self, value: IStack[T], updater: Method[IFunction[IReadOnlyStack[T]]]) -> None: super().__init__(value, updater)
     
-    def _AsContainer(self, container: IStack[T]) -> IReadOnlyStack[T]: return _ReadOnlyStack[T](container)
+    def _AsContainer(self, container: IStack[T]) -> IReadOnlyStack[T]: return _ReadOnlyStack(container)
 
 class Queue[T](List[T], QueueBase[T]):
     def __init__(self, items: Iterable[T]|None = None) -> None:
@@ -800,7 +800,7 @@ class Queue[T](List[T], QueueBase[T]):
         super().__init__()
 
         self.__last: INodeCookie[T]|None = None
-        self.__readOnly: IFunction[IReadOnlyQueue[T]] = ReadOnlyQueueUpdater[T](self, update) # type: ignore[no-redef]
+        self.__readOnly: IFunction[IReadOnlyQueue[T]] = ReadOnlyQueueUpdater(self, update) # type: ignore[no-redef]
 
         self.TryPushItems(items)
     
@@ -820,7 +820,7 @@ class Stack[T](List[T], StackBase[T]):
         
         super().__init__()
 
-        self.__readOnly: IFunction[IReadOnlyStack[T]] = ReadOnlyStackUpdater[T](self, update) # type: ignore[no-redef]
+        self.__readOnly: IFunction[IReadOnlyStack[T]] = ReadOnlyStackUpdater(self, update) # type: ignore[no-redef]
 
         self.TryPushItems(items)
     
@@ -836,7 +836,7 @@ class NodeManager[T](Abstract, INodeManager[T]):
     def __init__(self) -> None:
         super().__init__()
 
-        self.__nodes: INodes[T] = Nodes[T]()
+        self.__nodes: INodes[T] = Nodes()
 
     @final
     def _GetNodes(self) -> INodes[T]: return self.__nodes
@@ -862,12 +862,12 @@ class EnumerableBottomTrackingStack[T](NodeManager[T], BottomTrackingStack[T], I
 class _EnumerableQueueUpdater[T](SelectionUpdater[IEnumerableQueue[T], IReadOnlyEnumerableQueue[T]]):
     def __init__(self, value: IEnumerableQueue[T], updater: Method[IFunction[IReadOnlyEnumerableQueue[T]]]) -> None: super().__init__(value, updater)
     
-    def _AsContainer(self, container: IEnumerableQueue[T]) -> IReadOnlyEnumerableQueue[T]: return ReadOnlyEnumerableQueue[T](container)
+    def _AsContainer(self, container: IEnumerableQueue[T]) -> IReadOnlyEnumerableQueue[T]: return ReadOnlyEnumerableQueue(container)
 @final
 class _EnumerableStackUpdater[T](SelectionUpdater[IEnumerableStack[T], IReadOnlyEnumerableStack[T]]):
     def __init__(self, value: IEnumerableStack[T], updater: Method[IFunction[IReadOnlyEnumerableStack[T]]]) -> None: super().__init__(value, updater)
     
-    def _AsContainer(self, container: IEnumerableStack[T]) -> IReadOnlyEnumerableStack[T]: return ReadOnlyEnumerableStack[T](container)
+    def _AsContainer(self, container: IEnumerableStack[T]) -> IReadOnlyEnumerableStack[T]: return ReadOnlyEnumerableStack(container)
 
 @final
 class _EnumerationCookie[T](Abstract, IEnumerableLinkedListCookie[T]):
@@ -879,7 +879,7 @@ class _EnumerationCookie[T](Abstract, IEnumerableLinkedListCookie[T]):
     def GetFirst(self) -> ILinkedNode[T]|None: return self.__func()
 
 def CreateEnumerationCookie[T](func: Function[ILinkedNode[T]|None]) -> IEnumerableLinkedListCookie[T]:
-    return _EnumerationCookie[T](func)
+    return _EnumerationCookie(func)
 
 class IEnumerableCookie[T](IInterface):
     def __init__(self) -> None: super().__init__()
@@ -905,7 +905,7 @@ class EnumerableCookie[T](Abstract, IEnumerableCookie[T]):
     def GetCookie(self) -> IEnumerableLinkedListCookie[T]: return self.__cookie
 
 def CreateEnumerableCookie[T](func: Function[ILinkedNode[T]|None]) -> IEnumerableCookie[T]:
-    return EnumerableCookie[T](CreateEnumerationCookie(func))
+    return EnumerableCookie(CreateEnumerationCookie(func))
 
 class IManagedListBase[T](IManagedCollectionBase[T]):
     def __init__(self) -> None: super().__init__()
@@ -930,7 +930,7 @@ class EnumerableQueue[T](EnumerableQueueBase[T], Enumerable[T], IManagedList[T])
         
         super().__init__(items)
 
-        self.__readOnly: IFunction[IReadOnlyEnumerableQueue[T]] = _EnumerableQueueUpdater[T](self, update) # type: ignore[no-redef]
+        self.__readOnly: IFunction[IReadOnlyEnumerableQueue[T]] = _EnumerableQueueUpdater(self, update) # type: ignore[no-redef]
 
     @final
     def _GetCookie(self) -> IEnumerableCookie[T]: return self.__cookie
@@ -945,7 +945,7 @@ class EnumerableStack[T](EnumerableStackBase[T], Enumerable[T], IManagedList[T])
         
         super().__init__(items)
 
-        self.__readOnly: IFunction[IReadOnlyEnumerableStack[T]] = _EnumerableStackUpdater[T](self, update) # type: ignore[no-redef]
+        self.__readOnly: IFunction[IReadOnlyEnumerableStack[T]] = _EnumerableStackUpdater(self, update) # type: ignore[no-redef]
 
     @final
     def _GetCookie(self) -> IEnumerableCookie[T]: return self.__cookie
@@ -986,7 +986,7 @@ class _ReadOnlyCountableQueue[T](_ReadOnlyCountableCollection[T], IReadOnlyCount
 class _ReadOnlyCountableQueueUpdater[T](SelectionUpdater[ICountableQueue[T], IReadOnlyCountableQueue[T]]):
     def __init__(self, items: ICountableQueue[T], updater: Method[IFunction[IReadOnlyCountableQueue[T]]]) -> None: super().__init__(items, updater)
 
-    def _AsContainer(self, container: ICountableQueue[T]) -> IReadOnlyCountableQueue[T]: return _ReadOnlyCountableQueue[T](container)
+    def _AsContainer(self, container: ICountableQueue[T]) -> IReadOnlyCountableQueue[T]: return _ReadOnlyCountableQueue(container)
 
 @final
 class _ReadOnlyCountableStack[T](_ReadOnlyCountableCollection[T], IReadOnlyCountableStack[T]):
@@ -995,7 +995,7 @@ class _ReadOnlyCountableStack[T](_ReadOnlyCountableCollection[T], IReadOnlyCount
 class _ReadOnlyCountableStackUpdater[T](SelectionUpdater[ICountableStack[T], IReadOnlyCountableStack[T]]):
     def __init__(self, items: ICountableStack[T], updater: Method[IFunction[IReadOnlyCountableStack[T]]]) -> None: super().__init__(items, updater)
 
-    def _AsContainer(self, container: ICountableStack[T]) -> IReadOnlyCountableStack[T]: return _ReadOnlyCountableStack[T](container)
+    def _AsContainer(self, container: ICountableStack[T]) -> IReadOnlyCountableStack[T]: return _ReadOnlyCountableStack(container)
 
 class CountableQueueAbstract[T](Countable[T]):
     def __init__(self, items: Iterable[T]|None) -> None: super().__init__(items)
@@ -1017,9 +1017,9 @@ class _CountableQueue[T](CountableQueueAbstract[T]):
         
         super().__init__(values)
 
-        self.__readOnly: IFunction[IReadOnlyCountableQueue[T]] = _ReadOnlyCountableQueueUpdater[T](items, update) # type: ignore[no-redef]
+        self.__readOnly: IFunction[IReadOnlyCountableQueue[T]] = _ReadOnlyCountableQueueUpdater(items, update) # type: ignore[no-redef]
     
-    def _CreateList(self) -> IQueue[T]: return Queue[T]()
+    def _CreateList(self) -> IQueue[T]: return Queue()
     
     @final
     def AsReadOnly(self) -> IReadOnlyCountableQueue[T]: return self.__readOnly.GetValue()
@@ -1030,9 +1030,9 @@ class _CountableStack[T](CountableStackAbstract[T]):
         
         super().__init__(values)
 
-        self.__readOnly: IFunction[IReadOnlyCountableStack[T]] = _ReadOnlyCountableStackUpdater[T](items, update) # type: ignore[no-redef]
+        self.__readOnly: IFunction[IReadOnlyCountableStack[T]] = _ReadOnlyCountableStackUpdater(items, update) # type: ignore[no-redef]
     
-    def _CreateList(self) -> IStack[T]: return Stack[T]()
+    def _CreateList(self) -> IStack[T]: return Stack()
     
     @final
     def AsReadOnly(self) -> IReadOnlyCountableStack[T]: return self.__readOnly.GetValue()
@@ -1075,12 +1075,12 @@ class CountableList[TItem, TList](Abstract, ICountableList[TItem], GenericConstr
     def AsSized(self) -> Sized: return self._GetInnerContainer().AsSized()
 
 class CountableQueue[T](CountableList[T, CountableQueueAbstract[T]], ICountableQueue[T], IGenericConstraintImplementation[CountableQueueAbstract[T]]):
-    def __init__(self, items: Iterable[T]|None = None) -> None: super().__init__(_CountableQueue[T](self, items))
+    def __init__(self, items: Iterable[T]|None = None) -> None: super().__init__(_CountableQueue(self, items))
     
     @final
     def AsReadOnly(self) -> IReadOnlyCountableQueue[T]: return self._GetContainer().AsReadOnly()
 class CountableStack[T](CountableList[T, CountableStackAbstract[T]], ICountableStack[T], IGenericConstraintImplementation[CountableStackAbstract[T]]):
-    def __init__(self, items: Iterable[T]|None = None) -> None: super().__init__(_CountableStack[T](self, items))
+    def __init__(self, items: Iterable[T]|None = None) -> None: super().__init__(_CountableStack(self, items))
     
     @final
     def AsReadOnly(self) -> IReadOnlyCountableStack[T]: return self._GetContainer().AsReadOnly()
@@ -1118,7 +1118,7 @@ class _ReadOnlyCountableEnumerableQueue[T](ReadOnlyCountableEnumerable[T], IRead
 class _ReadOnlyCountableEnumerableQueueUpdater[T](SelectionUpdater[ICountableEnumerableQueue[T], IReadOnlyCountableEnumerableQueue[T]]):
     def __init__(self, items: ICountableEnumerableQueue[T], updater: Method[IFunction[IReadOnlyCountableEnumerableQueue[T]]]) -> None: super().__init__(items, updater)
     
-    def _AsContainer(self, container: ICountableEnumerableQueue[T]) -> IReadOnlyCountableEnumerableQueue[T]: return _ReadOnlyCountableEnumerableQueue[T](container)
+    def _AsContainer(self, container: ICountableEnumerableQueue[T]) -> IReadOnlyCountableEnumerableQueue[T]: return _ReadOnlyCountableEnumerableQueue(container)
 
 @final
 class _ReadOnlyCountableEnumerableStack[T](ReadOnlyCountableEnumerable[T], IReadOnlyCountableEnumerableStack[T]):
@@ -1127,13 +1127,13 @@ class _ReadOnlyCountableEnumerableStack[T](ReadOnlyCountableEnumerable[T], IRead
 class _ReadOnlyCountableEnumerableStackUpdater[T](SelectionUpdater[ICountableEnumerableStack[T], IReadOnlyCountableEnumerableStack[T]]):
     def __init__(self, items: ICountableEnumerableStack[T], updater: Method[IFunction[IReadOnlyCountableEnumerableStack[T]]]) -> None: super().__init__(items, updater)
     
-    def _AsContainer(self, container: ICountableEnumerableStack[T]) -> IReadOnlyCountableEnumerableStack[T]: return _ReadOnlyCountableEnumerableStack[T](container)
+    def _AsContainer(self, container: ICountableEnumerableStack[T]) -> IReadOnlyCountableEnumerableStack[T]: return _ReadOnlyCountableEnumerableStack(container)
 
 class CountableEnumerableQueueAbstract[T](CountableEnumerable[T]):
     def __init__(self, items: Iterable[T]|None) -> None: super().__init__(items)
 
     @final
-    def _CreateList(self) -> IEnumerableList[T]: return EnumerableQueue[T]()
+    def _CreateList(self) -> IEnumerableList[T]: return EnumerableQueue()
     
     @abstractmethod
     def AsReadOnly(self) -> IReadOnlyCountableEnumerableQueue[T]:
@@ -1142,7 +1142,7 @@ class CountableEnumerableStackAbstract[T](CountableEnumerable[T]):
     def __init__(self, items: Iterable[T]|None) -> None: super().__init__(items)
 
     @final
-    def _CreateList(self) -> IEnumerableList[T]: return EnumerableStack[T]()
+    def _CreateList(self) -> IEnumerableList[T]: return EnumerableStack()
     
     @abstractmethod
     def AsReadOnly(self) -> IReadOnlyCountableEnumerableStack[T]:
@@ -1154,7 +1154,7 @@ class _CountableEnumerableQueue[T](CountableEnumerableQueueAbstract[T]):
         
         super().__init__(values)
 
-        self.__readOnly: IFunction[IReadOnlyCountableEnumerableQueue[T]] = _ReadOnlyCountableEnumerableQueueUpdater[T](items, update) # type: ignore[no-redef]
+        self.__readOnly: IFunction[IReadOnlyCountableEnumerableQueue[T]] = _ReadOnlyCountableEnumerableQueueUpdater(items, update) # type: ignore[no-redef]
     
     @final
     def AsReadOnly(self) -> IReadOnlyCountableEnumerableQueue[T]: return self.__readOnly.GetValue()
@@ -1164,7 +1164,7 @@ class _CountableEnumerableStack[T](CountableEnumerableStackAbstract[T]):
         
         super().__init__(values)
 
-        self.__readOnly: IFunction[IReadOnlyCountableEnumerableStack[T]] = _ReadOnlyCountableEnumerableStackUpdater[T](items, update) # type: ignore[no-redef]
+        self.__readOnly: IFunction[IReadOnlyCountableEnumerableStack[T]] = _ReadOnlyCountableEnumerableStackUpdater(items, update) # type: ignore[no-redef]
     
     @final
     def AsReadOnly(self) -> IReadOnlyCountableEnumerableStack[T]: return self.__readOnly.GetValue()
@@ -1179,50 +1179,50 @@ class CountableEnumerableList[TItem, TList](CountableList[TItem, TList], ICounta
     def AsIterable(self) -> Iterable[TItem]: return self._GetSpecializedContainer().AsIterable()
 
 class CountableEnumerableQueue[T](CountableEnumerableList[T, CountableEnumerableQueueAbstract[T]], ICountableEnumerableQueue[T], IGenericSpecializedConstraintImplementation[ICountableListBase[T], CountableEnumerableQueueAbstract[T]]):
-    def __init__(self, items: Iterable[T]|None = None) -> None: super().__init__(_CountableEnumerableQueue[T](self, items))
+    def __init__(self, items: Iterable[T]|None = None) -> None: super().__init__(_CountableEnumerableQueue(self, items))
     
     def AsReadOnly(self) -> IReadOnlyCountableEnumerableQueue[T]: return self._GetContainer().AsReadOnly()
 class CountableEnumerableStack[T](CountableEnumerableList[T, CountableEnumerableStackAbstract[T]], ICountableEnumerableStack[T], IGenericSpecializedConstraintImplementation[ICountableListBase[T], CountableEnumerableStackAbstract[T]]):
-    def __init__(self, items: Iterable[T]|None = None) -> None: super().__init__(_CountableEnumerableStack[T](self, items))
+    def __init__(self, items: Iterable[T]|None = None) -> None: super().__init__(_CountableEnumerableStack(self, items))
     
     def AsReadOnly(self) -> IReadOnlyCountableEnumerableStack[T]: return self._GetContainer().AsReadOnly()
 
 def CreateQueue[T](items: Iterable[T]|None = None) -> Queue[T]:
-    return Queue[T](items)
+    return Queue(items)
 def MakeQueue[T](*values: T) -> Queue[T]:
     return CreateQueue(values)
 
 def CreateStack[T](items: Iterable[T]|None = None) -> Stack[T]:
-    return Stack[T](items)
+    return Stack(items)
 def MakeStack[T](*values: T) -> Stack[T]:
     return CreateStack(values)
 
 def CreateEnumerableQueue[T](items: Iterable[T]|None = None) -> EnumerableQueue[T]:
-    return EnumerableQueue[T](items)
+    return EnumerableQueue(items)
 def MakeEnumerableQueue[T](*values: T) -> EnumerableQueue[T]:
     return CreateEnumerableQueue(values)
 
 def CreateEnumerableStack[T](items: Iterable[T]|None = None) -> EnumerableStack[T]:
-    return EnumerableStack[T](items)
+    return EnumerableStack(items)
 def MakeEnumerableStack[T](*values: T) -> EnumerableStack[T]:
     return CreateEnumerableStack(values)
 
 def CreateCountableQueue[T](items: Iterable[T]|None = None) -> CountableQueue[T]:
-    return CountableQueue[T](items)
+    return CountableQueue(items)
 def MakeCountableQueue[T](*values: T) -> CountableQueue[T]:
     return CreateCountableQueue(values)
 
 def CreateCountableStack[T](items: Iterable[T]|None = None) -> CountableStack[T]:
-    return CountableStack[T](items)
+    return CountableStack(items)
 def MakeCountableStack[T](*values: T) -> CountableStack[T]:
     return CreateCountableStack(values)
 
 def CreateCountableEnumerableQueue[T](items: Iterable[T]|None = None) -> CountableEnumerableQueue[T]:
-    return CountableEnumerableQueue[T](items)
+    return CountableEnumerableQueue(items)
 def MakeCountableEnumerableQueue[T](*values: T) -> CountableEnumerableQueue[T]:
     return CreateCountableEnumerableQueue(values)
 
 def CreateCountableEnumerableStack[T](items: Iterable[T]|None = None) -> CountableEnumerableStack[T]:
-    return CountableEnumerableStack[T](items)
+    return CountableEnumerableStack(items)
 def MakeCountableEnumerableStack[T](*values: T) -> CountableEnumerableStack[T]:
     return CreateCountableEnumerableStack(values)

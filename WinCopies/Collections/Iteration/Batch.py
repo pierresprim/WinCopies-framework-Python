@@ -418,7 +418,7 @@ class ResumableBatchEnumeratorBase[TItem, TEnumerable](ResumableBatchEnumeratorA
         self.__tryResume: Function[bool] = BoolFalse
     
     def _CreateEnumerator(self, size: IFunction[int], enumerator: IResumableEnumeratorAbstract[TItem]) -> IResumableBatchInnerEnumerator[TItem]:
-        return _ResumableBatchInnerEnumerator[TItem](size, enumerator)
+        return _ResumableBatchInnerEnumerator(size, enumerator)
     
     @final
     def _Enumerate(self) -> bool:
@@ -503,7 +503,7 @@ class ResumableBatchEnumerator[T](ResumableBatchEnumeratorBase[T, IResumableEnum
     
     @final
     def _CreateSafeEnumerator(self, size: IFunction[int], enumerator: IResumableEnumeratorAbstract[T]) -> IResumableBatchInnerEnumerator[T]:
-        return _ResumableBatchSafeInnerEnumerator[T](size, enumerator)
+        return _ResumableBatchSafeInnerEnumerator(size, enumerator)
     @final
     def _CreateUnsafeEnumerator(self, size: IFunction[int], enumerator: IResumableEnumeratorAbstract[T]) -> IResumableBatchInnerEnumerator[T]:
         return super()._CreateEnumerator(size, enumerator)
@@ -668,7 +668,7 @@ class ResumableBufferedBatchEnumerator[T](ResumableBatchEnumeratorAbstract[T]):
         self.__size: IFunction[int] = size
         self.__source: IEnumerator[T] = enumerator
 
-        self.__buffer: IList[T] = List[T]()
+        self.__buffer: IList[T] = List()
         self.__batchStart: IDoublyLinkedNode[T]|None = None
         self.__cursor: IDoublyLinkedNode[T]|None = None
 
@@ -836,7 +836,7 @@ def TryBatch[T](size: int,
     def batch(items: IReadOnlyCountableIndexable[T]|IResumableCountableEnumerable[T]|IResumableEnumerable[T]|ICountableEnumerable[T]|IEnumerable[T]|Sequence[T]|Collection[T]|Iterable[T]) -> BatchGenerator[T]|None:
         def enumerate(enumerator: IBatchEnumerator[T]) -> BatchGenerator[T]: return Enumerate(enumerator.AsIterator())
         
-        def createSizeStruct(size: int) -> IStruct[int]: return Struct[int](size)
+        def createSizeStruct(size: int) -> IStruct[int]: return Struct(size)
         
         def handle(size: IStruct[int], enumerator: IResumableBatchEnumerator[T], handler: IHandler) -> BatchGenerator[T]:
             clean: bool = True
@@ -862,7 +862,7 @@ def TryBatch[T](size: int,
                     finally: enumerator.Stop()
             
             refinement: IAdaptiveRefinement = handler.CreateAdaptiveRefinement(size.GetValue())
-            cursor: _Cursor[T] = _Cursor[T](size, enumerator, refinement, onError)
+            cursor: _Cursor[T] = _Cursor(size, enumerator, refinement, onError)
 
             handler.Initialize(cursor)
 
@@ -870,10 +870,10 @@ def TryBatch[T](size: int,
         def _handle(enumerator: IEnumerator[T], handler: IHandler) -> BatchGenerator[T]:
             _size: IStruct[int] = createSizeStruct(size)
 
-            return handle(_size, ResumableBufferedBatchEnumerator[T](_size.AsFunction(), enumerator), handler)
+            return handle(_size, ResumableBufferedBatchEnumerator(_size.AsFunction(), enumerator), handler)
         
         def tryHandle(selector: Converter[IFunction[int], IResumableBatchEnumerator[T]]) -> BatchGenerator[T]:
-            if handler is None: return enumerate(selector(ValueFunction[int](size)))
+            if handler is None: return enumerate(selector(ValueFunction(size)))
             
             _size: IStruct[int] = createSizeStruct(size)
 
@@ -882,22 +882,22 @@ def TryBatch[T](size: int,
         def tryCreateEnumerator(items: IEnumerable[T]) -> BatchGenerator[T]|None:
             enumerator: IEnumerator[T]|None = items.TryGetEnumerator()
 
-            return None if enumerator is None else (enumerate(LazyBatchEnumerator[T](size, enumerator, safe)) if handler is None else _handle(enumerator, handler))
+            return None if enumerator is None else (enumerate(LazyBatchEnumerator(size, enumerator, safe)) if handler is None else _handle(enumerator, handler))
 
         match items:
-            case IReadOnlyCountableIndexable(): return tryHandle(lambda size: IndexableBatchEnumerator[T](size, items))
-            case Sequence(): return tryHandle(lambda size: SequenceBatchEnumerator[T](size, items))
+            case IReadOnlyCountableIndexable(): return tryHandle(lambda size: IndexableBatchEnumerator(size, items))
+            case Sequence(): return tryHandle(lambda size: SequenceBatchEnumerator(size, items))
             
-            case IResumableCountableEnumerable(): return tryHandle(lambda size: ResumableCountableBatchEnumerator[T](size, items))
-            case IResumableEnumerable(): return tryHandle(lambda size: ResumableBatchEnumerator[T](size, items, safe))
+            case IResumableCountableEnumerable(): return tryHandle(lambda size: ResumableCountableBatchEnumerator(size, items))
+            case IResumableEnumerable(): return tryHandle(lambda size: ResumableBatchEnumerator(size, items, safe))
             
             case ICountableEnumerable():
-                if handler is None: return enumerate(LazyCountableBatchEnumerator[T](size, items))
+                if handler is None: return enumerate(LazyCountableBatchEnumerator(size, items))
                 
                 enumerator: IEnumerator[T]|None = items.TryGetEnumerator()
 
                 return None if enumerator is None else _handle(enumerator, handler)
-            case Collection(): return enumerate(LazyCollectionBatchEnumerator[T](size, items)) if handler is None else _handle(AsEnumerable(items).GetEnumerator(), handler)
+            case Collection(): return enumerate(LazyCollectionBatchEnumerator(size, items)) if handler is None else _handle(AsEnumerable(items).GetEnumerator(), handler)
             
             case IEnumerable(): return tryCreateEnumerator(items)
             case _: return tryCreateEnumerator(AsEnumerable(items))
