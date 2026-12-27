@@ -197,7 +197,7 @@ class _Table(Table):
                         'i',
                         MakeTableValueIterable(self.GetName())),
                     MakeConjunctionSet(
-                        CreateDualResult(TableColumn('i', "unique"), CreateFieldParameterFromValue(Operator.Equals, 1))))
+                        CreateDualResult(TableColumn('i', "unique"), CreateFieldParameterFromValue(Operator.IsEqual, 1))))
                 uniqueFlagQuery.SetJoinsFromValues(
                     Join(
                         JoinType.Inner,
@@ -207,7 +207,7 @@ class _Table(Table):
                             MakeTableColumnIterable(
                                 TableColumn('i', "name"))),
                         MakeConjunctionSet(
-                            CreateDualResult(TableColumn("info", "cid"), ColumnParameter.CreateForTableColumn(Operator.Equals, 't', "cid")))))
+                            CreateDualResult(TableColumn("info", "cid"), ColumnParameter.CreateForTableColumn(Operator.IsEqual, 't', "cid")))))
 
                 query.GetCases().Add(ExistenceSet("isUnique", uniqueFlagQuery))
 
@@ -329,8 +329,8 @@ class _Table(Table):
                             IndexKind.Normal,
                             TableColumn("il", "origin"),
                             Dictionary[IndexKind, IParameter[IOperand[str]]]({
-                                IndexKind.PrimaryKey: CreateFieldParameterFromValue(Operator.Equals, "pk"),
-                                IndexKind.Unique: CreateFieldParameterFromValue(Operator.Equals, "u")}))) # TODO: or il."unique" = 1
+                                IndexKind.PrimaryKey: CreateFieldParameterFromValue(Operator.IsEqual, "pk"),
+                                IndexKind.Unique: CreateFieldParameterFromValue(Operator.IsEqual, "u")}))) # TODO: or il."unique" = 1
                     
                     query.GetJoins().Add(
                         Join(
@@ -341,7 +341,7 @@ class _Table(Table):
                                 MakeTableColumnIterable(
                                     TableColumn("il", "name"))),
                             MakeConjunctionSet(
-                                CreateDualResult(TableColumn("ii", "key"), CreateFieldParameterFromValue(Operator.Equals, 1)))))
+                                CreateDualResult(TableColumn("ii", "key"), CreateFieldParameterFromValue(Operator.IsEqual, 1)))))
 
                     # TODO: ORDER BY il.name, ii.seqno
                     
@@ -435,7 +435,7 @@ class _DataBase(DataBaseAbstract):
             MakeColumnParameterSet(
                 Column("name")),
             MakeConjunctionSet(
-                CreateDualResult(Column("type"), CreateFieldParameterFromValue(Operator.Equals, "table")))).Execute()
+                CreateDualResult(Column("type"), CreateFieldParameterFromValue(Operator.IsEqual, "table")))).Execute()
 
         if queryExecutionResult is None: return
 

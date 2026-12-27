@@ -1986,7 +1986,7 @@ class _WriterBase(Abstract):
         # Shared by _Updater (WHERE of the UPDATE) and _Deleter (WHERE of the DELETE): a conjunction
         # of (pk = <current value>) equalities. The current PK value equals the baseline here (drift
         # is excluded upstream), so this WHERE targets exactly the persisted row.
-        conditions: IConditionParameterSet|None = CreateConjunctionSet(Select(primaryKeys, lambda primaryKey: CreateDualResult(primaryKey.GetColumnParameter()._AsColumn(GetTypeName(entity)), CreateFieldParameterFromValue(Operator.Equals, _GetEntityValue(entity, primaryKey))))) # pyright: ignore[reportPrivateUsage]
+        conditions: IConditionParameterSet|None = CreateConjunctionSet(Select(primaryKeys, lambda primaryKey: CreateDualResult(primaryKey.GetColumnParameter()._AsColumn(GetTypeName(entity)), CreateFieldParameterFromValue(Operator.IsEqual, _GetEntityValue(entity, primaryKey))))) # pyright: ignore[reportPrivateUsage]
 
         if conditions is None: raise InvalidOperationError("No primary key found.")
 

@@ -66,7 +66,7 @@ class TableColumn(Column, ITableColumn):
 
 class Operator(Enum):
     Null = 0
-    Equals = 1
+    IsEqual = 1
     IsValue = 2
     IsNot = 3
     IsLike = 4
@@ -79,7 +79,7 @@ class Operator(Enum):
     @final
     def __str__(self) -> str:
         match self:
-            case Operator.Equals: return '='
+            case Operator.IsEqual: return '='
             case Operator.IsLike: return "LIKE"
             
             case Operator.IsValue: return "IS"

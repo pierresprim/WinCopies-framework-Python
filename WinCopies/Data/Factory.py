@@ -119,7 +119,7 @@ class QueryFactory(Abstract, IQueryFactory):
             def onCompositePrimaryKey(columns: ITuple[IColumn], values: Iterable[ITuple[object]]) -> Generator[IConditionParameterSet]:
                 def process(columns: Iterable[IColumn], iterator: Generator[Iterable[HashableProtocol]]) -> IConditionParameterSet:
                     def processItems(columns: Iterable[IColumn], values: Iterable[HashableProtocol]) -> Generator[IKeyValuePair[IColumn, IParameter[IOperandValue]|None]]:
-                        for items in zip(columns, values): yield CreateDualResult(items[0], CreateFieldParameterFromValue(Operator.Equals, items[1]))
+                        for items in zip(columns, values): yield CreateDualResult(items[0], CreateFieldParameterFromValue(Operator.IsEqual, items[1]))
                     
                     def process(columns: Iterable[IColumn], values: Iterable[HashableProtocol]) -> ICompositeExpressionNode[IKeyValuePair[IColumn, IParameter[IOperandValue]|None], ConditionalOperator]:
                         iterator: Generator[IKeyValuePair[IColumn, IParameter[IOperandValue]|None]] = processItems(columns, values)
