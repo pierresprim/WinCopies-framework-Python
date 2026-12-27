@@ -271,7 +271,10 @@ class WeakReferenceRegistry[T: IInvalidatable](Registry[IWeakReferenceRegister[T
         self.__readOnly: IFunction[IReadOnlyList[T]] = _ReadOnlyListUpdater(self._GetItems(), update) # type: ignore[no-redef]
 
     @final
-    def _CreateList(self) -> IReadWriteList[IWeakReference[T]]: return _List[T]()
+    def _CreateList(self) -> IReadWriteList[IWeakReference[T]]:
+        result: _List[T] = _List()
+
+        return result
 
     @final
     def Push(self, item: IWeakReferenceRegister[T]) -> INode: return self._GetItems().AddLastNode(item.GetCookie())

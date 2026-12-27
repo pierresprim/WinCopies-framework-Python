@@ -259,7 +259,7 @@ class FieldConditionSet[T: IColumn](FieldParameterSet[T, IParameter[IOperandValu
     def __init__(self, initialValue: IKeyValuePair[T, IParameter[IOperandValue]|None]) -> None: super().__init__(initialValue)
 
 def __CreateFieldParameterSet[T: IColumn](conditionalOperator: ConditionalOperator, conditions: Iterable[IKeyValuePair[T, IParameter[IOperandValue]|None]]) -> IFieldConditionSet[T]|None:
-    return CreateCompositeExpressionRoot(lambda condition: FieldConditionSet[T](condition), Self, conditionalOperator, conditions)
+    return CreateCompositeExpressionRoot(FieldConditionSet, Self, conditionalOperator, conditions)
 
 def CreateFieldParameterConjunctionSet[T: IColumn](conditions: Iterable[IKeyValuePair[T, IParameter[IOperandValue]|None]]) -> IFieldConditionSet[T]|None:
     return __CreateFieldParameterSet(ConditionalOperator.And, conditions)
@@ -316,7 +316,9 @@ class ConditionParameterSet[T: IColumn](IConditionParameterSet):
 
             if (value := condition.TryGetFieldParameter()) is not None: write(value)
 
-        return DoForEachItem(self.__set.GetRecursiveEnumerable(handler = _ConditionParameterSetHandler[T](writer)).AsIterable(), process)
+        handler: _ConditionParameterSetHandler[T] = _ConditionParameterSetHandler(writer)
+
+        return DoForEachItem(self.__set.GetRecursiveEnumerable(handler = handler).AsIterable(), process)
 
 def CreateConditionSetFromConditions[T: IColumn](set: IFieldConditionRecursivelyEnumerable[T]) -> IConditionParameterSet:
     return ConditionParameterSet(set)

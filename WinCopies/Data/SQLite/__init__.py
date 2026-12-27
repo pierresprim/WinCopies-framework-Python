@@ -30,14 +30,14 @@ from WinCopies.Typing.Pairing import DualValueBool, DualValueNullableInfo, Creat
 
 
 
-from WinCopies.Data import IOperand, IColumn, Column, TableColumn, Operator
+from WinCopies.Data import Column, TableColumn, Operator
 from WinCopies.Data.Abstract import IFactoryProvider, IConnection, ITransactionCookie, ITransactionControl, IDataBase, ITable, Connection as ConnectionBase, TransactionCookie, TransactionControl, DataBase as DataBaseAbstract, Table
 from WinCopies.Data.Extensions import GetField
 from WinCopies.Data.Factory import IFieldFactory, IQueryFactory, IIndexFactory
 from WinCopies.Data.Field import FieldType, FieldAttributes, IntegerMode, RealMode, TextMode, IField
 from WinCopies.Data.Index import IndexKind, IIndex
 from WinCopies.Data.Misc import JoinType
-from WinCopies.Data.Parameter import IFormattable, IParameter, ColumnParameter, TableParameter, MakeTableColumnIterable, MakeTableValueIterable, GetNullFieldParameter, GetNotNullFieldParameter, CreateFieldParameterFromValue
+from WinCopies.Data.Parameter import ColumnParameter, TableParameter, MakeTableColumnIterable, MakeTableValueIterable, GetNullFieldParameter, GetNotNullFieldParameter, CreateFieldParameterFromValue
 from WinCopies.Data.Query import IMutableQueryLimits, IQueryLimits, ISelectionQuery, ISelectionQueryExecutionResult
 from WinCopies.Data.Set.Extensions import Join, ColumnParameterSet, TableParameterSet, ConditionSet, ExistenceSet, IExistenceQuery, ExistenceQuery, MakeColumnParameterSet, MakeConjunctionSet
 
@@ -185,7 +185,7 @@ class _Table(Table):
                     TableParameterSet({
                         "PRAGMA_TABLE_INFO": TableParameter(
                             't', MakeTableValueIterable(self.GetName()))}),
-                    ColumnParameterSet[IFormattable]({
+                    ColumnParameterSet({
                         Column("name"): None,
                         Column("type"): None,
                         Column("pk"): None,
@@ -203,7 +203,7 @@ class _Table(Table):
                     Join(
                         JoinType.Inner,
                         "PRAGMA_INDEX_INFO",
-                        TableParameter[IColumn](
+                        TableParameter(
                             "info",
                             MakeTableColumnIterable(
                                 TableColumn('i', "name"))),
@@ -324,20 +324,21 @@ class _Table(Table):
                         MakeConjunctionSet(
                             CreateDualResult(TableColumn("il", "name"), GetNotNullFieldParameter())))
                     
-                    query.GetCases().Add(
-                        ConditionSet[IndexKind, str](
-                            "index_type",
-                            IndexKind.Normal,
-                            TableColumn("il", "origin"),
-                            Dictionary[IndexKind, IParameter[IOperand[str]]]({
-                                IndexKind.PrimaryKey: CreateFieldParameterFromValue(Operator.IsEqual, "pk"),
-                                IndexKind.Unique: CreateFieldParameterFromValue(Operator.IsEqual, "u")}))) # TODO: or il."unique" = 1
+                    indexType: ConditionSet[IndexKind, str] = ConditionSet(
+                        "index_type",
+                        IndexKind.Normal,
+                        TableColumn("il", "origin"),
+                        Dictionary({
+                            IndexKind.PrimaryKey: CreateFieldParameterFromValue(Operator.IsEqual, "pk"),
+                            IndexKind.Unique: CreateFieldParameterFromValue(Operator.IsEqual, "u")})) # TODO: or il."unique" = 1
+
+                    query.GetCases().Add(indexType)
                     
                     query.GetJoins().Add(
                         Join(
                             JoinType.Inner,
                             "PRAGMA_INDEX_XINFO",
-                            TableParameter[IColumn](
+                            TableParameter(
                                 "ii",
                                 MakeTableColumnIterable(
                                     TableColumn("il", "name"))),

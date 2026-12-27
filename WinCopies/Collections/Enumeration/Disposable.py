@@ -28,7 +28,7 @@ class _EmptyCursor[T](IteratorBase[T], ICursor[T]):
 
     def Dispose(self) -> None: pass
 
-__emptyCursor = _EmptyCursor[Any]()
+__emptyCursor: ICursor[Any] = _EmptyCursor()
 
 def GetEmptyCursor[T]() -> ICursor[T]: # pyright: ignore[reportInvalidTypeVarUse]
     return __emptyCursor

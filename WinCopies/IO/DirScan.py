@@ -43,7 +43,7 @@ def ParseEntries(path: str, predicate: Predicate[os.DirEntry[str]]) -> IterableS
     return ProcessDirEntries(path, lambda paths: ForEachItemUntil(paths, predicate))
 
 def __ParseDir(path: str, func: Callable[[str, Predicate[os.DirEntry[AnyStr]]], IterableScanResult], converter: Converter[FinderPredicate[os.DirEntry[AnyStr]], Predicate[os.DirEntry[AnyStr]]]) -> DualResult[os.DirEntry[AnyStr]|None, IterableScanResult]:
-    predicate = FinderPredicate[os.DirEntry[AnyStr]]()
+    predicate: FinderPredicate[os.DirEntry[AnyStr]] = FinderPredicate()
     
     dirScanResult: IterableScanResult = func(path, converter(predicate))
 

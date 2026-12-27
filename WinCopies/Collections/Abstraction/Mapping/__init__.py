@@ -19,7 +19,9 @@ from WinCopies.Typing.Delegate import Predicate, Selector
 from WinCopies.Typing.Pairing import IKeyValuePair, DualResult, CreateDualResult
 
 def __HasDuplicate[TItem: HashableProtocol, TResult](items: Iterable[TItem], action: Callable[[Iterable[TItem], Predicate[TItem]], TResult], selector: Selector[Predicate[TItem]]) -> TResult:
-    return action(items, selector(Set[TItem]().TryAdd))
+    _items: ISet[TItem] = Set()
+
+    return action(items, selector(_items.TryAdd))
 
 def HasDuplicate[T: HashableProtocol](items: Iterable[T]) -> bool:
     return __HasDuplicate(items, Any, lambda adder: GetNotPredicate(adder))
@@ -273,7 +275,10 @@ class Dictionary[TKey: HashableProtocol, TValue](_Dictionary[TKey, TValue]):
 def __CreateSet[T: HashableProtocol](items: set[T]|None = None) -> ISet[T]:
     return Set(items)
 def __TryCreateSet[T: HashableProtocol](items: set[T]|Iterable[T]) -> DualResult[INullable[T], ISet[T]|None]:
-    def createSet(items: set[T]) -> DualResult[INullable[T], ISet[T]]: return DualResult[INullable[T], ISet[T]](GetNullValue(), __CreateSet(items))
+    def createSet(items: set[T]) -> DualResult[INullable[T], ISet[T]]:
+        nullValue: INullable[T] = GetNullValue()
+
+        return CreateDualResult(nullValue, __CreateSet(items))
 
     if isinstance(items, set): return createSet(items)
 

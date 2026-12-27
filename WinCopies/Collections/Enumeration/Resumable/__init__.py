@@ -295,8 +295,8 @@ class NullableResumableEnumerationCursor[T](ResumableEnumerationCursorBase[T]):
 
         self.__value = None
 
-__emptyEnumerable = _EmptyEnumerable[Any]()
-__emptyEnumerator = _EmptyEnumerator[Any]()
+__emptyEnumerable: IResumableEnumerable[Any] = _EmptyEnumerable()
+__emptyEnumerator: IResumableEnumerator[Any] = _EmptyEnumerator()
 
 def TryGetResumableEnumerator[T](enumerable: IResumableEnumerable[T]|None) -> IResumableEnumerator[T]|None:
     return None if enumerable is None else enumerable.TryGetResumableEnumerator()

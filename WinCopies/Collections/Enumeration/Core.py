@@ -976,8 +976,8 @@ class EnumeratorProvider[T](IteratorProviderBase[T]):
     @final
     def TryGetEnumerator(self) -> IEnumerator[T]|None: return self.__enumeratorProvider()
 
-__emptyEnumerable = _EmptyEnumerable[Any]()
-__emptyEnumerator = _EmptyEnumerator[Any]()
+__emptyEnumerable: IEnumerable[Any] = _EmptyEnumerable()
+__emptyEnumerator: IEnumerator[Any] = _EmptyEnumerator()
 
 def IsResumable[TKey, TValue](iterable: Sequence[TKey]|Mapping[TKey, TValue]|IEnumerable[TKey]|SystemIterable[TKey]|None) -> bool|None:
     match iterable:

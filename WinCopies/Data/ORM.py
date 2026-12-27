@@ -880,7 +880,9 @@ def entityColumnConfig[T: Entity](t: Type[T], name: str|None = None) -> _EntityC
 def foreignKeyConfiguration[T: Entity](t: Type[T], columns: IReadOnlyDictionary[IParameterKey, str|None]) -> _ForeignKeyConfigDecorator[T]:
     return _ForeignKeyConfigDecorator(ForeignKeyConfig(t, columns))
 def foreignKeyConfig[T: Entity](t: Type[T], columns: Iterable[tuple[IColumnParameterAbstract, str|None]]) -> _ForeignKeyConfigDecorator[T]:
-    return foreignKeyConfiguration(t, CreateDictionary(dict[IParameterKey, str|None](Select(columns, lambda column: (ParameterKey(column[0]), column[1])))).AsReadOnly())
+    def getColumn(column: tuple[IColumnParameterAbstract, str|None]) -> tuple[IParameterKey, str|None]: return (ParameterKey(column[0]), column[1])
+
+    return foreignKeyConfiguration(t, CreateDictionary(dict(Select(columns, getColumn))).AsReadOnly())
 
 class CookieOrigin(UnorderedIntEnum):
     Null = 0
@@ -990,8 +992,9 @@ class _ReadOnlyColumnAbstract[TEntity: Entity, TValue, TConfig: IColumnConfigBas
         super().__init__(func)
 
         _func: GetterBase[TEntity, TValue] = self._AsFunction(func)
+        parameter: ColumnParameter[TEntity, TValue] = ColumnParameter(_func, config)
 
-        self.__decorator: _ReadOnlyColumnDecorator[TEntity, TValue, IColumnParameter[TValue]] = _ReadOnlyColumnDecorator(ColumnParameter[TEntity, TValue](_func, config), _func)
+        self.__decorator: _ReadOnlyColumnDecorator[TEntity, TValue, IColumnParameter[TValue]] = _ReadOnlyColumnDecorator(parameter, _func)
     
     @final
     def _AsDecorator(self, decorator: _ReadOnlyColumnDecorator[TEntity, TValue, IColumnParameter[TValue]]) -> _ColumnDecoratorBase[TEntity, TValue, IColumnParameter[TValue], GetterBase[TEntity, TValue]]: return decorator
@@ -1077,7 +1080,9 @@ class _ForeignKey[TEntity: Entity, TValue: Entity](_ColumnAbstract[TEntity, TVal
     def __init__(self, func: Property[TEntity, TValue], config: IForeignKeyConfig[TValue]) -> None:
         super().__init__(func)
 
-        self.__decorator: _ColumnDecorator[TEntity, TValue, IForeignKeyParameter[TValue]] = _ColumnDecorator(ForeignKeyParameter[TEntity, TValue](func.__name__, config), func)
+        parameter: ForeignKeyParameter[TEntity, TValue] = ForeignKeyParameter(func.__name__, config)
+
+        self.__decorator: _ColumnDecorator[TEntity, TValue, IForeignKeyParameter[TValue]] = _ColumnDecorator(parameter, func)
     
     def __GetName(self) -> str:
         return self.__decorator.GetColumnParameter().GetColumnName()
@@ -2589,7 +2594,10 @@ class DataContextBase(Abstract):
         _t: IType[T] = TypeObject(t)
         mapper: IEntityMapper[T]|None = cast(IEntityMapper[T]|None, self.__items.TryGetValue(_t).TryGetValue())
 
-        if mapper is None: self.__items.Add(_t, mapper := EntityMapper[T](t, self))
+        if mapper is None:
+            mapper = EntityMapper(t, self)
+
+            self.__items.Add(_t, mapper)
         
         return mapper
     
