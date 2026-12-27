@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
+from enum import Enum
 from typing import final
 
 import sqlite3
@@ -10,6 +11,7 @@ import sqlite3
 from WinCopies import String, Abstract
 from WinCopies.Collections.Enumeration.Core import IEnumerable, ICountableEnumerable, IEnumerator, Enumerable, Iterator, AsIterable
 from WinCopies.Collections.Extensions.Mapping import IDictionary
+from WinCopies.Collections.Iteration import Select
 from WinCopies.Collections.Util import CreateList
 from WinCopies.Typing.Delegate import Action, Method, IFunction, ValueFunctionUpdater, GetDefaultFunction
 
@@ -26,6 +28,18 @@ from WinCopies.Data.QueryBuilder import QueryResult
 from WinCopies.Data.Set import IColumnParameterSet, ITableParameterSet
 from WinCopies.Data.Set.Extensions import IConditionParameterSet
 
+def GetArguments(values: Iterable[object]|None) -> Sequence[object]:
+    """
+    Gets the given values as arguments that sqlite3 accepts.
+
+    Args:
+        values: The values to pass to a query, or None for none.
+
+    Returns:
+        A list of the given values, where the members of enumerations are replaced by their own values, since sqlite3 refuses the members of the enumerations of the framework.
+    """
+    return CreateList(Select(values, lambda value: value.value if isinstance(value, Enum) else value))
+
 class QueryExceptionMapper(QueryExceptionMapperBase):
     def __init__(self) -> None: super().__init__()
     
@@ -40,7 +54,7 @@ class QueryResultBase(Abstract):
     
     @final
     def __ExecuteQuery(self, connection: sqlite3.Connection, query: QueryResult) -> sqlite3.Cursor:
-        return connection.execute(query.GetKey(), CreateList(AsIterable(query.GetValue())))
+        return connection.execute(query.GetKey(), GetArguments(AsIterable(query.GetValue())))
     
     @final
     def _GetCursor(self) -> sqlite3.Cursor:

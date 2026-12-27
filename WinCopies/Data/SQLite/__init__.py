@@ -42,7 +42,7 @@ from WinCopies.Data.Query import IMutableQueryLimits, IQueryLimits, ISelectionQu
 from WinCopies.Data.Set.Extensions import Join, ColumnParameterSet, TableParameterSet, ConditionSet, ExistenceSet, IExistenceQuery, ExistenceQuery, MakeColumnParameterSet, MakeConjunctionSet
 
 from WinCopies.Data.SQLite.Factory import FieldFactory, IndexFactory
-from WinCopies.Data.SQLite.Query import Factory
+from WinCopies.Data.SQLite.Query import Factory, GetArguments
 
 @final
 class _Connection(Disposable):
@@ -105,7 +105,7 @@ class _Table(Table):
             connection: sqlite3.Connection = self.__GetConnection().GetInnerConnection()
 
             if values is None: connection.execute(sql)
-            else: connection.execute(sql, values)
+            else: connection.execute(sql, GetArguments(values))
         
         def Dispose(self) -> None: self.__connection = None
     
