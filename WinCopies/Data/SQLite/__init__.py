@@ -104,8 +104,7 @@ class _Table(Table):
         def Execute(self, sql: str, values: Sequence[object]|None = None) -> None:
             connection: sqlite3.Connection = self.__GetConnection().GetInnerConnection()
 
-            if values is None: connection.execute(sql)
-            else: connection.execute(sql, GetArguments(values))
+            connection.execute(sql) if values is None else connection.execute(sql, GetArguments(values))
         
         def Dispose(self) -> None: self.__connection = None
     
