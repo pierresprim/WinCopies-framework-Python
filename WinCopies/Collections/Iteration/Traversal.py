@@ -3,10 +3,10 @@ from collections.abc import Iterable, Iterator
 from typing import overload, Final
 
 from WinCopies import IInterface, IsTrue
-from WinCopies.Collections import Generator
 from WinCopies.Collections.Enumeration import GetIterationContext
 from WinCopies.Collections.Iteration import PrependItem, GetFirst
 from WinCopies.Typing import INullable
+from WinCopies.Typing.Collection import Generator
 from WinCopies.Typing.Delegate import Action, Method, Function, Predicate, NullablePredicate
 from WinCopies.Typing.Extensions import IExceptionGroupBuilder, ExceptionGroupBuilder
 from WinCopies.Typing.Pairing import DualResult, CreateDualResult

@@ -6,7 +6,6 @@ from typing import final, Callable, SupportsIndex
 
 from WinCopies import Abstract
 
-from WinCopies.Collections import ReadOnlyArray
 from WinCopies.Collections.Core import Mutability
 from WinCopies.Collections.Core.Buffering import IReadOnlyLinkedCursorProvider
 from WinCopies.Collections.Core.Buffering.Collection import IReadOnlyCursorProvider
@@ -18,6 +17,7 @@ from WinCopies.Collections.Extensions.Sorted import ISortOrder, ISortedTupleColl
 from WinCopies.Collections.Util import CreateTuple, FindIndex, FindLastIndex, TryBisect, TryBisectWithKey
 
 from WinCopies.Typing import INullable, GetNullable, GetNullValue
+from WinCopies.Typing.Collection import ReadOnlyArray
 from WinCopies.Typing.Comparison import EquatableProtocol
 from WinCopies.Typing.Delegate import EqualityComparison, Method, Function, Converter, IFunction, ValueFunction, ValueFunctionUpdater
 from WinCopies.Typing.Pairing import DualValueBool, CreateDualValueBool

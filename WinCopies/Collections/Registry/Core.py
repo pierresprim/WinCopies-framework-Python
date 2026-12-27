@@ -5,7 +5,6 @@ from typing import cast, final
 from weakref import ref
 
 from WinCopies import Abstract
-from WinCopies.Collections import Generator
 from WinCopies.Collections.Generation import IRemovable, INode as INodeBase
 from WinCopies.Collections.Iteration import Generate, Iterate
 from WinCopies.Collections.Registry import IObjectMonitor, IActivationObject, IActivatableMonitor, IObjectRegistrar, IObjectRegistry, ICollectionRegistry
@@ -15,6 +14,7 @@ from WinCopies.Collections.Linked.Node import ILinkedNode, IReadWriteLinkedNode
 from WinCopies.Collections.Loop import DoForEachItem
 from WinCopies.Delegates import NoAction, FuncNone, GetActionAsMethod
 from WinCopies.Typing import InvalidOperationError
+from WinCopies.Typing.Collection import Generator
 from WinCopies.Typing.Delegate import Action, Method, Converter, Function, NullableFunction
 from WinCopies.Typing.Discard import IInvalidatable
 from WinCopies.Typing.Monitoring import IMonitor, Monitor

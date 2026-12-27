@@ -2,10 +2,11 @@ from collections.abc import Iterable, Sequence, MutableSequence, MutableSet
 from typing import overload, Callable, NoReturn, SupportsIndex
 
 from WinCopies import Not
-from WinCopies.Collections import ReadOnlyArray, Generator, DuplicateKeyError
+from WinCopies.Collections import DuplicateKeyError
 from WinCopies.Delegates import Compare
 from WinCopies.String import StringifyIfNone
 from WinCopies.Typing import INullable, InvalidOperationError, GetNullable, GetNullValue
+from WinCopies.Typing.Collection import ReadOnlyArray, Generator
 from WinCopies.Typing.Comparison import HashableProtocol
 from WinCopies.Typing.Delegate import Action, Converter, Function, EqualityComparison
 from WinCopies.Typing.Pairing import DualValueBool, DualValueNullableBool, DualNullableValueInfo, CreateDualValueBool, CreateDualValueNullableBool, CreateDualNullableValueInfo

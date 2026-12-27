@@ -5,7 +5,6 @@ from enum import Flag
 from typing import Callable, final
 
 from WinCopies import IDisposable, Abstract
-from WinCopies.Collections import Generator
 from WinCopies.Collections.Abstraction.Collection import Tuple
 from WinCopies.Collections.Abstraction.Mapping import Dictionary
 from WinCopies.Collections.Enumeration import GetIterationInactiveError
@@ -20,6 +19,7 @@ from WinCopies.Delegates import BoolFalse
 from WinCopies.IO.Stream import IStreamReader, IBinaryStreamReader
 from WinCopies.Serialization import BinaryDataReader
 from WinCopies.Typing import INullable, GetNullable, GetNullValue
+from WinCopies.Typing.Collection import Generator
 from WinCopies.Typing.Delegate import Function, Method
 from WinCopies.Typing.Discard import GetDiscardedError
 from WinCopies.Typing.Enum import IntEnum, UnorderedIntEnum, StrEnum

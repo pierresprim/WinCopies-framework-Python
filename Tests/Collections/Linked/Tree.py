@@ -6,9 +6,9 @@ import unittest
 
 from collections.abc import Iterable
 
-from WinCopies.Collections import ReadOnlyArray
 from WinCopies.Collections.Enumeration.Core import IEnumerator
 from WinCopies.Collections.Linked.Tree import ITree, Tree
+from WinCopies.Typing.Collection import ReadOnlyArray
 
 _BUILDS: ReadOnlyArray[tuple[str, Iterable[int]|None, ReadOnlyArray[int]]] = (
     ("no argument", None, ()),

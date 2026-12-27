@@ -2,8 +2,8 @@ from collections.abc import Iterable
 from enum import Enum, Flag
 from typing import overload, Any, Type
 
-from WinCopies.Collections import Generator
 from WinCopies.Typing import IEnumBase, IEnum, INullable, GetNullable, GetNullableValue
+from WinCopies.Typing.Collection import Generator
 from WinCopies.Typing.Enum import TypedEnum, EnumProtocol, IntegerEnum, StringEnum
 from WinCopies.Typing.Pairing import IKeyValuePair, CreateKeyValuePair
 

@@ -3,54 +3,54 @@ from collections.abc import Iterable
 from typing import final, Callable, Type
 
 from WinCopies import IInterface, Abstract
-from WinCopies.Collections import Generator as GeneratorCollection
 from WinCopies.Collections.Enumeration import GetIterationContext
 from WinCopies.Collections.Enumeration.Core import IEnumerable, IEnumerator, AsEnumerable, GetIterable, GetEnumerator
 from WinCopies.Collections.Enumeration.Selection import ExcluerEnumerator, ExcluerUntilEnumerator
 from WinCopies.Collections.Generation import IRemovable
 from WinCopies.Collections.Iteration import Select
 from WinCopies.Delegates import GetNotPredicate
+from WinCopies.Typing.Collection import Generator as _Generator
 from WinCopies.Typing.Delegate import Function, Predicate, Converter as ConverterDelegate, Selector
 
 class IIterator[T](IInterface):
     def __init__(self) -> None: super().__init__()
     
     @abstractmethod
-    def Include(self, predicate: Predicate[T]) -> GeneratorCollection[T]:
+    def Include(self, predicate: Predicate[T]) -> _Generator[T]:
         ...
     @abstractmethod
-    def Exclude(self, predicate: Predicate[T]) -> GeneratorCollection[T]:
-        ...
-
-    @abstractmethod
-    def IncludeWhile(self, predicate: Predicate[T]) -> GeneratorCollection[T]:
-        ...
-    @abstractmethod
-    def IncludeUntil(self, predicate: Predicate[T]) -> GeneratorCollection[T]:
+    def Exclude(self, predicate: Predicate[T]) -> _Generator[T]:
         ...
 
     @abstractmethod
-    def DoIncludeWhile(self, predicate: Predicate[T]) -> GeneratorCollection[T]:
+    def IncludeWhile(self, predicate: Predicate[T]) -> _Generator[T]:
         ...
     @abstractmethod
-    def DoIncludeUntil(self, predicate: Predicate[T]) -> GeneratorCollection[T]:
+    def IncludeUntil(self, predicate: Predicate[T]) -> _Generator[T]:
         ...
 
     @abstractmethod
-    def ExcludeWhile(self, predicate: Predicate[T]) -> GeneratorCollection[T]:
+    def DoIncludeWhile(self, predicate: Predicate[T]) -> _Generator[T]:
         ...
     @abstractmethod
-    def ExcludeUntil(self, predicate: Predicate[T]) -> GeneratorCollection[T]:
+    def DoIncludeUntil(self, predicate: Predicate[T]) -> _Generator[T]:
+        ...
+
+    @abstractmethod
+    def ExcludeWhile(self, predicate: Predicate[T]) -> _Generator[T]:
+        ...
+    @abstractmethod
+    def ExcludeUntil(self, predicate: Predicate[T]) -> _Generator[T]:
         ...
     
     @abstractmethod
-    def WhereOfType[TResult](self, t: Type[TResult]) -> GeneratorCollection[TResult]:
+    def WhereOfType[TResult](self, t: Type[TResult]) -> _Generator[TResult]:
         ...
 class INullableIterator[T](IIterator[T|None]):
     def __init__(self) -> None: super().__init__()
     
     @abstractmethod
-    def WhereNotNone(self) -> GeneratorCollection[T]:
+    def WhereNotNone(self) -> _Generator[T]:
         ...
 
 class IteratorBase[T](Abstract, IIterator[T]):
@@ -65,7 +65,7 @@ class IteratorBase[T](Abstract, IIterator[T]):
         ...
     
     @final
-    def Include(self, predicate: Predicate[T]) -> GeneratorCollection[T]:
+    def Include(self, predicate: Predicate[T]) -> _Generator[T]:
         with GetIterationContext(self._GetItems()) as context:
             for item in context:
                 if predicate(item):
@@ -73,10 +73,10 @@ class IteratorBase[T](Abstract, IIterator[T]):
 
                     if self._ProcessItem(item): break
     @final
-    def Exclude(self, predicate: Predicate[T]) -> GeneratorCollection[T]: return self.Include(GetNotPredicate(predicate))
+    def Exclude(self, predicate: Predicate[T]) -> _Generator[T]: return self.Include(GetNotPredicate(predicate))
 
     @final
-    def IncludeWhile(self, predicate: Predicate[T]) -> GeneratorCollection[T]:
+    def IncludeWhile(self, predicate: Predicate[T]) -> _Generator[T]:
         with GetIterationContext(self._GetItems()) as context:
             for item in context:
                 if predicate(item):
@@ -86,7 +86,7 @@ class IteratorBase[T](Abstract, IIterator[T]):
 
                 else: break
     @final
-    def IncludeUntil(self, predicate: Predicate[T]) -> GeneratorCollection[T]:
+    def IncludeUntil(self, predicate: Predicate[T]) -> _Generator[T]:
         with GetIterationContext(self._GetItems()) as context:
             for item in context:
                 if predicate(item): break
@@ -96,17 +96,17 @@ class IteratorBase[T](Abstract, IIterator[T]):
                 if self._ProcessItem(item): break
     
     @final
-    def DoIncludeUntil(self, predicate: Predicate[T]) -> GeneratorCollection[T]:
+    def DoIncludeUntil(self, predicate: Predicate[T]) -> _Generator[T]:
         with GetIterationContext(self._GetItems()) as context:
             for item in context:
                 yield item
 
                 if self._ProcessItem(item) or predicate(item): break
     @final
-    def DoIncludeWhile(self, predicate: Predicate[T]) -> GeneratorCollection[T]: return self.DoIncludeUntil(GetNotPredicate(predicate))
+    def DoIncludeWhile(self, predicate: Predicate[T]) -> _Generator[T]: return self.DoIncludeUntil(GetNotPredicate(predicate))
 
     @final
-    def __Exclude(self, selector: Selector[IEnumerator[T]]) -> GeneratorCollection[T]:
+    def __Exclude(self, selector: Selector[IEnumerator[T]]) -> _Generator[T]:
         def getEnumerator(enumerable: IEnumerable[T]) -> IEnumerator[T]|None:
             enumerator: IEnumerator[T]|None = enumerable.TryGetEnumerator()
             
@@ -119,12 +119,12 @@ class IteratorBase[T](Abstract, IIterator[T]):
                 if self._ProcessItem(item): break
     
     @final
-    def ExcludeWhile(self, predicate: Predicate[T]) -> GeneratorCollection[T]: return self.__Exclude(lambda enumerator: ExcluerEnumerator(enumerator, predicate))
+    def ExcludeWhile(self, predicate: Predicate[T]) -> _Generator[T]: return self.__Exclude(lambda enumerator: ExcluerEnumerator(enumerator, predicate))
     @final
-    def ExcludeUntil(self, predicate: Predicate[T]) -> GeneratorCollection[T]: return self.__Exclude(lambda enumerator: ExcluerUntilEnumerator(enumerator, predicate))
+    def ExcludeUntil(self, predicate: Predicate[T]) -> _Generator[T]: return self.__Exclude(lambda enumerator: ExcluerUntilEnumerator(enumerator, predicate))
     
     @final
-    def WhereOfType[TResult](self, t: Type[TResult]) -> GeneratorCollection[TResult]:
+    def WhereOfType[TResult](self, t: Type[TResult]) -> _Generator[TResult]:
         for item, _item in Select(self._GetItems(), lambda item: (item, item)): # Necessary for pyright.
             if isinstance(_item, t):
                 yield _item
@@ -144,7 +144,7 @@ class NullableIteratorBase[T](IteratorBase[T|None], INullableIterator[T]):
     def __init__(self) -> None: super().__init__()
     
     @final
-    def WhereNotNone(self) -> GeneratorCollection[T]:
+    def WhereNotNone(self) -> _Generator[T]:
         with GetIterationContext(self._GetItems()) as context:
             for item in context:
                 if item is not None:
@@ -229,31 +229,31 @@ class ConverterBase[TIn, TOut](Abstract, IIterator[TOut]):
         return lambda item: self._Convert(item)
     
     @final
-    def _Select(self, converter: Callable[[IIterator[TIn], Predicate[TIn]], GeneratorCollection[TIn]], predicate: Predicate[TOut]) -> GeneratorCollection[TOut]:
+    def _Select(self, converter: Callable[[IIterator[TIn], Predicate[TIn]], _Generator[TIn]], predicate: Predicate[TOut]) -> _Generator[TOut]:
         return Select(converter(self._GetItems(), self._GetPredicate(predicate)), self._GetConverter())
     
     @final
-    def Include(self, predicate: Predicate[TOut]) -> GeneratorCollection[TOut]: return self._Select(lambda items, predicate: items.Include(predicate), predicate)
+    def Include(self, predicate: Predicate[TOut]) -> _Generator[TOut]: return self._Select(lambda items, predicate: items.Include(predicate), predicate)
     @final
-    def Exclude(self, predicate: Predicate[TOut]) -> GeneratorCollection[TOut]: return self._Select(lambda items, predicate: items.Exclude(predicate), predicate)
+    def Exclude(self, predicate: Predicate[TOut]) -> _Generator[TOut]: return self._Select(lambda items, predicate: items.Exclude(predicate), predicate)
 
     @final
-    def IncludeWhile(self, predicate: Predicate[TOut]) -> GeneratorCollection[TOut]: return self._Select(lambda items, predicate: items.IncludeWhile(predicate), predicate)
+    def IncludeWhile(self, predicate: Predicate[TOut]) -> _Generator[TOut]: return self._Select(lambda items, predicate: items.IncludeWhile(predicate), predicate)
     @final
-    def IncludeUntil(self, predicate: Predicate[TOut]) -> GeneratorCollection[TOut]: return self._Select(lambda items, predicate: items.IncludeUntil(predicate), predicate)
+    def IncludeUntil(self, predicate: Predicate[TOut]) -> _Generator[TOut]: return self._Select(lambda items, predicate: items.IncludeUntil(predicate), predicate)
 
     @final
-    def DoIncludeWhile(self, predicate: Predicate[TOut]) -> GeneratorCollection[TOut]: return self._Select(lambda items, predicate: items.DoIncludeWhile(predicate), predicate)
+    def DoIncludeWhile(self, predicate: Predicate[TOut]) -> _Generator[TOut]: return self._Select(lambda items, predicate: items.DoIncludeWhile(predicate), predicate)
     @final
-    def DoIncludeUntil(self, predicate: Predicate[TOut]) -> GeneratorCollection[TOut]: return self._Select(lambda items, predicate: items.DoIncludeUntil(predicate), predicate)
+    def DoIncludeUntil(self, predicate: Predicate[TOut]) -> _Generator[TOut]: return self._Select(lambda items, predicate: items.DoIncludeUntil(predicate), predicate)
 
     @final
-    def ExcludeWhile(self, predicate: Predicate[TOut]) -> GeneratorCollection[TOut]: return self._Select(lambda items, predicate: items.ExcludeWhile(predicate), predicate)
+    def ExcludeWhile(self, predicate: Predicate[TOut]) -> _Generator[TOut]: return self._Select(lambda items, predicate: items.ExcludeWhile(predicate), predicate)
     @final
-    def ExcludeUntil(self, predicate: Predicate[TOut]) -> GeneratorCollection[TOut]: return self._Select(lambda items, predicate: items.ExcludeUntil(predicate), predicate)
+    def ExcludeUntil(self, predicate: Predicate[TOut]) -> _Generator[TOut]: return self._Select(lambda items, predicate: items.ExcludeUntil(predicate), predicate)
     
     @final
-    def WhereOfType[TResult](self, t: type[TResult]) -> GeneratorCollection[TResult]: return self._GetItems().WhereOfType(t)
+    def WhereOfType[TResult](self, t: type[TResult]) -> _Generator[TResult]: return self._GetItems().WhereOfType(t)
 class Converter[TIn, TOut](ConverterBase[TIn, TOut]):
     def __init__(self, items: IIterator[TIn]) -> None:
         super().__init__()

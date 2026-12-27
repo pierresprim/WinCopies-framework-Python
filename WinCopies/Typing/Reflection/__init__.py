@@ -9,10 +9,10 @@ from typing import overload, final, Any, Callable, Literal, List, Type, TypeGuar
 
 from WinCopies import IInterface, Abstract
 from WinCopies.Assertion import TryEnsureTrue, EnsureTrue
-from WinCopies.Collections import Generator
 from WinCopies.Collections.Enumeration import GetIterationContext
 from WinCopies.String import SplitFromLast
 from WinCopies.Typing import InvalidOperationError, INullable, GetNullable, GetNullValue, TryGetValue
+from WinCopies.Typing.Collection import Generator
 from WinCopies.Typing.Delegate import Converter, Selector, IFunctionBase, IFunction, IMethodBase, IMethod, IStruct
 
 type GetterBase[TClass, TValue] = Converter[TClass, IFunctionBase[TValue]]

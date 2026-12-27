@@ -8,7 +8,7 @@ from typing import final
 
 from WinCopies import IInterface, Abstract
 
-from WinCopies.Collections import Generator, EnumerationOrder
+from WinCopies.Collections import EnumerationOrder
 from WinCopies.Collections.Abstraction.Mapping import Dictionary
 from WinCopies.Collections.Enumeration import GetIterationContext
 from WinCopies.Collections.Enumeration.Core import IEnumerable, IEnumerator, IteratorProvider, GetEmptyEnumerable, AsEnumerator
@@ -25,6 +25,7 @@ from WinCopies.Delegates import Self
 from WinCopies.String import StringifyIfNone
 
 from WinCopies.Typing import InvalidOperationError
+from WinCopies.Typing.Collection import Generator
 from WinCopies.Typing.Comparison import HashableProtocol
 from WinCopies.Typing.Delegate import Method, Selector, IFunction, ValueFunctionUpdater
 from WinCopies.Typing.Pairing import IKeyValuePair

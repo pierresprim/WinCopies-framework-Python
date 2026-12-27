@@ -1,7 +1,7 @@
-from WinCopies.Collections import Generator
 from WinCopies.Collections.Enumeration.Core import IEnumerator
 from WinCopies.IO import IDirEntry
 from WinCopies.IO.DirEntry import DirEntry
+from WinCopies.Typing.Collection import Generator
 
 def Enumerate(dirEntry: IDirEntry) -> Generator[IDirEntry]:
     with dirEntry.GetRecursiveEnumerator() as entries:

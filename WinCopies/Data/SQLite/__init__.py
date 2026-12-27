@@ -10,7 +10,6 @@ import sqlite3
 
 from WinCopies import IDisposable, Abstract, TryConvertToInt
 
-from WinCopies.Collections import Generator
 from WinCopies.Collections.Abstraction.Collection import CreateArray
 from WinCopies.Collections.Abstraction.Mapping import Dictionary
 from WinCopies.Collections.Extensions.Core import IArray
@@ -23,6 +22,7 @@ from WinCopies.Enum import HasFlag
 from WinCopies.String import DoubleQuoteSurround
 
 from WinCopies.Typing import INullable
+from WinCopies.Typing.Collection import Generator
 from WinCopies.Typing.Delegate import Function, IFunction, IStruct, Struct
 from WinCopies.Typing.Discard import DiscardReason, IDiscardableItem, Disposable, GetDiscardedError
 from WinCopies.Typing.Pairing import DualValueBool, DualValueNullableInfo, CreateDualResult, CreateDualValueBool, CreateDualValueNullableInfo

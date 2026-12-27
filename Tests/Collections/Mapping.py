@@ -20,7 +20,7 @@ from collections.abc import Iterator, MutableSequence
 from typing import Any, Callable
 from unittest import mock
 
-from WinCopies.Collections import ReadOnlyArray, DuplicateKeyError
+from WinCopies.Collections import DuplicateKeyError
 from WinCopies.Collections.Abstraction.Collection import CreateList, TryCreateSizedList
 from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateOrderedSet
 from WinCopies.Collections.Enumeration.Core import IEnumerator, AsEnumerator
@@ -28,6 +28,7 @@ from WinCopies.Collections.Extensions.Core import IList, IEquatableTuple
 from WinCopies.Collections.Extensions.Mapping import IOrderedSet
 from WinCopies.Collections.Linked.Singly import ICountableEnumerableList, IReadOnlyCountableEnumerableList
 from WinCopies.Collections.Range.Extensions import SetOrderedValues
+from WinCopies.Typing.Collection import ReadOnlyArray
 from WinCopies.Typing.Delegate import Action, Function, Converter
 from WinCopies.Typing.Discard import InvalidatedError
 

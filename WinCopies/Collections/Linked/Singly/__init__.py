@@ -6,7 +6,7 @@ from typing import final, Self
 
 from WinCopies import IInterface, Abstract
 
-from WinCopies.Collections import Generator as _Generator, EnumerationOrder
+from WinCopies.Collections import EnumerationOrder
 from WinCopies.Collections.Abstraction.Enumeration import TryCreateEnumerator
 from WinCopies.Collections.Core import ICountable, IReadOnlyCollection, Countable as CountableCollectionBase
 from WinCopies.Collections.Enumeration import GetIterationContext
@@ -18,6 +18,7 @@ from WinCopies.Collections.Registry.Collection import ICollectionRegistries, IVi
 from WinCopies.Delegates import BoolFalse
 
 from WinCopies.Typing import INullable, GetNullable, GetNullValue
+from WinCopies.Typing.Collection import Generator as _Generator
 from WinCopies.Typing.Delegate import Method, Function, Predicate, Converter, ItemComparison, IFunction, ValueFunctionUpdater, SelectionUpdater
 from WinCopies.Typing.Generic import GenericConstraint, GenericSpecializedConstraint, IGenericConstraintImplementation, IGenericSpecializedConstraintImplementation
 

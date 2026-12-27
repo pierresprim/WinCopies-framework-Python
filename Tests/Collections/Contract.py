@@ -28,7 +28,7 @@ import WinCopies.Collections.Mapping as Mapping
 import WinCopies.Collections.Range.Extensions as RangeExtensions
 import WinCopies.Collections.Util as Util
 
-from WinCopies.Collections import ReadOnlyArray, DuplicateKeyError
+from WinCopies.Collections import DuplicateKeyError
 from WinCopies.Collections.Abstraction.Collection import SizedList, CreateList, CreateSortedList, TryCreateSizedList
 from WinCopies.Collections.Abstraction.Mapping import Dictionary, CreateDictionary, CreateSet
 from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateOrderedSet
@@ -42,6 +42,7 @@ from WinCopies.Collections.Mapping import IDictionary
 from WinCopies.Collections.ObjectModel.Collection import ObservableCollection
 from WinCopies.Collections.Util import GetDuplicateKeyError, GetDuplicateItemError, GetRepeatedItemError, GetDuplicateRangeError, GetCapacityError
 from WinCopies.Typing import INullable, GetNullable
+from WinCopies.Typing.Collection import ReadOnlyArray
 from WinCopies.Typing.Comparison import HashableProtocol
 from WinCopies.Typing.Delegate import Function, NullableFunction, GenericFunction, Predicate, Converter, Selector
 

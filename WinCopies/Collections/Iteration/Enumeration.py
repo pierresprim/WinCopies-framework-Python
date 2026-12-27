@@ -7,7 +7,6 @@ from typing import cast, overload, final
 
 from WinCopies import IInterface, Abstract
 from WinCopies.Bool import BooleanableEnum, NullableBoolean
-from WinCopies.Collections import Generator
 from WinCopies.Collections.Core import IReadOnlyIndexable
 from WinCopies.Collections.Enumeration import IterationContext, GetIterationContext
 from WinCopies.Collections.Enumeration.Core import IEnumerable, IEnumerator, ICountableEnumerable, AsIterable, AsEnumerable, AsEnumerator
@@ -15,6 +14,7 @@ from WinCopies.Collections.Iteration import Concatenate, Select, Include, Iterat
 from WinCopies.Collections.Util import MakeGenerator
 from WinCopies.Delegates import Self, GetNotPredicate, GetComparisonPredicate
 from WinCopies.Typing import INullable, InvalidOperationError, GetNullValue, GetNullable
+from WinCopies.Typing.Collection import Generator
 from WinCopies.Typing.Delegate import Method, Function, Predicate, Converter, Selector, EqualityComparison
 from WinCopies.Typing.Pairing import IKeyValuePair, CreateDualResult
 

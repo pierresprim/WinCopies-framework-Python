@@ -28,9 +28,9 @@ import WinCopies.Collections.Iteration.Traversal as Traversal
 import WinCopies.Collections.Loop as Loop
 
 from WinCopies import Abstract
-from WinCopies.Collections import ReadOnlyArray
 from WinCopies.Collections.Iteration.Traversal import IExceptionGroupBuilderProvider
 from WinCopies.Collections.Util import CreateSequence
+from WinCopies.Typing.Collection import ReadOnlyArray
 from WinCopies.Typing.Delegate import Method
 from WinCopies.Typing.Extensions import IExceptionGroupBuilder, ExceptionGroupBuilder, ExceptionGroupBuilderBase
 

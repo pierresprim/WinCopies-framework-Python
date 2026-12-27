@@ -29,9 +29,9 @@ from unittest import mock
 import WinCopies.Collections.Enumeration.Selection as Selection
 import WinCopies.Collections.Iteration.Enumeration as Iteration
 
-from WinCopies.Collections import ReadOnlyArray
 from WinCopies.Collections.Abstraction.Collection import CreateList
 from WinCopies.Collections.Enumeration.Core import IEnumerator
+from WinCopies.Typing.Collection import ReadOnlyArray
 from WinCopies.Typing.Delegate import Predicate
 
 type _Factory[T] = Callable[[IEnumerator[T], Predicate[T]], IEnumerator[T]]

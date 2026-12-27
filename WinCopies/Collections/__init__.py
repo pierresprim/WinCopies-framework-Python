@@ -1,15 +1,11 @@
 from __future__ import annotations
 
-from collections.abc import Generator as GeneratorBase
 from enum import Flag
 from typing import final, Callable, NoReturn
 
 from WinCopies import Abstract
 from WinCopies.Typing import INullable, Error, GetNullable, GetNullValue
 from WinCopies.Typing.Delegate import Predicate
-
-type ReadOnlyArray[T] = tuple[T, ...]
-type Generator[T] = GeneratorBase[T, None, None]
 
 class EnumerationOrder(Flag):
     Null = 0

@@ -42,7 +42,6 @@ import WinCopies.Collections.Abstract.Mapping as AbstractMapping
 import WinCopies.Collections.Extensions.Util as CollectionUtil
 
 from WinCopies import Abstract
-from WinCopies.Collections import ReadOnlyArray
 from WinCopies.Collections.Abstract.Collection import (Tuple as ConvertingTuple, EquatableTuple as ConvertingEquatableTuple, HashableTuple as ConvertingHashableTuple,
                                                        List as ConvertingList)
 from WinCopies.Collections.Abstraction.Collection import (Tuple, EquatableTuple, HashableTuple,
@@ -76,6 +75,7 @@ from WinCopies.Collections.ObjectModel.Collection import IObservableCollection, 
 from WinCopies.Collections.Registry import IActivationObject, IActivatableMonitor
 from WinCopies.IO.Stream import IMemoryTextStream, MemoryTextStream
 from WinCopies.Typing import InvalidOperationError, NotSupportedError
+from WinCopies.Typing.Collection import ReadOnlyArray
 from WinCopies.Typing.Delegate import Method, Function, Converter, Selector, IFunction, StructBase
 from WinCopies.Typing.Discard import DiscardReason, InvalidatedError, DiscardedError
 

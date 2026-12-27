@@ -30,7 +30,6 @@ from unittest import mock
 import WinCopies.Collections.Iteration.Traversal as Traversal
 import WinCopies.Typing.Delegate.Event as Event
 
-from WinCopies.Collections import ReadOnlyArray
 from WinCopies.Collections.Iteration.Traversal import IExceptionGroupBuilderProvider
 from WinCopies.Collections.Generation import IRemovable
 from WinCopies.Collections.Linked.Singly import Queue
@@ -41,6 +40,7 @@ from WinCopies.Collections.ObjectModel.Enumeration import (EnteringLevelEventArg
 from WinCopies.Collections.Util import CreateSequence
 from WinCopies.Enums import ErrorMessages
 from WinCopies.Typing import InvalidOperationError
+from WinCopies.Typing.Collection import ReadOnlyArray
 from WinCopies.Typing.Delegate import Function
 from WinCopies.Typing.Delegate.Event import (CancellableEventArgs, CancellableEventManager, EventHandler, EventManager, IEventManager, EventMonitor, SharedEventMonitor,
                                              InvocationExceptionGroup, CreateInvocationExceptionGroup, GetEventHandler)

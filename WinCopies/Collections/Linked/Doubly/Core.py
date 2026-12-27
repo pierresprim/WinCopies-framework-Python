@@ -5,11 +5,11 @@ from collections.abc import Iterable
 from typing import final
 
 from WinCopies import IInterface, Abstract
-from WinCopies.Collections import Generator
 from WinCopies.Collections.Linked.Doubly import IReadWriteList as IReadWriteListBase
 from WinCopies.Collections.Linked.Doubly.Node import INodeBase, INode, IDoublyLinkedNodeBase, INodeCookie, IListCookie
 from WinCopies.Collections.Linked.Node import INode as _INode, IRemovableNode, ITwoWayLinkedListCookie
 from WinCopies.Typing import INullable, GetNullable, GetNullValue
+from WinCopies.Typing.Collection import Generator
 from WinCopies.Typing.Delegate import Function
 from WinCopies.Typing.Generic import IGenericConstraint
 

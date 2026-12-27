@@ -10,10 +10,10 @@ from typing import final, cast, Callable, Type
 from WinCopies import IInterface, Abstract, TryConvertToInt
 from WinCopies.Application import IDescription, Description
 from WinCopies.Application.Logging import ILogger, Logger
-from WinCopies.Collections import ReadOnlyArray
 from WinCopies.Collections.Linked.Singly import IReadOnlyEnumerableList, IEnumerableList, CreateEnumerableQueue
 from WinCopies.Collections.Util import MakeSequence
 from WinCopies.Delegates import Try
+from WinCopies.Typing.Collection import ReadOnlyArray
 from WinCopies.Typing.Delegate import Action as _Action, Method, Converter, Predicate
 from WinCopies.Typing.Object import PrimitiveType, PrimitiveValue
 

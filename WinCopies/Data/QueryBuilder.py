@@ -9,7 +9,6 @@ from typing import final, Callable, Self
 
 from WinCopies import IInterface, Abstract
 
-from WinCopies.Collections import Generator
 from WinCopies.Collections.Abstraction.Enumeration import CreateCountableEnumerable
 from WinCopies.Collections.Enumeration import GetIterationContext
 from WinCopies.Collections.Enumeration.Core import ICountableEnumerable
@@ -20,6 +19,7 @@ from WinCopies.Collections.Loop import DoForEachAndPrependAction
 
 from WinCopies.IO.Stream import IMemoryTextStream, MemoryTextStream
 
+from WinCopies.Typing.Collection import Generator
 from WinCopies.Typing.Delegate import Converter, Method
 from WinCopies.Typing.Pairing import IKeyValuePair, DualResult, CreateDualResult
 

@@ -12,7 +12,7 @@ import WinCopies.Collections.Linked.Doubly.Welded as Welded
 import WinCopies.Collections.Linked.Enumeration as LinkedEnumeration
 
 from WinCopies import Abstract
-from WinCopies.Collections import Generator, EnumerationOrder
+from WinCopies.Collections import EnumerationOrder
 from WinCopies.Collections.Abstraction.Collection import CreateList
 from WinCopies.Collections.Core import ICountable
 from WinCopies.Collections.Core.Enumeration import ResumableTupleEnumerator
@@ -29,6 +29,7 @@ from WinCopies.Collections.Linked.Node import ITwoWayLinkedListCookie, IEnumerab
 from WinCopies.Collections.Linked.Tree import Tree
 from WinCopies.Delegates import Self
 from WinCopies.Typing import INullable
+from WinCopies.Typing.Collection import Generator
 from WinCopies.Typing.Delegate import Method, Function, Converter, NullableSelector, IndexedValueFunction, RichOperator
 
 def __populateList(l: IReadWriteList[int], action: IndexedValueFunction[IReadWriteList[int], INode[int]], value: int = 3) -> None:

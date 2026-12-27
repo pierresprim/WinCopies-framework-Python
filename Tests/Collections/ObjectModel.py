@@ -23,7 +23,6 @@ from unittest import mock
 import WinCopies.Collections.ObjectModel.Collection as Collection
 import WinCopies.Typing.Delegate.Event as Event
 
-from WinCopies.Collections import ReadOnlyArray
 from WinCopies.Collections.Abstraction.Collection import List
 from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateOrderedSet
 from WinCopies.Collections.Core import Mutability
@@ -36,6 +35,7 @@ from WinCopies.Collections.ObjectModel.Collection import (CollectionChangedActio
                                                           IObservableCollection, ObservableCollection)
 
 from WinCopies.Typing import INullable, InvalidOperationError
+from WinCopies.Typing.Collection import ReadOnlyArray
 from WinCopies.Typing.Delegate import Function, Converter, NullablePredicate
 from WinCopies.Typing.Delegate.Event import EventManager, GetEventHandler, InvocationExceptionGroup
 from WinCopies.Typing.Monitoring import IMonitor

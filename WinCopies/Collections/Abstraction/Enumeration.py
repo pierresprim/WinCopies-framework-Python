@@ -2,10 +2,10 @@ from abc import abstractmethod
 from collections.abc import Iterable
 from typing import cast, final
 
-from WinCopies.Collections import Generator
 from WinCopies.Collections.Enumeration.Abstraction import AbstractEnumeratorBase, Selector
 from WinCopies.Collections.Enumeration.Core import IEnumerable, IEquatableEnumerable, IHashableEnumerable, ICountableEnumerable, IEnumerator, Enumerable, CountableEnumerable, EquatableEnumerable, HashableEnumerable, EnumeratorAbstract
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator, IResumableEnumerationCursor
+from WinCopies.Typing.Collection import Generator
 from WinCopies.Typing.Comparison import EquatableProtocol, HashableProtocol
 
 def GetGenerator[T](iterable: Iterable[T]) -> Generator[T]:

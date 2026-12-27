@@ -3,7 +3,6 @@ from collections.abc import Iterable, Collection, Sequence
 from typing import Callable, final
 
 from WinCopies import IInterface, Abstract
-from WinCopies.Collections import Generator
 from WinCopies.Collections.Core import IReadOnlyCountableIndexable
 from WinCopies.Collections.Enumeration import  GetIterationInactiveError
 from WinCopies.Collections.Enumeration.Abstraction import AbstractEnumeratorBase
@@ -15,6 +14,7 @@ from WinCopies.Collections.Iteration.Loop import ForEach
 from WinCopies.Collections.Linked.Doubly.Welded import IList, List, IDoublyLinkedNode
 from WinCopies.Collections.Util import Enumerate, MakeGenerator
 from WinCopies.Delegates import BoolFalse
+from WinCopies.Typing.Collection import Generator
 from WinCopies.Typing.Delegate import Action, Function, Converter, IFunction, IStruct, ValueFunction, Struct
 from WinCopies.Typing.Enum import IntEnum
 from WinCopies.Typing.Generic import GenericConstraint, IGenericConstraintImplementation

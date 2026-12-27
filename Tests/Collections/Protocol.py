@@ -24,7 +24,6 @@ from collections.abc import Iterator
 from typing import Any
 from unittest import mock
 
-from WinCopies.Collections import ReadOnlyArray
 from WinCopies.Collections.Abstract.Collection import TupleCollectionAbstractBase, Tuple as ConvertingTuple, List as ConvertingList
 from WinCopies.Collections.Abstraction.Collection import CreateArray, CreateList, CreateSortedList, CreateTuple, TryCreateSizedList
 from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateOrderedSet
@@ -34,6 +33,7 @@ from WinCopies.Collections.Circular import CircularList, CircularTuple, Rotatabl
 from WinCopies.Collections.Core import Mutability
 from WinCopies.Collections.Extensions import IDefaultMutableSequence
 from WinCopies.Collections.ObjectModel.Collection import ObservableCollection
+from WinCopies.Typing.Collection import ReadOnlyArray
 from WinCopies.Typing.Delegate import Function, Selector, IndexedValueComparison
 
 type _Factory = Function[Any]

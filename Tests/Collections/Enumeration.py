@@ -49,7 +49,6 @@ import WinCopies.Collections.Linked.Singly.Buffer as Buffer
 
 from WinCopies import Abstract, IDisposable
 
-from WinCopies.Collections import ReadOnlyArray
 from WinCopies.Collections.Abstraction.Collection import List, CreateList
 from WinCopies.Collections.Core.Enumeration import EnumeratorRegistry, TupleEnumerator, ResumableTupleEnumerator
 from WinCopies.Collections.Enumeration import IterationState, IterationResult, IterationData, EnumerationAbortReason, IIterationStatus, IterationStatus
@@ -68,6 +67,7 @@ from WinCopies.Collections.Registry.Collection import _Registrar # pyright: igno
 from WinCopies.Collections.Registry.Invalidation import InvalidationRegistrar
 from WinCopies.String import GetValueOrDefault, SurroundWith
 from WinCopies.Typing import InvalidOperationError
+from WinCopies.Typing.Collection import ReadOnlyArray
 from WinCopies.Typing.Delegate import Function, Converter
 from WinCopies.Typing.Discard import IInvalidatable, BrokenObjectError, DiscardedError, InvalidatedError
 from WinCopies.Typing.Monitoring import ThrowMonitorBusyError

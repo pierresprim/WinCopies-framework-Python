@@ -3,13 +3,13 @@ from __future__ import annotations
 from typing import final, Literal
 from xml.etree.ElementTree import Element, iterparse
 
-from WinCopies.Collections import Generator
 from WinCopies.Collections.Enumeration.Core import IEnumerable, IEnumerator, IteratorProvider, AsEnumerator
 from WinCopies.Collections.Enumeration.Recursive import IRecursivelyScannable
 from WinCopies.Collections.Enumeration.Recursive.Scannable import Events, IGeneratorProvider, RecursivelyIteratorProvider, ManagedGeneratorProvider
 from WinCopies.Collections.Util import MakeSequence
 from WinCopies.IO.Stream import IStreamReader, ITextStreamReader
 from WinCopies.Serialization import TextDataReader
+from WinCopies.Typing.Collection import Generator
 from WinCopies.Typing.Pairing import IKeyValuePair, CreateDualResult
 from WinCopies.Typing.Reflection.Enum import TryConvertFromString
 

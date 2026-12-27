@@ -8,7 +8,6 @@ from typing import final, NoReturn
 
 from WinCopies import IInterface, IDisposable, Abstract
 
-from WinCopies.Collections import Generator
 from WinCopies.Collections.Abstraction.Collection import List
 from WinCopies.Collections.Enumeration import GetIterationContext
 from WinCopies.Collections.Enumeration.Core import IEnumerable, ICountableEnumerable, IteratorProvider
@@ -22,6 +21,7 @@ from WinCopies.Collections.Iteration.Batch import ResumeResult, ICursor, IHandle
 from WinCopies.Delegates import BoolFalse
 
 from WinCopies.Typing import INullable, InvalidOperationError, GetUnexpectedError
+from WinCopies.Typing.Collection import Generator
 from WinCopies.Typing.Comparison import IEquatableItem, INotHashableItem
 from WinCopies.Typing.Discard import GetDiscardedError
 from WinCopies.Typing.Delegate import Method, Function, NullableConverter, IFunction, ValueFunctionUpdater

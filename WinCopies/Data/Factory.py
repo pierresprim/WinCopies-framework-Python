@@ -3,7 +3,6 @@ from collections.abc import Iterable
 from typing import Callable, final
 
 from WinCopies import IInterface, Abstract
-from WinCopies.Collections import Generator
 from WinCopies.Collections.Abstraction.Collection import CreateTuple
 from WinCopies.Collections.Abstraction.Mapping import CreateSet
 from WinCopies.Collections.Enumeration.Core import ICountableEnumerable
@@ -14,6 +13,7 @@ from WinCopies.Collections.Iteration import TryGenerate, GetFirst, Select, Expan
 from WinCopies.Collections.Iteration.Batch import IHandler, Batch
 from WinCopies.Collections.Util import MakeGenerator
 
+from WinCopies.Typing.Collection import Generator
 from WinCopies.Typing.Comparison import HashableProtocol
 from WinCopies.Typing.Delegate import Converter
 from WinCopies.Typing.Pairing import IKeyValuePair, DualResult, CreateDualResult

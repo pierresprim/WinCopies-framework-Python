@@ -29,7 +29,6 @@ import WinCopies.Collections.Enumeration as IterationContexts
 import WinCopies.Collections.Iteration.Enumeration as Enumeration
 import WinCopies.Collections.Loop as Loop
 
-from WinCopies.Collections import ReadOnlyArray
 from WinCopies.Collections.Abstraction.Collection import EquatableTuple, List
 from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateOrderedSet
 from WinCopies.Collections.Enumeration.Core import IEnumerable, IEnumerator, ICountableEnumerable, Enumerable, AsIterable, AsEnumerable, AsEnumerator, CreateEnumeratorProvider, CreateIteratorProvider, GetEmptyEnumerable
@@ -37,6 +36,7 @@ from WinCopies.Collections.Extensions.Core import IEquatableTuple
 from WinCopies.Collections.Iteration import IncludeWhileTrue
 from WinCopies.Collections.Iteration.Enumeration import IZipInfo
 from WinCopies.Typing import INullable, InvalidOperationError, GetNullValue, GetNullable, GetNullableValue
+from WinCopies.Typing.Collection import ReadOnlyArray
 from WinCopies.Typing.Delegate import Method, Converter, NullableConverter
 from WinCopies.Typing.Pairing import IKeyValuePair, CreateDualResult
 

@@ -2,12 +2,12 @@ from collections.abc import Iterable, Iterator
 from contextlib import AbstractContextManager
 from typing import Callable, Type
 
-from WinCopies.Collections import Generator
 from WinCopies.Collections.Enumeration import GetIterationContext
 from WinCopies.Collections.Util import MakeGenerator
 from WinCopies.Delegates import GetNotFunc, GetNotPredicate, RetrieveValue
 from WinCopies.Typing import INullable, GetNullable, GetNullValue
 from WinCopies.Typing.BoolProvider import BooleanableProtocol
+from WinCopies.Typing.Collection import Generator
 from WinCopies.Typing.Delegate import Function, Predicate, Converter, NullableConverter, NullableSelector
 
 def TryEnumerate[T](items: Iterable[T]|None) -> Iterable[T]:

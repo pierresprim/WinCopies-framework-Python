@@ -6,13 +6,14 @@ from enum import Enum, Flag, auto
 from typing import final
 
 from WinCopies import IInterface, IDisposable, Abstract
-from WinCopies.Collections import Generator, EnumerationOrder
+from WinCopies.Collections import EnumerationOrder
 from WinCopies.Collections.Enumeration import GetIterationInactiveError
 from WinCopies.Collections.Enumeration.Abstraction import Selector
 from WinCopies.Collections.Enumeration.Core import IEnumerator, Enumerable, EnumeratorProvider, IteratorProvider, AsEnumerator
 from WinCopies.Collections.Enumeration.Recursive import IRecursivelyScannable, IRecursiveEnumerationHandler, IRecursiveStackedEnumerationHandler, TryAsStackHandler
 from WinCopies.Collections.Iteration import Select, WhereSelect
 from WinCopies.Delegates import BoolFalse
+from WinCopies.Typing.Collection import Generator
 from WinCopies.Typing.Delegate import Function, NullablePredicate
 from WinCopies.Typing.Pairing import IKeyValuePair
 

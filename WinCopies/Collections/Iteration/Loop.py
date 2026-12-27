@@ -1,8 +1,8 @@
 from collections.abc import Iterable
 
-from WinCopies.Collections import Generator
 from WinCopies.Collections.Enumeration import GetIterationContext
 from WinCopies.Collections.Util import MakeGenerator
+from WinCopies.Typing.Collection import Generator
 from WinCopies.Typing.Delegate import Action, Method
 
 def __DoForEach[T](items: Iterable[T], action: Action) -> Generator[T]:

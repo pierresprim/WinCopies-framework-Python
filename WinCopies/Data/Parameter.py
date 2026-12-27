@@ -6,7 +6,6 @@ from typing import final
 
 from WinCopies import IInterface, Abstract
 
-from WinCopies.Collections import Generator as _Generator
 from WinCopies.Collections.Enumeration.Core import IEnumerable, IEnumerator, Enumerable, Generator, IsResumable, TryGetEnumerator, AsEnumerable
 from WinCopies.Collections.Iteration import Select
 
@@ -14,6 +13,7 @@ from WinCopies.Data import IColumn, Column, TableColumn, IOperandValue, IOperand
 
 from WinCopies.String import StringifyIfNone
 
+from WinCopies.Typing.Collection import Generator as _Generator
 from WinCopies.Typing.Delegate import IFunction, ValueFunction
 from WinCopies.Typing.Generic import GenericConstraint, IGenericConstraintImplementation
 from WinCopies.Typing.Pairing import IKeyValuePair

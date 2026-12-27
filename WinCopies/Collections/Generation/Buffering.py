@@ -5,11 +5,11 @@ from collections.abc import Iterable
 from typing import final
 
 from WinCopies import Abstract
-from WinCopies.Collections import Generator
 from WinCopies.Collections.Core import IReadOnlyCollection
 from WinCopies.Collections.Iteration import PrependValues, Select
 from WinCopies.Collections.Util import MakeSequence
 from WinCopies.Typing import INullable, GetNullable, GetNullValue
+from WinCopies.Typing.Collection import Generator
 from WinCopies.Typing.Delegate import Method
 from WinCopies.Typing.Generic import IGenericConstraint
 

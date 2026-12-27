@@ -10,7 +10,7 @@ from typing import overload, final, Callable, Any, Type, cast
 
 from WinCopies import IInterface, IDisposable, Abstract
 
-from WinCopies.Collections import Generator, EnumerationOrder
+from WinCopies.Collections import EnumerationOrder
 from WinCopies.Collections.Abstraction.Collection import CreateTuple, MakeTuple, CreateHashableTuple
 from WinCopies.Collections.Abstraction.Mapping import Set, Dictionary, CreateSet, CreateDictionary
 from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateKeyedSet
@@ -34,6 +34,7 @@ from WinCopies.Collections.Util import MakeSequence
 from WinCopies.Delegates import BoolTrue, NoAction, GetTruthyPredicate
 
 from WinCopies.Typing import Error, InvalidOperationError
+from WinCopies.Typing.Collection import Generator
 from WinCopies.Typing.Delegate import Action, Method, Function, Predicate, Converter, Selector, IFunction, IMethodBase, IInitializableConverter, ValueFunction, ValueFunctionUpdater, ValueConverterUpdater
 from WinCopies.Typing.Discard import GetDiscardedError
 from WinCopies.Typing.Monitoring import IMonitor, Monitor

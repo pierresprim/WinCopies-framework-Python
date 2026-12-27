@@ -6,7 +6,6 @@ from heapq import merge
 from typing import cast, overload, final, SupportsIndex, Type
 
 from WinCopies import IInterface, IStringable, Abstract
-from WinCopies.Collections import ReadOnlyArray
 from WinCopies.Collections.Abstraction.Source import IterableCollectionSource, MutableIterableCollectionSource, MutableCollectionSource, MutableIterableTrackedCollectionSource, GetTupleSource, GetListSource
 from WinCopies.Collections.Core import Mutability
 from WinCopies.Collections.Core.Buffering import IReadOnlyLinkedCursorProvider
@@ -40,6 +39,7 @@ from WinCopies.Collections.Util import (ThrowCapacityError, FindIndex, FindLastI
                                         TryBisect, TryBisectWithKey, TryInsert,
                                         ExtendAt)
 from WinCopies.Delegates import GetEqualityComparison
+from WinCopies.Typing.Collection import ReadOnlyArray
 from WinCopies.Typing.Comparison import EquatableProtocol, HashableProtocol
 from WinCopies.Typing.Delegate import Action, Function, Method, Converter, EqualityComparison, IndexedValueAction, IFunction, IStruct, Struct, Handle
 from WinCopies.Typing.Generic import GenericConstraint, GenericSpecializedConstraint, IGenericConstraintImplementation, IGenericSpecializedConstraintImplementation

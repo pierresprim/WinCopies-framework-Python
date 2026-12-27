@@ -20,7 +20,7 @@ from unittest import mock
 import WinCopies.Collections.Linked.Singly as Singly
 import WinCopies.Collections.Linked.Singly.Buffer as Buffer
 
-from WinCopies.Collections import ReadOnlyArray, EnumerationOrder
+from WinCopies.Collections import EnumerationOrder
 from WinCopies.Collections.Abstract.Linked import SinglyLinkedList, SinglyLinkedListBase
 from WinCopies.Collections.Abstraction.Collection import CreateList
 from WinCopies.Collections.Abstraction.Selection import Converters
@@ -32,6 +32,7 @@ from WinCopies.Collections.Linked.Doubly.Welded import CreateList as CreateDoubl
 from WinCopies.Collections.Linked.Singly import IListBase, IList, IReadOnlyList
 from WinCopies.Collections.Linked.Singly.Priority import PriorityLevel, PriorityItemList, IPriorityList, PriorityQueue, PriorityStack
 from WinCopies.Typing import INullable
+from WinCopies.Typing.Collection import ReadOnlyArray
 from WinCopies.Typing.Delegate import Function, Converter
 
 type _Factory = Function[IListBase[int]]

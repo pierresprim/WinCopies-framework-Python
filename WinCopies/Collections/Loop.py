@@ -2,7 +2,6 @@ from collections.abc import Iterable, Iterator, Collection
 from typing import overload, Callable
 
 from WinCopies import IsTrue, IsTruthy, Not
-from WinCopies.Collections import Generator
 from WinCopies.Collections.Enumeration import GetIterationContext
 from WinCopies.Collections.Enumeration.Core import IEnumerable, ICountableEnumerable, IEnumerator, AsEnumerable, AsIterable
 from WinCopies.Collections.Iteration.Enumeration import IZipInfo, Zip as __Zip, TryZip as __TryZip
@@ -11,6 +10,7 @@ from WinCopies.Delegates import (GetBoolFuncAction, GetNotPredicate,
                                  GetIndexedValueComparison,
                                  GetIndexedValueIndexComparison, GetIndexedValueValueComparison)
 from WinCopies.Typing import INullable, INullableItem, GetNullValue, GetNullable, GetNullableItem
+from WinCopies.Typing.Collection import Generator
 from WinCopies.Typing.Delegate import Action, Method, Function, Predicate, NullablePredicate, IndexedValueAction, IndexedValueComparison
 from WinCopies.Typing.Pairing import IKeyValuePair, DualResult, DualValueBool, CreateDualValueBool
 

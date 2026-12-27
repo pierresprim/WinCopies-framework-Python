@@ -29,7 +29,6 @@ import WinCopies.Collections.Extensions.Immutable.Projection as ImmutableProject
 import WinCopies.Collections.Util as Util
 import WinCopies.Typing.Weak as TypingWeak
 
-from WinCopies.Collections import ReadOnlyArray
 from WinCopies.Collections.Abstraction.Collection import Tuple, EquatableTuple, Array, List, SortedList, SizedArray, CreateTuple, CreateEquatableTuple, CreateHashableTuple, GetTuple, GetEquatableTuple, CreateArray, CreateArrayList, CreateList, MakeList, MakeArray, MakeSizedList, CreateSizedList, TryCreateSizedList, CreateSortedList
 from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateOrderedSet
 from WinCopies.Collections.Abstraction.Selection import Converters
@@ -49,6 +48,7 @@ from WinCopies.Collections.Util import MakeSequence, CreateSequence, CreateTuple
 from WinCopies.Delegates import Compare
 from WinCopies.String import StringifyIfNone
 from WinCopies.Typing import INullable
+from WinCopies.Typing.Collection import ReadOnlyArray
 from WinCopies.Typing.Delegate import Method, Function, IndexedValueAction, ValueFunction
 from WinCopies.Typing.Pairing import DualNullableValueInfo
 

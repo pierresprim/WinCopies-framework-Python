@@ -11,13 +11,13 @@ from types import ModuleType, FrameType, FunctionType, MethodType
 from typing import Protocol, Type, final
 
 from WinCopies import IInterface, Abstract
-from WinCopies.Collections import Generator
 from WinCopies.Collections.Abstraction.Collection import CreateArray
 from WinCopies.Collections.Extensions.Core import IArray
 from WinCopies.Collections.Iteration import Select, SelectWhere
 from WinCopies.Collections.Util import GetLastItem
 from WinCopies.String import TrySplit, SplitFromLast
 from WinCopies.Typing import INullable, GetNullable, GetNullValue, TryGetValue
+from WinCopies.Typing.Collection import Generator
 from WinCopies.Typing.Delegate import Method, IFunction, ValueFunctionUpdater
 from WinCopies.Typing.Discard import IDisposableInfo, IDisposableProvider, DisposableProvider, GetDiscardedError
 from WinCopies.Typing.Enum import IntEnum

@@ -10,8 +10,8 @@ from types import DynamicClassAttribute
 from typing import TYPE_CHECKING, final, Any, Generic, Self, Type, TypeVar, cast
 
 from WinCopies import IInterface, IStringableBase
-from WinCopies.Collections import ReadOnlyArray
 from WinCopies.Typing import IEnum
+from WinCopies.Typing.Collection import ReadOnlyArray
 from WinCopies.Typing.Operand.Arithmetic import IAdditionableItem
 from WinCopies.Typing.Operand.Bitwise import IBasicBitwiseItem
 from WinCopies.Typing.Operand.Comparison import IHashableOperand, IHashableComparableOperand

@@ -2,11 +2,11 @@ from enum import Enum, Flag
 from typing import cast, overload, Any, Callable, Type
 
 from WinCopies.Assertion import EnsureEnum
-from WinCopies.Collections import Generator
 from WinCopies.Collections.Iteration import Select, SelectWhereNotNone, GetFirst, GetFirstItem, WhereSelect
 from WinCopies.Delegates import Self
 from WinCopies.Enum import ToTuple, ToKeyValuePairs
 from WinCopies.String import CommaJoin, StringifyIfNone
+from WinCopies.Typing.Collection import Generator
 from WinCopies.Typing.Delegate import Predicate, Converter
 from WinCopies.Typing.Enum import TypedEnum, StringEnum
 from WinCopies.Typing.Pairing import IKeyValuePair

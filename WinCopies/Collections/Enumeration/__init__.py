@@ -7,10 +7,10 @@ from types import TracebackType
 from typing import final, Any, NoReturn, Self
 
 from WinCopies import IInterface, IContextManager, Abstract
-from WinCopies.Collections import Generator
 from WinCopies.Collections.Util import _Outside # pyright: ignore[reportPrivateUsage]
 from WinCopies.Enum import AddFlag, HasFlag
 from WinCopies.Typing import InvalidOperationError
+from WinCopies.Typing.Collection import Generator
 from WinCopies.Typing.Discard import InvalidatedError, BrokenObjectError
 from WinCopies.Typing.Enum import IntEnum
 from WinCopies.Typing.Generic import GenericConstraint, IGenericConstraintImplementation

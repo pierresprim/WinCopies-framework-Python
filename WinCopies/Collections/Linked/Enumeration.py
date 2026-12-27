@@ -1,7 +1,7 @@
 from abc import abstractmethod
 from typing import overload, final
 
-from WinCopies.Collections import Generator, EnumerationOrder, ThrowInvalidEnumerationOrderError
+from WinCopies.Collections import EnumerationOrder, ThrowInvalidEnumerationOrderError
 from WinCopies.Collections.Enumeration.Abstraction import AbstractEnumeratorBase
 from WinCopies.Collections.Enumeration.Core import IEnumerator, IInvalidatableEnumerator, IDefaultInvalidatableEnumerator, Enumerator
 from WinCopies.Collections.Generation import IRemovable
@@ -12,6 +12,7 @@ from WinCopies.Collections.Registry import IObjectRegistrar
 from WinCopies.Collections.Registry.Invalidation import IInvalidationRegistrar
 from WinCopies.Delegates import BoolFalse
 
+from WinCopies.Typing.Collection import Generator
 from WinCopies.Typing.Delegate import Function
 from WinCopies.Typing.Discard import IInvalidatable
 from WinCopies.Typing.Generic import IGenericConstraintImplementation

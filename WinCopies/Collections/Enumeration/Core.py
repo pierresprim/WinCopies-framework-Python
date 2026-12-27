@@ -4,7 +4,6 @@ from types import TracebackType
 from typing import overload, final, Any, NoReturn
 
 from WinCopies import IInterface, IContextManager, Abstract
-from WinCopies.Collections import Generator as _Generator
 from WinCopies.Collections.Abstraction import CreateCountable
 from WinCopies.Collections.Core import ICountable
 from WinCopies.Collections.Enumeration import IterationState, IterationResult, IterationData, EnumerationAbortReason, IIterationStatus, IEnumerable as _IEnumerable, IStepMover, IIterationContext, IterationContext as _IterationContext, IterationStatus, EnumerationContext, GetIterationInactiveError, GetNoDataEnumerationStatus, GetIterationContext
@@ -16,6 +15,7 @@ from WinCopies.Delegates import NoAction, BoolFalse, Self as SameValue
 from WinCopies.Enum import HasFlag
 from WinCopies.Enums import ErrorMessages
 from WinCopies.Typing import INullable, InvalidOperationError, GetNullable, GetNullValue, GetUnexpectedError
+from WinCopies.Typing.Collection import Generator as _Generator
 from WinCopies.Typing.Comparison import IEquatableValue, IHashableValue, INotHashableValue, EquatableProtocol, HashableProtocol
 from WinCopies.Typing.Delegate import Action, Method, Function, Selector as SelectorDelegate, IFunction, ValueFunctionUpdater
 from WinCopies.Typing.Discard import DiscardReason, IInvalidatable

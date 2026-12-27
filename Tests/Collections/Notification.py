@@ -42,12 +42,12 @@ from weakref import ReferenceType, ref
 import WinCopies.Collections.Enumeration.Notification as Notification
 
 from WinCopies import Abstract
-from WinCopies.Collections import ReadOnlyArray
 from WinCopies.Collections.Enumeration.Notification import INotifyCallback, InvalidationNotifier
 from WinCopies.Collections.Generation import IRemovable
 from WinCopies.Collections.Iteration import Iterate
 from WinCopies.Collections.Iteration.Traversal import EnumerateSafe
 from WinCopies.Typing import InvalidOperationError
+from WinCopies.Typing.Collection import ReadOnlyArray
 from WinCopies.Typing.Delegate import Action, Method, Function, GenericMethod, GenericFunction
 from WinCopies.Typing.Extensions import ExceptionGroupBuilder
 from WinCopies.Typing.Monitoring import IMonitor, TryDoWork

@@ -6,11 +6,11 @@ from typing import final, Callable, Self
 
 from WinCopies import IInterface, Abstract
 from WinCopies.Assertion import EnsureTrue
-from WinCopies.Collections import Generator
 from WinCopies.Collections.Core import IClearable
 from WinCopies.Collections.Enumeration import GetIterationContext
 from WinCopies.Collections.Linked.Doubly import IReadWriteList
 from WinCopies.Collections.Linked.Node import IReadWriteTwoWayLinkedNode, LinkedNode
+from WinCopies.Typing.Collection import Generator
 from WinCopies.Typing.Delegate import Method, NullableSelector
 from WinCopies.Typing.Generic import IGenericConstraint
 

@@ -52,7 +52,6 @@ from collections.abc import Callable, Iterator, MutableSequence
 from typing import Any
 from unittest import mock
 
-from WinCopies.Collections import ReadOnlyArray
 from WinCopies.Collections.Abstraction.Collection import SizedList, CreateTuple, CreateEquatableTuple, CreateHashableTuple, CreateArray, CreateList, TryCreateSizedList
 from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateOrderedSet
 from WinCopies.Collections.Abstraction.Selection import Converters
@@ -66,6 +65,7 @@ from WinCopies.Collections.Generation import IRemovable
 from WinCopies.Collections.Range import RemoveItems, SetItems
 from WinCopies.Collections.Registry.Core import CollectionRegistry
 from WinCopies.Collections.Util import CreateList as _CreateList, ThrowCapacityError
+from WinCopies.Typing.Collection import ReadOnlyArray
 from WinCopies.Typing.Delegate import Method, Function, Converter, Selector, IndexedValueFunction, IndexedValueComparison, Operator
 from WinCopies.Typing.Discard import InvalidatedError
 

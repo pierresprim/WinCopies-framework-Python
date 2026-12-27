@@ -5,7 +5,6 @@ from collections.abc import Iterable, Sequence as _Sequence, MutableSequence as 
 from typing import overload, final, SupportsIndex
 
 from WinCopies import IInterface, Abstract
-from WinCopies.Collections import ReadOnlyArray
 from WinCopies.Collections.Core import ITuple as _ITupleCore
 from WinCopies.Collections.Core.Enumeration import TupleEnumerator, ResumableTupleEnumerator
 from WinCopies.Collections.Enumeration.Core import IInvalidatableEnumerator
@@ -21,6 +20,7 @@ from WinCopies.Collections.Generation import IRemovable
 from WinCopies.Collections.Registry import IActivatableMonitor, IActivationObject
 from WinCopies.Collections.Registry.Collection.Indexable import IResumableEnumeratorMonitor
 from WinCopies.Collections.Util import GetSequenceIndex, CreateTuple
+from WinCopies.Typing.Collection import ReadOnlyArray
 from WinCopies.Typing.Comparison import EquatableProtocol, HashableProtocol
 from WinCopies.Typing.Delegate import Method
 from WinCopies.Typing.Discard import DiscardReason

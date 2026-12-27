@@ -31,11 +31,12 @@ import WinCopies.Collections.Enumeration as Contexts
 import WinCopies.Collections.Iteration as Iteration
 import WinCopies.Collections.Iteration.Enumeration as IterationEnumeration
 
-from WinCopies.Collections import Generator as _Generator
 from WinCopies.Collections.Abstraction.Collection import CreateList
 from WinCopies.Collections.Abstraction.Mapping import Dictionary
 from WinCopies.Collections.Enumeration import IIterationContext
 from WinCopies.Collections.Enumeration.Core import IEnumerable, IEnumerator, IEnumeratorBase, Enumerable, Generator, GeneratorBase, IteratorProvider, AsEnumerable, CreateCountableIterable, CreateEnumeratorProvider, CreateIteratorProvider, GetEmptyEnumerable
+
+from WinCopies.Typing.Collection import Generator as _Generator
 
 class _Generation:
     """A generator over the given items, which records whether it ran its finally clause: its closing
