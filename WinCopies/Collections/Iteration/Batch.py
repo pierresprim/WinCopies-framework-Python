@@ -14,12 +14,10 @@ from WinCopies.Collections.Iteration.Loop import ForEach
 from WinCopies.Collections.Linked.Doubly.Welded import IList, List, IDoublyLinkedNode
 from WinCopies.Collections.Util import Enumerate, MakeGenerator
 from WinCopies.Delegates import BoolFalse
-from WinCopies.Typing.Collection import Generator
+from WinCopies.Typing.Collection import Generator, BatchGenerator
 from WinCopies.Typing.Delegate import Action, Function, Converter, IFunction, IStruct, ValueFunction, Struct
 from WinCopies.Typing.Enum import IntEnum
 from WinCopies.Typing.Generic import GenericConstraint, IGenericConstraintImplementation
-
-type BatchGenerator[T] = Generator[Generator[T]]
 
 def _GetCustomRange(start: int, stop: int) -> Iterable[int]:
     return range(start, stop)
