@@ -12,8 +12,9 @@ from typing import Protocol, Type, final
 
 from WinCopies import IInterface, Abstract
 from WinCopies.Collections import Generator
-from WinCopies.Collections.Abstraction.Collection import Array
+from WinCopies.Collections.Abstraction.Collection import CreateArray
 from WinCopies.Collections.Extensions.Core import IArray
+from WinCopies.Collections.Iteration import Select, SelectWhere
 from WinCopies.Collections.Util import GetLastItem
 from WinCopies.String import TrySplit, SplitFromLast
 from WinCopies.Typing import INullable, GetNullable, GetNullValue, TryGetValue
@@ -427,9 +428,8 @@ class FrameHierarchy(Abstract):
                 if moduleName is None: return GetNullValue()
                 
                 hierarchy: Sequence[str] = moduleName.split('.')
-                parent: str|None = None
 
-                return GetNullable(Array([parent for i in range(1, len(hierarchy)) if (parent := hierarchy[i]) in modules]))
+                return GetNullable(CreateArray(SelectWhere(range(1, len(hierarchy)), lambda i: hierarchy[i], lambda parent: parent in modules)))
             
             self.__hierarchy = tryGetHierarchy()
         
@@ -501,7 +501,9 @@ class _TypeUpdater[T](ValueFunctionUpdater[IArray[IFunctionInfo]]):
         self.__type: TypeInfo[T] = t
     
     def _GetValue(self) -> IArray[IFunctionInfo]:
-        return Array(_Function(func.GetValue(), self.__type) for func in EnumerateFunctions(self.__type.GetType()))
+        t: TypeInfo[T] = self.__type
+
+        return CreateArray(Select(EnumerateFunctions(t.GetType()), lambda func: _Function(func.GetValue(), t)))
 
 class TypeInfo[T](Abstract, ITypeInfo):
     def __init__(self, type: Type[T]) -> None:

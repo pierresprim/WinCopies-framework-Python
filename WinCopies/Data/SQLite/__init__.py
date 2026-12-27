@@ -11,7 +11,7 @@ import sqlite3
 from WinCopies import IDisposable, Abstract, TryConvertToInt
 
 from WinCopies.Collections import Generator
-from WinCopies.Collections.Abstraction.Collection import Array
+from WinCopies.Collections.Abstraction.Collection import CreateArray
 from WinCopies.Collections.Abstraction.Mapping import Dictionary
 from WinCopies.Collections.Extensions.Core import IArray
 from WinCopies.Collections.Iteration import Append, Select
@@ -130,7 +130,7 @@ class _Table(Table):
         return self.__factoryProvider.GetQueryFactory()
     
     def __GetArray[T](self, func: Function[Iterable[T]]) -> IArray[T]:
-        return Array(func())
+        return CreateArray(func())
     
     def _GetConnection(self) -> IConnection: return self.__connection.GetConnection()
     
