@@ -34,19 +34,19 @@ class IOperand[TObject, TValue](IOperandBase[TValue]):
         
         return self._CreateNew(compute()) if strict else compute()
     @final
-    def __ComputeItem(self, value: TValue|NotImplementedType) -> Self|NotImplementedType:
-        return NotImplemented if isinstance(value, NotImplementedType) else self._CreateNew(value)
+    def __ComputeItem(self, value: TValue|NotImplementedType) -> Self:
+        return self._CreateNew(ThrowIfNotImplemented(value))
 
     @final
     def _ComputeObject(self, operator: Operator[TValue], other: Self, strict: bool) -> Self|TValue:
         return self.__ComputeObject(operator, other, strict, self.__Compute)
     @final
-    def _ComputeItem(self, operator: Operator[TValue], other: Self) -> Self|NotImplementedType:
+    def _ComputeItem(self, operator: Operator[TValue], other: Self) -> Self:
         return self.__ComputeItem(self.__Compute(operator, other))
 
     @final
     def _ComputeObjectValue[T](self, operator: RichOperator[TValue, T], t: Type[T], other: T, strict: bool) -> Self|TValue:
         return self.__ComputeObject(operator, other, strict, lambda operator, other: self.__ComputeValue(operator, t, other))
     @final
-    def _ComputeValue[T](self, operator: RichOperator[TValue, T], t: Type[T], other: T) -> Self|NotImplementedType:
+    def _ComputeValue[T](self, operator: RichOperator[TValue, T], t: Type[T], other: T) -> Self:
         return self.__ComputeItem(self.__ComputeValue(operator, t, other))

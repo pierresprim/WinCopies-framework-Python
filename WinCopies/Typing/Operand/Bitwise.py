@@ -1,5 +1,4 @@
 from abc import abstractmethod
-from types import NotImplementedType
 from typing import overload, final, Literal, Self
 
 from WinCopies.Delegates.Operators import And, Or, Xor, LeftShift, RightShift
@@ -43,13 +42,13 @@ class ILogicalItem[TObject, TValue: SupportsLogic](IOperand[TObject, TValue]):
         return self._ComputeObject(Xor, other, strict)
 
     @final
-    def __and__(self, other: Self, /) -> Self|NotImplementedType:
+    def __and__(self, other: Self, /) -> Self:
         return self._ComputeItem(And, other)
     @final
-    def __or__(self, other: Self, /) -> Self|NotImplementedType:
+    def __or__(self, other: Self, /) -> Self:
         return self._ComputeItem(Or, other)
     @final
-    def __xor__(self, other: Self, /) -> Self|NotImplementedType:
+    def __xor__(self, other: Self, /) -> Self:
         return self._ComputeItem(Xor, other)
 class IBasicBitwiseItem[TObject, TValue: SupportsBasicBitwise](ILogicalItem[TObject, TValue]):
     def __init__(self) -> None: super().__init__()
@@ -101,10 +100,10 @@ class IShiftableItem[TObject, TValue: SupportsShift](IOperand[TObject, TValue]):
         return self._ComputeObjectValue(RightShift, int, other, strict)
     
     @final
-    def __lshift__(self, other: int, /) -> Self|NotImplementedType:
+    def __lshift__(self, other: int, /) -> Self:
         return self._ComputeValue(LeftShift, int, other)
     @final
-    def __rshift__(self, other: int, /) -> Self|NotImplementedType:
+    def __rshift__(self, other: int, /) -> Self:
         return self._ComputeValue(RightShift, int, other)
 
 class IBitwiseItem[TObject, TValue: SupportsBitwise](IBasicBitwiseItem[TObject, TValue], IShiftableItem[TObject, TValue]):
