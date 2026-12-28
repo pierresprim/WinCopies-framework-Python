@@ -23,10 +23,10 @@ from unittest import mock
 import WinCopies.Collections.Abstraction.Collection as AbstractionCollection
 import WinCopies.Collections.Abstraction.Mapping.Extensions as MappingExtensions
 import WinCopies.Collections.Abstraction.Source as AbstractionSource
-import WinCopies.Collections.Extensions.Collection as ExtensionsCollection
 import WinCopies.Collections.Extensions.Immutable as Immutable
 import WinCopies.Collections.Extensions.Immutable.Projection as ImmutableProjection
 import WinCopies.Collections.Extensions.View as View
+import WinCopies.Collections.Extensions.View.Reversed as ViewReversed
 import WinCopies.Collections.Util as Util
 import WinCopies.Typing.Weak as TypingWeak
 
@@ -1556,7 +1556,7 @@ class TestTheseBenchesCanFail(unittest.TestCase):
         """As until e59fc2da: the reversed views of a sorted list bisected their source and answered its
         bounds."""
 
-        reversedSortedTuple: type[object] = getattr(ExtensionsCollection, "_IReversedSortedTuple")
+        reversedSortedTuple: type[object] = getattr(ViewReversed, "_IReversedSortedTuple")
 
         def tryBisect(self: Any, item: Any, right: bool = False) -> Any: return self._GetInnerSequence().TryBisect(item, right)
         def tryBisectWithKey(self: Any, item: Any, converter: Any, right: bool = False) -> Any: return self._GetInnerSequence().TryBisectWithKey(item, converter, right)
@@ -1585,7 +1585,7 @@ class TestTheseBenchesCanFail(unittest.TestCase):
         def asImmutable(self: Any) -> Any: return self.AsReversed().AsImmutable()
 
         self.__assertFalls(TestASearchAnswersTheIndexThatGetAtReads, ("test_a_sorted_view_bisects_in_the_order_that_it_reads",),
-                           mock.patch.object(getattr(ExtensionsCollection, "_ReversedSortedTuple"), "AsImmutable", asImmutable))
+                           mock.patch.object(getattr(ViewReversed, "_ReversedSortedTuple"), "AsImmutable", asImmutable))
 
     def test_the_benches_fall_when_a_slice_by_a_negative_step_keeps_the_direction_of_its_tuple(self) -> None:
         def sliceAt(self: Any, key: slice) -> Any: return type(self)(self.AsSequence()[key], None, getattr(self, "_ImmutableSortedTuple__order"))
@@ -1711,7 +1711,7 @@ class TestTheseBenchesCanFail(unittest.TestCase):
         def setFindFirstIndex(self: Any, item: Any, predicate: Any = None) -> Any: return self._GetContainer().FindLastIndex(item, predicate)
         def setFindLastIndex(self: Any, item: Any, predicate: Any = None) -> Any: return self._GetContainer().FindFirstIndex(item, predicate)
 
-        reversedView: Any = getattr(ExtensionsCollection, "_ReversedAbstract")
+        reversedView: Any = getattr(ViewReversed, "_ReversedAbstract")
         reversedSet: Any = getattr(MappingExtensions, "_ReadOnlyOrderedSetReversedTuple")
 
         for site, patches in (("TupleAbstract", (mock.patch.object(View.TupleAbstract, "FindLastIndex", findLastIndex),)),

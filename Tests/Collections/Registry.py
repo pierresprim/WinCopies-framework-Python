@@ -3239,7 +3239,7 @@ class TestHarnessNonVacuity(unittest.TestCase):
         view that it had given. The types are private, so they are resolved by name, as the cookie
         is."""
 
-        import WinCopies.Collections.Extensions.Collection as collection
+        import WinCopies.Collections.Extensions.View.Reversed as reversedViews
 
         def keepingTheFirstView(asImmutable: Converter[Any, Any]) -> Converter[Any, Any]:
             def keep(self: Any) -> Any:
@@ -3256,7 +3256,7 @@ class TestHarnessNonVacuity(unittest.TestCase):
 
         with contextlib.ExitStack() as stack:
             for typeName in ("_ReversedTuple", "_ReversedEquatableTuple"):
-                reversedType: Any = getattr(collection, typeName)
+                reversedType: Any = getattr(reversedViews, typeName)
 
                 stack.enter_context(mock.patch.object(reversedType, "AsImmutable", keepingTheFirstView(reversedType.AsImmutable)))
 
