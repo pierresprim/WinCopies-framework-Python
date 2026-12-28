@@ -37,7 +37,7 @@ from WinCopies.Collections.Abstraction.Selection.Collection import Array as Sele
 from WinCopies.Collections.Abstraction.Selection.Enumeration import CreateCountableEnumerable
 from WinCopies.Collections.Circular import CircularList
 from WinCopies.Collections.Core import IAbstractionSetterBase, ICollection
-from WinCopies.Collections.Extensions.Collection import ReversedArrayList
+from WinCopies.Collections.Extensions.View.Reversed import ReversedArrayList
 from WinCopies.Collections.Mapping import IDictionary
 from WinCopies.Collections.ObjectModel.Collection import ObservableCollection
 from WinCopies.Collections.Util import GetDuplicateKeyError, GetDuplicateItemError, GetRepeatedItemError, GetDuplicateRangeError, GetCapacityError

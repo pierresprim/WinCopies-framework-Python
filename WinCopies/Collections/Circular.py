@@ -18,8 +18,8 @@ from WinCopies.Collections.Core import Mutability
 from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumerator
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
 from WinCopies.Collections.Extensions import Sequence, MutableSequence
-from WinCopies.Collections.Extensions.Collection import (IManagedCollectionAbstract, IManagedCollectionBase, IManagedCollection, IMutableTupleCollection,
-                                                         TupleAbstract, TupleBase, ArrayAbstractAbstract, MutableTupleBase, EquatableTupleBase,
+from WinCopies.Collections.Extensions.Collection import (IManagedCollectionAbstract, IManagedCollectionBase, IManagedCollection,
+                                                         TupleBase, ArrayAbstractAbstract, MutableTupleBase, EquatableTupleBase,
                                                          ArrayBase,
                                                          Tuple, EquatableTuple, HashableTuple,
                                                          Array, List)
@@ -28,6 +28,8 @@ from WinCopies.Collections.Extensions.Core import (ICollectionMonitors, ITuple, 
 from WinCopies.Collections.Extensions.Immutable.Projection import IImmutableProjectionProvider, IImmutableEquatableProjectionsProvider, IImmutableProjection, IImmutableEquatableProjections
 from WinCopies.Collections.Extensions.Kernel import AreTuplesEqual
 from WinCopies.Collections.Extensions.Util import GetViewString, GetTupleHash
+from WinCopies.Collections.Extensions.View import TupleAbstract
+from WinCopies.Collections.Extensions.View.Core import IReadOnlyTupleViewProvider, IReversedArrayViewProvider, IReversedListViewProvider
 from WinCopies.Collections.Linked.Singly import IReadOnlyCountableEnumerableQueue, IReadOnlyCountableEnumerableStack, ICountableEnumerableQueue, ICountableEnumerableStack
 from WinCopies.Collections.Range import GetItems, SetItems, RemoveItems
 from WinCopies.Collections.Util import ThrowIndexError
@@ -231,7 +233,7 @@ class _ICircularArray[TItem, TList](ICircularArray[TItem], GenericSpecializedCon
         return (container.SetAt if throwOnError else container.TrySetAt)(key, value)
 
 @final
-class _CircularArray[T](_CircularArrayAbstractBase[T, IRotatableArray[T]], _ICircularArray[T, IRotatableArray[T]], IMutableTupleCollection[T], IGenericSpecializedConstraintImplementation[ICircularTuple[T], IRotatableArray[T]]):
+class _CircularArray[T](_CircularArrayAbstractBase[T, IRotatableArray[T]], _ICircularArray[T, IRotatableArray[T]], IReadOnlyTupleViewProvider[T], IGenericSpecializedConstraintImplementation[ICircularTuple[T], IRotatableArray[T]]):
     def __init__(self, items: IRotatableArray[T], reversed: ICircularArray[T]|None = None) -> None:
         def createReversed() -> IArray[T]:
             if reversed is None:
@@ -246,7 +248,7 @@ class _CircularArray[T](_CircularArrayAbstractBase[T, IRotatableArray[T]], _ICir
         super().__init__(items)
 
         self.__reversed: IArray[T] = createReversed()
-        self.__readOnly: IFunction[ITuple[T]] = self._CreateReadOnlyUpdater(updateReadOnly) # type: ignore[no-redef]
+        self.__readOnly: IFunction[ITuple[T]] = self._CreateReadOnlyView(updateReadOnly) # type: ignore[no-redef]
 
     def SliceAt(self, key: slice) -> IArray[T]: return self._GetContainer().SliceAt(key)
 
@@ -257,7 +259,7 @@ class _CircularArray[T](_CircularArrayAbstractBase[T, IRotatableArray[T]], _ICir
     def AsImmutable(self) -> ITuple[T]: return self._GetContainer().AsImmutable()
     def ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable()
 @final
-class _CircularList[T](_CircularTupleAbstract[T, IRotatableList[T]], MutableSequence[T], _ICircularArray[T, IRotatableList[T]], ICircularList[T], IMutableTupleCollection[T], IGenericConstraintImplementation[ICircularList[T]]):
+class _CircularList[T](_CircularTupleAbstract[T, IRotatableList[T]], MutableSequence[T], _ICircularArray[T, IRotatableList[T]], ICircularList[T], IReadOnlyTupleViewProvider[T], IGenericConstraintImplementation[ICircularList[T]]):
     def __init__(self, items: IRotatableList[T], reversed: ICircularList[T]|None = None) -> None:
         def createViews() -> tuple[IArray[T], IList[T]]:
             if reversed is None:
@@ -275,7 +277,7 @@ class _CircularList[T](_CircularTupleAbstract[T, IRotatableList[T]], MutableSequ
         fixedSize, _reversed = createViews()
 
         self.__fixedSize: IArray[T] = fixedSize
-        self.__readOnly: IFunction[ITuple[T]] = self._CreateReadOnlyUpdater(updateReadOnly) # type: ignore[no-redef]
+        self.__readOnly: IFunction[ITuple[T]] = self._CreateReadOnlyView(updateReadOnly) # type: ignore[no-redef]
 
         self.__reversed: IList[T] = _reversed
 
@@ -631,15 +633,15 @@ class RotatableArrayBase[TItem, TList](MutableRotatableBase[TItem, TList], _Circ
     @final
     def _SetImmutableProjection(self, projection: IImmutableProjection[TItem]) -> None: self.__immutableProjection = projection
 
-class CircularArray[T](CircularArrayBase[T, IArray[T]], Array[T], IGenericSpecializedConstraintImplementation[ITuple[T], IArray[T]]):
+class CircularArray[T](CircularArrayBase[T, IArray[T]], Array[T], IReversedArrayViewProvider[T], IGenericSpecializedConstraintImplementation[ITuple[T], IArray[T]]):
     def __init__(self, items: IArray[T], start: int) -> None:
         def updateReversed(func: IFunction[IArray[T]]) -> None: self.__reversed = func
         def updateReadOnly(func: IFunction[ITuple[T]]) -> None: self.__readOnly = func
         
         super().__init__(items, start)
 
-        self.__reversed: IFunction[IArray[T]] = self._GetReversedUpdater(updateReversed) # type: ignore[no-redef]
-        self.__readOnly: IFunction[ITuple[T]] = self._CreateReadOnlyUpdater(updateReadOnly) # type: ignore[no-redef]
+        self.__reversed: IFunction[IArray[T]] = self._CreateReversedView(updateReversed) # type: ignore[no-redef]
+        self.__readOnly: IFunction[ITuple[T]] = self._CreateReadOnlyView(updateReadOnly) # type: ignore[no-redef]
 
     @final
     def __Move(self, x: int, y: int, action: Converter[IArray[T], IndexedValueAction[int]]) -> None:
@@ -661,13 +663,13 @@ class CircularArray[T](CircularArrayBase[T, IArray[T]], Array[T], IGenericSpecia
     
     @final
     def SliceAt(self, key: slice) -> IArray[T]: return self._GetContainer().SliceAt(self._GetKey(key))
-class RotatableArray[T](RotatableArrayBase[T, IArray[T]], Array[T], IGenericSpecializedConstraintImplementation[ITuple[T], IArray[T]]):
+class RotatableArray[T](RotatableArrayBase[T, IArray[T]], Array[T], IReversedArrayViewProvider[T], IGenericSpecializedConstraintImplementation[ITuple[T], IArray[T]]):
     def __init__(self, items: IArray[T], start: int) -> None:
         def updateReversed(func: IFunction[IArray[T]]) -> None: self.__reversed = func
 
         super().__init__(items, start)
 
-        self.__reversed: IFunction[IArray[T]] = self._GetReversedUpdater(updateReversed) # type: ignore[no-redef]
+        self.__reversed: IFunction[IArray[T]] = self._CreateReversedView(updateReversed) # type: ignore[no-redef]
         self.__circular: ICircularArray[T] = _CircularArray(self)
 
     @final
@@ -837,15 +839,15 @@ class _CircularListBase[T](List[T], MutableSequence[T], ICircularList[T], IImmut
     @final
     def __delitem__(self, index: int|slice) -> None: RemoveItems(self, index)
 
-class CircularList[T](CircularAbstract[T, IList[T]], _CircularListBase[T], IGenericSpecializedConstraintImplementation[ITuple[T], IList[T]]):
+class CircularList[T](CircularAbstract[T, IList[T]], _CircularListBase[T], IReversedListViewProvider[T], IGenericSpecializedConstraintImplementation[ITuple[T], IList[T]]):
     def __init__(self, items: IList[T], start: int) -> None:
         def updateReversed(func: IFunction[IList[T]]) -> None: self.__reversed = func
         def updateReadOnly(func: IFunction[ITuple[T]]) -> None: self.__readOnly = func
         
         super().__init__(items, start)
 
-        self.__reversed: IFunction[IList[T]] = self._GetReversedUpdater(updateReversed) # type: ignore[no-redef]
-        self.__readOnly: IFunction[ITuple[T]] = self._CreateReadOnlyUpdater(updateReadOnly) # type: ignore[no-redef]
+        self.__reversed: IFunction[IList[T]] = self._CreateReversedView(updateReversed) # type: ignore[no-redef]
+        self.__readOnly: IFunction[ITuple[T]] = self._CreateReadOnlyView(updateReadOnly) # type: ignore[no-redef]
 
     @final
     def _AsReversed(self) -> IList[T]: return self.__reversed.GetValue()
@@ -855,13 +857,13 @@ class CircularList[T](CircularAbstract[T, IList[T]], _CircularListBase[T], IGene
     
     @final
     def GetMutability(self) -> Mutability: return Mutability.Mutable
-class RotatableList[T](RotatableAbstract[T, IList[T]], _CircularListBase[T], IRotatableList[T], IGenericSpecializedConstraintImplementation[ITuple[T], IList[T]]):
+class RotatableList[T](RotatableAbstract[T, IList[T]], _CircularListBase[T], IRotatableList[T], IReversedListViewProvider[T], IGenericSpecializedConstraintImplementation[ITuple[T], IList[T]]):
     def __init__(self, items: IList[T], start: int) -> None:
         def updateReversed(func: IFunction[IList[T]]) -> None: self.__reversed = func
 
         super().__init__(items, start)
 
-        self.__reversed: IFunction[IList[T]] = self._GetReversedUpdater(updateReversed) # type: ignore[no-redef]
+        self.__reversed: IFunction[IList[T]] = self._CreateReversedView(updateReversed) # type: ignore[no-redef]
         self.__circular: ICircularList[T] = _CircularList(self)
 
     @final

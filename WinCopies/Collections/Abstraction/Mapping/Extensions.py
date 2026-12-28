@@ -14,7 +14,6 @@ from WinCopies.Collections.Enumeration import GetIterationContext
 from WinCopies.Collections.Enumeration.Buffering import BuildIterable
 from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumerator, CountableEnumerable
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
-from WinCopies.Collections.Extensions.Collection import MutableList, CollectionAbstract
 from WinCopies.Collections.Extensions.Core import (ICollectionMonitors,
                                                    ITuple, IEquatableTuple, IArray, IList,
                                                    SequenceAbstract,
@@ -23,6 +22,8 @@ from WinCopies.Collections.Extensions.Immutable.Projection import IImmutableEqua
 from WinCopies.Collections.Extensions.Mapping import IReadOnlyOrderedSet, IReadOnlyKeyedSet, ISet, IOrderedSet, IKeyedSet
 from WinCopies.Collections.Extensions.Monitoring.Core import IEquatableCollectionViewMonitor
 from WinCopies.Collections.Extensions.Monitoring.View.Core import EquatableCollectionViewMonitor
+from WinCopies.Collections.Extensions.View import MutableList
+from WinCopies.Collections.Extensions.View.Core import IReversedListViewProvider, IFixedSizeArrayViewProvider
 from WinCopies.Collections.Extensions.Util import GetViewString
 from WinCopies.Collections.Iteration import Select
 from WinCopies.Collections.Linked.Singly import ICountableEnumerableQueue, CreateCountableEnumerableQueue
@@ -36,7 +37,7 @@ from WinCopies.Typing.Delegate import Method, Converter, NullablePredicate, Equa
 from WinCopies.Typing.Generic import GenericConstraint, IGenericConstraintImplementation
 
 @final
-class _OrderedSetList[T: HashableProtocol](Abstract, MutableList[T], CollectionAbstract[T], IDefaultWriteOnlyIndexable[T], ICursorProvider[T]):
+class _OrderedSetList[T: HashableProtocol](Abstract, MutableList[T], IDefaultWriteOnlyIndexable[T], ICursorProvider[T], IReversedListViewProvider[T], IFixedSizeArrayViewProvider[T]):
     def __init__(self, items: IOrderedSet[T], l: IList[T], s: ISet[T], innerSet: set[T]) -> None:
         def updateReversed(func: IFunction[IList[T]]) -> None: self.__reversed = func
         def updateFixedSize(func: IFunction[IArray[T]]) -> None: self.__fixedSize = func
@@ -49,8 +50,8 @@ class _OrderedSetList[T: HashableProtocol](Abstract, MutableList[T], CollectionA
         self.__set: ISet[T] = s
         self.__innerSet: set[T] = innerSet
 
-        self.__reversed: IFunction[IList[T]] = self._GetReversedUpdater(updateReversed) # type: ignore[no-redef]
-        self.__fixedSize: IFunction[IArray[T]] = self._GetFixedSizeUpdater(updateFixedSize) # type: ignore[no-redef]
+        self.__reversed: IFunction[IList[T]] = self._CreateReversedView(updateReversed) # type: ignore[no-redef]
+        self.__fixedSize: IFunction[IArray[T]] = self._CreateFixedSizeView(updateFixedSize) # type: ignore[no-redef]
         self.__cursorProvider: IFunction[ILinkedCursorProvider[T]] = self._CreateCursorProvider(updateCursorProvider) # type: ignore[no-redef]
 
     def _GetCursorProvider(self) -> IFunction[ILinkedCursorProvider[T]]: return self.__cursorProvider

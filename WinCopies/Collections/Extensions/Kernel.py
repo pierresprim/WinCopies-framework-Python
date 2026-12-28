@@ -4,9 +4,10 @@ from abc import abstractmethod
 from collections.abc import Sequence
 from typing import overload, final, SupportsIndex
 
-from WinCopies import IInterface, IStringable
+from WinCopies import IInterface, IStringable, Abstract
 
-from WinCopies.Collections.Core import (IEquatableTuple as IEquatableTupleBase, IHashableTuple as IHashableTupleBase,
+from WinCopies.Collections.Core import (IGetter, ISetter,
+                                        IEquatableTuple as IEquatableTupleBase, IHashableTuple as IHashableTupleBase,
                                         IArray as IArrayAbstract,
                                         IListBase as IListAbstractBase,
                                         ISortedTuple as ISortedTupleBase, ISortedList as ISortedListBase)
@@ -17,6 +18,7 @@ from WinCopies.Collections.Enumeration.Resumable import IResumableCountableEnume
 from WinCopies.Collections.Extensions import ISequence, IMutableSequence, ReadOnlySequence
 from WinCopies.Collections.Loop import AreEquals
 
+from WinCopies.Typing import INullable, GetNullable, GetNullValue
 from WinCopies.Typing.Comparison import EquatableProtocol, HashableProtocol
 from WinCopies.Typing.Object import IItem
 from WinCopies.Typing.Protocols import SupportsEqualityAndRichComparison
@@ -242,3 +244,38 @@ class SequenceAbstract[T](ReadOnlySequence[T]):
     
     @final
     def __getitem__(self, index: SupportsIndex|slice) -> T|Sequence[T]: return self._GetItem(index)
+
+class GetterBase[TKey, TValue](Abstract, IGetter[TKey, TValue]):
+    def __init__(self) -> None: super().__init__()
+    
+    @abstractmethod
+    def _GetAt(self, key: TKey) -> TValue:
+        ...
+    
+    @final
+    def TryGetValue(self, key: TKey) -> INullable[TValue]: return GetNullable(self._GetAt(key)) if self.ContainsKey(key) else GetNullValue()
+class SetterBase[TKey, TValue](Abstract, ISetter[TKey, TValue]):
+    def __init__(self) -> None: super().__init__()
+    
+    # The hook answers whether the write happened, which only it can know: a container may
+    # hold an invariant over its content that this value would break at this position, and
+    # the unicity of an ordered set is one. Declared -> None, it could not say so, and the
+    # refusal was lost here -- TrySetAt reporting that the key exists, and SetAt, whose whole
+    # contract is to write or raise, doing neither.
+    @abstractmethod
+    def _SetAt(self, key: TKey, value: TValue, throwOnError: bool) -> bool:
+        ...
+    
+    # The two refusals compose, and each belongs to the one that knows it: the key to this
+    # layer, the value to the container. The short circuit also keeps the hook from ever
+    # being called on an absent key.
+    @final
+    def _TrySetAt(self, key: TKey, value: TValue, throwOnError: bool) -> bool|None:
+        if self.ContainsKey(key): return self._SetAt(key, value, throwOnError)
+
+        if throwOnError: self._ThrowKeyNotFoundError(key)
+        
+        return None
+
+class KeyableBase[TKey, TValue](GetterBase[TKey, TValue], SetterBase[TKey, TValue]):
+    def __init__(self) -> None: super().__init__()

@@ -11,9 +11,10 @@ from WinCopies.Collections.Core.Buffering.Collection import IReadOnlyCursorProvi
 from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumerator
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
 from WinCopies.Collections.Extensions import MutableSequence
-from WinCopies.Collections.Extensions.Collection import KeyableBase, CollectionAbstract
 from WinCopies.Collections.Extensions.Core import ICollectionMonitors, ITuple, IArray, IList, SequenceAbstract, ImmutableTuple
+from WinCopies.Collections.Extensions.Kernel import KeyableBase
 from WinCopies.Collections.Extensions.Util import GetViewString
+from WinCopies.Collections.Extensions.View.Core import IReversedListViewProvider
 from WinCopies.Collections.Generation import IRemovable
 from WinCopies.Collections.Range import SetItems, RemoveItems
 from WinCopies.Collections.Util import GetSequenceIndex
@@ -486,7 +487,7 @@ class _FixedSizeObservableCollectionUpdater[T](ValueFunctionUpdater[IFixedSizeOb
     
     def _GetValue(self) -> IFixedSizeObservableCollection[T]: return _FixedSizeObservableCollection(self.__items)
 
-class ObservableCollection[T](Collection[T], CollectionAbstract[T], IObservableCollection[T]):
+class ObservableCollection[T](Collection[T], IObservableCollection[T], IReversedListViewProvider[T]):
     def __init__(self, items: IList[T]) -> None:
         def updateReadOnly(func: IFunction[IReadOnlyObservableCollection[T]]) -> None: self.__readOnly = func
         def updateFixedSize(func: IFunction[IFixedSizeObservableCollection[T]]) -> None: self.__fixedSize = func
@@ -504,7 +505,7 @@ class ObservableCollection[T](Collection[T], CollectionAbstract[T], IObservableC
         self.__readOnly: IFunction[IReadOnlyObservableCollection[T]] = _ReadOnlyObservableCollectionUpdater(self, updateReadOnly) #type: ignore[no-redef]
         self.__fixedSize: IFunction[IFixedSizeObservableCollection[T]] = _FixedSizeObservableCollectionUpdater(self, updateFixedSize) #type: ignore[no-redef]
         
-        self.__reversed: IFunction[IList[T]] = self._GetReversedUpdater(updateReversed) #type: ignore[no-redef]
+        self.__reversed: IFunction[IList[T]] = self._CreateReversedView(updateReversed) #type: ignore[no-redef]
     
     @final
     def GetEventManager(self) -> IObservableCollectionEvents[T]: return self.__eventManager

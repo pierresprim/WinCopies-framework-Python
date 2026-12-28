@@ -26,6 +26,7 @@ import WinCopies.Collections.Abstraction.Source as AbstractionSource
 import WinCopies.Collections.Extensions.Collection as ExtensionsCollection
 import WinCopies.Collections.Extensions.Immutable as Immutable
 import WinCopies.Collections.Extensions.Immutable.Projection as ImmutableProjection
+import WinCopies.Collections.Extensions.View as View
 import WinCopies.Collections.Util as Util
 import WinCopies.Typing.Weak as TypingWeak
 
@@ -36,10 +37,10 @@ from WinCopies.Collections.Abstraction.Selection.Collection import Tuple as Sele
 from WinCopies.Collections.Core import Mutability
 from WinCopies.Collections.Circular import (CircularList, CircularTuple, CircularEquatableTuple, CircularHashableTuple, CircularArray,
                                             RotatableList, RotatableTuple, RotatableEquatableTuple, RotatableArray)
-from WinCopies.Collections.Extensions.Collection import _ReversedTuple, _ReversedEquatableTuple, _ReversedSortedTuple #pyright: ignore[reportPrivateUsage]
 from WinCopies.Collections.Extensions.Core import (ITuple, IList, ISortedTuple,
                                                    _ImmutableTuple, _ImmutableEquatableTuple, _ImmutableSortedTuple, #pyright: ignore[reportPrivateUsage]
                                                    ImmutableTuple, CreateImmutableTuple, CreateImmutableEquatableTuple)
+from WinCopies.Collections.Extensions.View.Reversed import _ReversedTuple, _ReversedEquatableTuple, _ReversedSortedTuple #pyright: ignore[reportPrivateUsage]
 from WinCopies.Collections.Iteration import Select
 from WinCopies.Collections.ObjectModel.Collection import ObservableCollection
 from WinCopies.Collections.Range import SetValues
@@ -1713,7 +1714,7 @@ class TestTheseBenchesCanFail(unittest.TestCase):
         reversedView: Any = getattr(ExtensionsCollection, "_ReversedAbstract")
         reversedSet: Any = getattr(MappingExtensions, "_ReadOnlyOrderedSetReversedTuple")
 
-        for site, patches in (("TupleAbstract", (mock.patch.object(ExtensionsCollection.TupleAbstract, "FindLastIndex", findLastIndex),)),
+        for site, patches in (("TupleAbstract", (mock.patch.object(View.TupleAbstract, "FindLastIndex", findLastIndex),)),
                               ("SortedList", (mock.patch.object(SortedList, "FindLastIndex", sortedFindLastIndex),)),
                               ("the reversed views", (mock.patch.object(reversedView, "FindFirstIndex", reversedFindFirstIndex), mock.patch.object(reversedView, "FindLastIndex", reversedFindLastIndex))),
                               ("the reversed view of the ordered set", (mock.patch.object(reversedSet, "FindFirstIndex", setFindFirstIndex), mock.patch.object(reversedSet, "FindLastIndex", setFindLastIndex)))):

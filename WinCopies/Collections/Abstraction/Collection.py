@@ -13,7 +13,7 @@ from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumer
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
 from WinCopies.Collections.Extensions import IDefaultMutableSequence, ICollection, Sequence, MutableSequence
 from WinCopies.Collections.Extensions.Collection import (IManagedCollection,
-                                                         TupleAbstractBase as _TupleAbstractBase, TupleAbstract as _TupleAbstract, TupleBase as _TupleBase,
+                                                         TupleBase as _TupleBase,
                                                          Tuple as _Tuple, EquatableTuple as _EquatableTuple, HashableTuple as _HashableTuple,
                                                          ArrayAbstractBase as _ArrayAbstractBase, ArrayAbstract as _ArrayAbstract, ArrayBase as _ArrayBase, ArrayAbstractAbstract as _ArrayAbstractAbstract,
                                                          Array as _Array, ArrayCollection as _ArrayCollectionBase,
@@ -26,6 +26,8 @@ from WinCopies.Collections.Extensions.Core import (ITuple, IEquatableTuple, IHas
 from WinCopies.Collections.Extensions.Immutable.Projection import IImmutableProjectionProvider, IImmutableEquatableProjectionProvider, IImmutableSortedProjectionsProvider, IImmutableProjection, IImmutableEquatableProjection, IImmutableSortedProjections
 from WinCopies.Collections.Extensions.Kernel import AreTuplesEqual
 from WinCopies.Collections.Extensions.Util import CountIterable, GetTupleString
+from WinCopies.Collections.Extensions.View import TupleAbstractBase as _TupleAbstractBase, TupleAbstract as _TupleAbstract
+from WinCopies.Collections.Extensions.View.Core import IReversedArrayViewProvider, IReversedListViewProvider
 from WinCopies.Collections.Loop import AreEquals
 from WinCopies.Collections.Registry import IObjectMonitor
 from WinCopies.Collections.Registry.Collection import IViewProvider
@@ -325,15 +327,15 @@ class ArrayBaseAbstract[TItem, TSequence, TCollection](ArrayAbstractAbstract[TIt
 class ArrayAbstract[TItem, TSequence](ArrayBaseAbstract[TItem, TSequence, IArray[TItem]]):
     def __init__(self) -> None: super().__init__()
 
-class ArrayBase[TItem, TSequence](MutableTupleBase[TItem, TSequence], ArrayAbstract[TItem, TSequence], _ArrayBase[TItem, IArray[TItem]], GenericSpecializedConstraint[TSequence, _Sequence[TItem], _MutableSequence[TItem]]):
+class ArrayBase[TItem, TSequence](MutableTupleBase[TItem, TSequence], ArrayAbstract[TItem, TSequence], _ArrayBase[TItem, IArray[TItem]], IReversedArrayViewProvider[TItem], GenericSpecializedConstraint[TSequence, _Sequence[TItem], _MutableSequence[TItem]]):
     def __init__(self, items: MutableIterableCollectionSource[TItem]) -> None:
         def updateReversed(func: IFunction[IArray[TItem]]) -> None: self.__reversed = func
         def updateReadOnly(func: IFunction[ITuple[TItem]]) -> None: self.__readOnly = func
         
         super().__init__(items)
 
-        self.__reversed: IFunction[IArray[TItem]] = self._GetReversedUpdater(updateReversed) # type: ignore[no-redef]
-        self.__readOnly: IFunction[ITuple[TItem]] = self._CreateReadOnlyUpdater(updateReadOnly) # type: ignore[no-redef]
+        self.__reversed: IFunction[IArray[TItem]] = self._CreateReversedView(updateReversed) # type: ignore[no-redef]
+        self.__readOnly: IFunction[ITuple[TItem]] = self._CreateReadOnlyView(updateReadOnly) # type: ignore[no-redef]
 
     @final
     def _AsReversed(self) -> IArray[TItem]: return self.__reversed.GetValue()
@@ -432,7 +434,11 @@ class ListAbstractBase[TItem, TCollection](ArrayAbstractAbstract[TItem, _Mutable
         super().__init__()
 
         self.__items: MutableIterableCollectionSource[TItem] = _GetListSource(items)
-        self.__reversed: IFunction[TCollection] = self._GetReversedUpdater(updateReversed) # type: ignore[no-redef]
+        self.__reversed: IFunction[TCollection] = self._CreateReversedUpdater(updateReversed) # type: ignore[no-redef]
+
+    @abstractmethod
+    def _CreateReversedUpdater(self, updater: Method[IFunction[TCollection]]) -> IFunction[TCollection]:
+        ...
 
     @final
     def _GetSource(self) -> MutableIterableCollectionSource[TItem]:
@@ -477,16 +483,19 @@ class ListAbstract[T](ListAbstractBase[T, IList[T]]):
     
     @final
     def TryGetSourceMutability(self) -> Mutability|None: return self._GetSource().GetMutability()
-class ListBase[T](ListAbstract[T], ArrayBaseAbstract[T, _MutableSequence[T], IList[T]], MutableSequence[T], _List[T], IDefaultMutableSequence[T]):
+class ListBase[T](ListAbstract[T], ArrayBaseAbstract[T, _MutableSequence[T], IList[T]], MutableSequence[T], _List[T], IReversedListViewProvider[T], IDefaultMutableSequence[T]):
     def __init__(self, items: _MutableSequence[T]|Iterable[T]|None) -> None:
         def updateReadOnly(func: IFunction[ITuple[T]]) -> None: self.__readOnly = func
         
         super().__init__(items)
 
-        self.__readOnly: IFunction[ITuple[T]] = self._CreateReadOnlyUpdater(updateReadOnly) # type: ignore[no-redef]
+        self.__readOnly: IFunction[ITuple[T]] = self._CreateReadOnlyView(updateReadOnly) # type: ignore[no-redef]
 
         # The registry of a collection of the framework read here holds the registries of this object weakly, so that its writes reach them, and that they leave it once this object is dropped. A Python sequence escapes the framework.
         self._GetSource().TryRegisterMonitor(self._GetCollectionRegistries())
+
+    @final
+    def _CreateReversedUpdater(self, updater: Method[IFunction[IList[T]]]) -> IFunction[IList[T]]: return self._CreateReversedView(updater)
     
     @final
     def _GetCollectionMonitors(self) -> IObjectMonitor: return self._GetCollectionRegistries()
@@ -729,7 +738,7 @@ class _ArrayCollectionValueIterable[T](Abstract, Iterable[T]):
 
 def _CreateArray[TItem, TStruct](items: Iterable[TItem], selector: Converter[TItem, TStruct]) -> IArray[TStruct]: return CreateArray(Select(items, selector))
 
-class _ArrayCollection[T](Sequence[T], _ArrayCollectionBase[T], IArray[T], _IStringableTuple[T], IManagedCollection[T], IImmutableProjectionProvider[T]):
+class _ArrayCollection[T](Sequence[T], _ArrayCollectionBase[T], IReversedArrayViewProvider[T], _IStringableTuple[T], IManagedCollection[T], IImmutableProjectionProvider[T]):
     def __init__(self, array: IArray[IStruct[T]]) -> None:
         def updateReversed(func: IFunction[IArray[T]]) -> None: self.__reversed = func
         def updateReadOnly(func: IFunction[ITuple[T]]) -> None: self.__readOnly = func
@@ -740,8 +749,8 @@ class _ArrayCollection[T](Sequence[T], _ArrayCollectionBase[T], IArray[T], _IStr
 
         self.__array: IArray[IStruct[T]] = array
 
-        self.__reversed: IFunction[IArray[T]] = self._GetReversedUpdater(updateReversed) # type: ignore[no-redef]
-        self.__readOnly: IFunction[ITuple[T]] = self._CreateReadOnlyUpdater(updateReadOnly) # type: ignore[no-redef]
+        self.__reversed: IFunction[IArray[T]] = self._CreateReversedView(updateReversed) # type: ignore[no-redef]
+        self.__readOnly: IFunction[ITuple[T]] = self._CreateReadOnlyView(updateReadOnly) # type: ignore[no-redef]
 
         self.__cursorProvider: IFunction[IReadOnlyLinkedCursorProvider[T]] = self._CreateCursorProvider(updateCursorProvider) # type: ignore[no-redef]
 
@@ -854,6 +863,9 @@ class SortedList[T: SupportsEqualityAndRichComparison](ListAbstractBase[T, ISort
 
         # Created once needed, so that building a tuple builds nothing more.
         self.__immutableProjection: IImmutableSortedProjections[T]|None = None
+
+    @final
+    def _CreateReversedUpdater(self, updater: Method[IFunction[ISortedList[T]]]) -> IFunction[ISortedList[T]]: return self._CreateReversedView(updater)
 
     @final
     def _GetImmutableSortedTupleProvider(self) -> Function[ImmutableSortedTuple[T]]: return self._CreateImmutableSortedTuple
