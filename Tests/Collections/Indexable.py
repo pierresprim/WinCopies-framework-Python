@@ -38,9 +38,10 @@ from WinCopies.Collections.Core import Mutability
 from WinCopies.Collections.Circular import (CircularList, CircularTuple, CircularEquatableTuple, CircularHashableTuple, CircularArray,
                                             RotatableList, RotatableTuple, RotatableEquatableTuple, RotatableArray)
 from WinCopies.Collections.Extensions.Core import (ITuple, IList, ISortedTuple,
-                                                   _ImmutableTuple, _ImmutableEquatableTuple, _ImmutableSortedTuple, _ReversedImmutableTuple, _ReversedImmutableEquatableTuple, _ReversedImmutableSortedTuple, #pyright: ignore[reportPrivateUsage]
+                                                   _ImmutableTuple, _ImmutableEquatableTuple, _ImmutableSortedTuple, _BuiltTuple, _BuiltEquatableTuple, _ReversedImmutableTuple, _ReversedImmutableEquatableTuple, _ReversedImmutableSortedTuple, #pyright: ignore[reportPrivateUsage]
                                                    ImmutableTuple, CreateImmutableTuple, CreateImmutableEquatableTuple)
 from WinCopies.Collections.Extensions.Immutable.Reversed import ReversedImmutableTuple
+from WinCopies.Collections.Extensions.Kernel import AreTuplesEqual
 from WinCopies.Collections.Extensions.Reversed import IReversedSortedTuple
 from WinCopies.Collections.Extensions.View.Reversed import _ReversedTuple, _ReversedEquatableTuple, _ReversedSortedTuple #pyright: ignore[reportPrivateUsage]
 from WinCopies.Collections.Iteration import Select
@@ -409,9 +410,12 @@ def _sorted(items: ReadOnlyArray[int]) -> ISortedTuple[int]:
 def _immutableTuples() -> Iterator[_Immutable]:
     """Every immutable tuple at hand, with the items that it reads and, for a sorted one, whether they
     descend: each type built on its items, and as the reversed form of a tuple built on them backwards.
-    The reversed form of a sorted tuple descends."""
+    The built tuples hold a list. The reversed form of a sorted tuple descends."""
 
-    for name, create in (("ImmutableTuple", CreateImmutableTuple), ("ImmutableEquatableTuple", CreateImmutableEquatableTuple)):
+    def build(kind: Converter[Sequence[int], Any]) -> Converter[ReadOnlyArray[int], Any]: return lambda items: kind(CreatePyList(items))
+
+    for name, create in (("ImmutableTuple", CreateImmutableTuple), ("ImmutableEquatableTuple", CreateImmutableEquatableTuple),
+                         ("BuiltTuple", build(_BuiltTuple)), ("BuiltEquatableTuple", build(_BuiltEquatableTuple))):
         for items in _TUPLE_CONTENTS:
             yield (f"{name}{items}", create(items), items, None)
             yield (f"{name}{items[::-1]}.AsReversed()", create(items[::-1]).AsReversed(), items, None)
@@ -436,11 +440,18 @@ def _kind(items: object) -> type[object]:
     return type(items)
 
 _REVERSED: dict[type[object], type[object]] = {_ReversedImmutableTuple: _ImmutableTuple, _ReversedImmutableEquatableTuple: _ImmutableEquatableTuple, _ReversedImmutableSortedTuple: _ImmutableSortedTuple}
+_BUILT: dict[type[object], type[object]] = {_BuiltTuple: _ImmutableTuple, _BuiltEquatableTuple: _ImmutableEquatableTuple}
 
 def _family(items: object) -> type[object]:
-    """The type of an immutable tuple, or, for a reversed view, that of the tuple that it reads."""
+    """The type of an immutable tuple that holds a Python tuple, for each of the types that share its kind: the
+    built tuple, which holds a list, and the reversed view."""
 
-    return _REVERSED.get(type(items), type(items))
+    return (_REVERSED|_BUILT).get(_kind(items), _kind(items))
+
+def _container(items: Any) -> Any:
+    """The container that an immutable tuple holds, or, for a reversed view, that of the tuple that it reads."""
+
+    return (items.AsReversed() if _kind(items) in _REVERSED else items)._GetItems()
 
 def _equal(x: int, y: int) -> bool:
     return x == y
@@ -523,7 +534,8 @@ class TestAnImmutableTupleReadsLikeAPythonTuple(unittest.TestCase):
 
     def test_iterating_an_immutable_tuple_iterates_its_python_tuple(self) -> None:
         """Nothing can change an immutable tuple during a loop, so that Python iterates its items directly, and
-        not through the enumerator of the framework, which TryGetEnumerator still gives. A reversed view
+        not through the enumerator of the framework, which TryGetEnumerator still gives. So does a built tuple
+        with its list. A reversed view
         copies nothing: Python iterates the items of its source, from the last one. Each iteration starts
         afresh."""
 
@@ -531,7 +543,7 @@ class TestAnImmutableTupleReadsLikeAPythonTuple(unittest.TestCase):
             with self.subTest(carrier = name):
                 first: Iterator[int] = iter(items)
 
-                self.assertIs(_kind(first), _kind(reversed(expected) if _kind(items) in _REVERSED else iter(expected)))
+                self.assertIs(_kind(first), _kind(reversed(_container(items)) if _kind(items) in _REVERSED else iter(_container(items))))
                 self.assertIsNot(iter(items), first)
 
                 self.assertEqual(CreatePyTuple(first), expected)
@@ -586,6 +598,8 @@ class TestAnImmutableTupleReadsLikeAPythonTuple(unittest.TestCase):
             if _family(items) is not _ImmutableEquatableTuple: continue
 
             for label, other, equal in (("ImmutableEquatableTuple", CreateImmutableEquatableTuple(expected), True),
+                                 ("BuiltEquatableTuple", _BuiltEquatableTuple(CreatePyList(expected)), True),
+                                 ("BuiltEquatableTuple, one item more", _BuiltEquatableTuple(CreatePyList(expected + (9,))), False),
                                  ("EquatableTuple", CreateEquatableTuple(expected), True),
                                  ("the reversed form of the items backwards", CreateImmutableEquatableTuple(expected[::-1]).AsReversed(), True),
                                  ("the items backwards", CreateImmutableEquatableTuple(expected[::-1]), expected == expected[::-1]),
@@ -594,6 +608,23 @@ class TestAnImmutableTupleReadsLikeAPythonTuple(unittest.TestCase):
                 with self.subTest(carrier = name, other = label):
                     self.assertEqual(items.Equals(other), equal)
                     self.assertEqual(other.Equals(items), equal)
+
+    def test_a_built_tuple_shares_its_list_without_exposing_it(self) -> None:
+        """A built tuple holds the list that it receives, and copies nothing: its reversed form and its plain form
+        read the same list. Nothing that it gives as a Python object is that list, whose holder could change
+        the tuple. Its slices are tuples of the other family, which hold a Python tuple."""
+
+        for kind in _BUILT:
+            with self.subTest(carrier = kind.__name__):
+                items: list[int] = [0, 1, 2]
+                built: Any = cast(Converter[list[int], Any], kind)(items)
+
+                for form in (built, built.AsReversed(), built.ToImmutable(), built.AsReversed().ToImmutable()): self.assertIs(_container(form), items)
+                for method in ("AsSequence", "AsCollection", "AsIterable", "AsSized", "AsContainer"): self.assertIs(getattr(built, method)(), built, method)
+
+                for key in _KEYS:
+                    self.assertIs(_kind(built[key]), tuple, _format(key))
+                    self.assertIs(_kind(built.SliceAt(key)), _BUILT[kind], _format(key))
 
     def test_an_immutable_tuple_is_its_own_immutable_form(self) -> None:
         """An immutable tuple is its own read-only and immutable views. An equatable or a sorted one is
@@ -1053,10 +1084,13 @@ class TestToImmutableCopiesWhatTheCollectionReads(unittest.TestCase):
         them, and a tuple that read one was untracked and copied it at each call, which no bench told."""
 
         equatable: Any = CreateImmutableEquatableTuple((0, 1, 2))
+        built: Any = _BuiltEquatableTuple([0, 1, 2])
 
         self.assertIs(GetEquatableTuple(equatable), equatable)
+        self.assertIs(GetEquatableTuple(built), built)
 
-        for name, immutable in (("ImmutableTuple", CreateImmutableTuple((0, 1, 2))), ("ImmutableEquatableTuple", equatable), ("ImmutableSortedTuple", _sorted((0, 1, 2)))):
+        for name, immutable in (("ImmutableTuple", CreateImmutableTuple((0, 1, 2))), ("ImmutableEquatableTuple", equatable), ("ImmutableSortedTuple", _sorted((0, 1, 2))),
+                                ("BuiltTuple", _BuiltTuple([0, 1, 2])), ("BuiltEquatableTuple", built)):
             with self.subTest(carrier = name):
                 items: Any = immutable
 
@@ -1532,6 +1566,29 @@ class TestTheseBenchesCanFail(unittest.TestCase):
                            *(mock.patch.object(view, "ToImmutable", answersItsSource("ToImmutable")) for view in views[1:]),
                            mock.patch.object(_ReversedImmutableEquatableTuple, "Equals", answersItsSource("Equals")),
                            mock.patch.object(_ReversedImmutableSortedTuple, "TryBisect", answersItsSource("TryBisect")))
+
+    def test_the_benches_fall_when_the_equality_compares_the_containers(self) -> None:
+        """As before the built tuples, when each immutable tuple held a Python tuple: a list never equals a tuple."""
+
+        def equals(self: Any, item: Any) -> bool: return self._GetItems() == _container(item) if _kind(item) in (_ImmutableEquatableTuple, _BuiltEquatableTuple) else AreTuplesEqual(self, item)
+
+        self.__assertFalls(TestAnImmutableTupleReadsLikeAPythonTuple, ("test_an_equatable_tuple_equals_the_same_items_in_the_same_order",), mock.patch.object(Immutable.ImmutableEquatableTupleCollection, "Equals", equals))
+
+    def test_the_bench_of_the_built_tuples_falls_when_they_expose_or_copy_their_list(self) -> None:
+        """A built tuple that gives its list, as an immutable tuple gives its Python tuple, a slice that Python takes in
+        the list, which is a list, and a constructor that copies."""
+
+        construct: GenericMethod = getattr(Immutable.ImmutableTupleBase, "__init__")
+
+        def exposing(self: Any) -> Any: return self._GetItems()
+        def slicing(self: Any, index: Any) -> Any: return self._GetItems()[index]
+        def copying(self: Any, items: Any) -> None: construct(self, CreatePyTuple(items))
+
+        defects: Sequence[tuple[str, GenericFunction[Any]]] = (("AsSequence", exposing), ("_GetItem", slicing), ("__init__", copying))
+
+        for name, rebuilt in defects:
+            with self.subTest(member = name):
+                self.__assertFalls(TestAnImmutableTupleReadsLikeAPythonTuple, ("test_a_built_tuple_shares_its_list_without_exposing_it",), mock.patch.object(Immutable.ImmutableTupleBase, name, rebuilt))
 
     def test_the_iteration_bench_falls_when_an_immutable_tuple_is_iterated_by_an_enumerator(self) -> None:
         """As at 10d0c5f1."""
