@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from collections.abc import Iterable, Iterator, Sequence as _Sequence
+from operator import index as _index
 from typing import final, cast, SupportsIndex
 
 from WinCopies.Collections.Core import Mutability
@@ -84,7 +85,7 @@ class ImmutableTupleBase[TItem, TCollection](ImmutableTupleAbstract[TItem]):
         return self.__items
 
     @final
-    def _GetItem(self, index: SupportsIndex|slice) -> TItem|_Sequence[TItem]: return CreateTuple(self._GetItems()[index]) if isinstance(index, slice) else self._GetItems()[int(index)]
+    def _GetItem(self, index: SupportsIndex|slice) -> TItem|_Sequence[TItem]: return CreateTuple(self._GetItems()[index]) if isinstance(index, slice) else self._GetItems()[_index(index)]
 
     @final
     def IsTracked(self) -> bool: return True

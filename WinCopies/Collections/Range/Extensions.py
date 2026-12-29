@@ -157,4 +157,4 @@ def SetOrderedItems[T: HashableProtocol](lst: IList[T], s: set[T], index: slice,
     ...
 
 def SetOrderedItems[T: HashableProtocol](lst: IListBase[T], s: set[T], index: SupportsIndex|slice, value: T|Iterable[T]) -> None:
-    SetOrderedValue(lst, s, GetSequenceIndex(index, lst.GetCount()), cast(T, value)) if isinstance(index, SupportsIndex) else SetOrderedValues(cast(IList[T], lst), s, index, cast(Iterable[T], value))
+    SetOrderedValues(cast(IList[T], lst), s, index, cast(Iterable[T], value)) if isinstance(index, slice) else SetOrderedValue(lst, s, GetSequenceIndex(index, lst.GetCount()), cast(T, value))

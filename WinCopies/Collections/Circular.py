@@ -10,6 +10,7 @@ Remarks:
 """
 from abc import abstractmethod
 from collections.abc import Iterable, Sequence as SequenceBase, MutableSequence as MutableSequenceBase
+from operator import index as _index
 from typing import Self, final, overload, SupportsIndex
 
 from WinCopies import IInterface, IStringable, Abstract, IsTrue
@@ -749,7 +750,7 @@ class _CircularListBase[T](List[T], MutableSequence[T], ICircularList[T], IImmut
     
     @final
     def _GetIndexOrKey(self, index: SupportsIndex|slice) -> SupportsIndex|slice:
-        return self.GetCircularIndex(int(index)) if isinstance(index, SupportsIndex) else self._GetKey(index)
+        return self._GetKey(index) if isinstance(index, slice) else self.GetCircularIndex(_index(index))
 
     @final
     def _Move(self, x: int, y: int) -> None: self.__Move(x, y, lambda l: l.Move)

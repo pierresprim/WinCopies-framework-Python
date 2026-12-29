@@ -1,4 +1,5 @@
 from collections.abc import Iterable, Sequence, MutableSequence, MutableSet
+from operator import index as _index
 from typing import overload, Callable, NoReturn, SupportsIndex
 
 from WinCopies import Not
@@ -162,7 +163,7 @@ def GetSequenceIndex(index: SupportsIndex, length: int) -> int:
     way; the framework's own methods take a position as it is, and count from the end only when
     asked to, through ReverseIndex.
     """
-    result: int = int(index)
+    result: int = _index(index)
 
     if result < 0: result += length
 
@@ -174,7 +175,7 @@ def GetSequenceInsertionIndex(index: SupportsIndex, length: int) -> int:
     Resolves the index of an insertion the way list.insert does: a negative one counts from the
     end, and one outside the sequence is brought back to its nearest end.
     """
-    return min(max(index + length, 0) if (index := int(index)) < 0 else index, length)
+    return min(max(index + length, 0) if (index := _index(index)) < 0 else index, length)
 
 def ReverseRangeStartIndex(index: int, count: int, totalLength: int) -> int:
     return GetIndex(ReverseIndex(index, totalLength), totalLength, -(count - 1))[0]

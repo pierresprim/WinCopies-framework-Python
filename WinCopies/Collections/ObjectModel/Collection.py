@@ -39,7 +39,7 @@ class CollectionAbstractor[T](MutableSequence[T], KeyableBase[int, T], IList[T])
     def __getitem__(self, index: SupportsIndex|slice) -> T|MutableSequenceBase[T]: ...
     
     @final
-    def __getitem__(self, index: SupportsIndex|slice) -> T|MutableSequenceBase[T]: return self.GetAt(GetSequenceIndex(index, self.GetCount())) if isinstance(index, SupportsIndex) else self.SliceAt(index).AsMutableSequence()
+    def __getitem__(self, index: SupportsIndex|slice) -> T|MutableSequenceBase[T]: return self.SliceAt(index).AsMutableSequence() if isinstance(index, slice) else self.GetAt(GetSequenceIndex(index, self.GetCount()))
 
 class CollectionBase[TItem, TList](CollectionAbstractor[TItem], ICursorProvider[TItem], GenericConstraint[TList, IList[TItem]]):
     def __init__(self, items: TList) -> None:

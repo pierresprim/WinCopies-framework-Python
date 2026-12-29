@@ -244,7 +244,7 @@ class SequenceAbstract[T](Sequence[T], _SequenceAbstract[T]):
     def __init__(self) -> None: super().__init__()
 
     @final
-    def _GetItem(self, index: SupportsIndex|slice) -> T|_Sequence[T]: return self.GetAt(GetSequenceIndex(index, self.GetCount())) if isinstance(index, SupportsIndex) else self.SliceAt(index).AsSequence()
+    def _GetItem(self, index: SupportsIndex|slice) -> T|_Sequence[T]: return self.SliceAt(index).AsSequence() if isinstance(index, slice) else self.GetAt(GetSequenceIndex(index, self.GetCount()))
 class MutableSequenceAbstract[T](MutableSequence[T], IList[T]):
     def __init__(self) -> None: super().__init__()
     
@@ -256,7 +256,7 @@ class MutableSequenceAbstract[T](MutableSequence[T], IList[T]):
     def __getitem__(self, index: SupportsIndex|slice) -> T|_MutableSequence[T]: ...
     
     @final
-    def __getitem__(self, index: SupportsIndex|slice) -> T|_MutableSequence[T]: return self.GetAt(GetSequenceIndex(index, self.GetCount())) if isinstance(index, SupportsIndex) else self.SliceAt(index).AsMutableSequence()
+    def __getitem__(self, index: SupportsIndex|slice) -> T|_MutableSequence[T]: return self.SliceAt(index).AsMutableSequence() if isinstance(index, slice) else self.GetAt(GetSequenceIndex(index, self.GetCount()))
 
 class IImmutableSortedTupleProvider[T: SupportsEqualityAndRichComparison](_IImmutableSortedTupleProvider[T, "ImmutableSortedTuple[T]"]):
     def __init__(self) -> None: super().__init__()

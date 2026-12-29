@@ -3,6 +3,7 @@ from __future__ import annotations
 from abc import abstractmethod
 from collections.abc import Iterable, Iterator, Sequence as _Sequence, MutableSequence as _MutableSequence
 from heapq import merge
+from operator import index as _index
 from typing import cast, overload, final, SupportsIndex, Type
 
 from WinCopies import IInterface, IStringable, Abstract
@@ -134,7 +135,7 @@ class TupleBase[TItem, TSequence](TupleAbstract[TItem, TSequence], _TupleBase[TI
     def __getitem__(self, index: SupportsIndex|slice) -> TItem|_Sequence[TItem]: ...
     
     @final
-    def __getitem__(self, index: SupportsIndex|slice) -> TItem|_Sequence[TItem]: return self._GetInnerContainer()[int(index) if isinstance(index, SupportsIndex) else index]
+    def __getitem__(self, index: SupportsIndex|slice) -> TItem|_Sequence[TItem]: return self._GetInnerContainer()[index if isinstance(index, slice) else _index(index)]
 
 class MutableTupleBase[TItem, TSequence](TupleAbstract[TItem, TSequence], _ArrayAbstractAbstract[TItem]):
     def __init__(self, items: MutableIterableCollectionSource[TItem]) -> None:
@@ -157,7 +158,7 @@ class MutableTupleBase[TItem, TSequence](TupleAbstract[TItem, TSequence], _Array
     def __getitem__(self, index: SupportsIndex|slice) -> TItem|_Sequence[TItem]: ...
     
     @final
-    def __getitem__(self, index: SupportsIndex|slice) -> TItem|_Sequence[TItem]: return self._GetInnerContainer()[int(index) if isinstance(index, SupportsIndex) else index]
+    def __getitem__(self, index: SupportsIndex|slice) -> TItem|_Sequence[TItem]: return self._GetInnerContainer()[index if isinstance(index, slice) else _index(index)]
 
 class _IEquatableTuple[T: EquatableProtocol](IEquatableTuple[T]):
     def __init__(self) -> None: super().__init__()
@@ -843,7 +844,7 @@ class _ArrayCollection[T](Sequence[T], _ArrayCollectionBase[T], IReversedArrayVi
     def __getitem__(self, index: SupportsIndex|slice) -> T|_Sequence[T]: ...
     
     @final
-    def __getitem__(self, index: SupportsIndex|slice) -> T|_Sequence[T]: return self.GetAt(GetSequenceIndex(index, self.GetCount())) if isinstance(index, SupportsIndex) else self.SliceAt(index).AsSequence()
+    def __getitem__(self, index: SupportsIndex|slice) -> T|_Sequence[T]: return self.SliceAt(index).AsSequence() if isinstance(index, slice) else self.GetAt(GetSequenceIndex(index, self.GetCount()))
 class ArrayCollection[T](_ArrayCollection[T]):
     def __init__(self, items: Iterable[T]) -> None: super().__init__(_CreateArray(items, Struct))
 
@@ -945,7 +946,7 @@ class SortedList[T: SupportsEqualityAndRichComparison](ListAbstractBase[T, ISort
     def __getitem__(self, index: SupportsIndex|slice) -> T|_Sequence[T]: ...
     
     @final
-    def __getitem__(self, index: SupportsIndex|slice) -> T|_Sequence[T]: return self._GetInnerContainer()[int(index) if isinstance(index, SupportsIndex) else index]
+    def __getitem__(self, index: SupportsIndex|slice) -> T|_Sequence[T]: return self._GetInnerContainer()[index if isinstance(index, slice) else _index(index)]
 
 type ValueArray[T] = _ArrayCollection[T]
 

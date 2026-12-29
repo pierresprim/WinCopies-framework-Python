@@ -166,7 +166,7 @@ class _OrderedSetList[T: HashableProtocol](Abstract, MutableList[T], IDefaultWri
     @overload
     def __getitem__(self, index: SupportsIndex|slice) -> T|MutableSequence[T]: ...
     
-    def __getitem__(self, index: SupportsIndex|slice) -> T|MutableSequence[T]: return self.GetAt(GetSequenceIndex(index, self.GetCount())) if isinstance(index, SupportsIndex) else self.SliceAt(index).AsMutableSequence()
+    def __getitem__(self, index: SupportsIndex|slice) -> T|MutableSequence[T]: return self.SliceAt(index).AsMutableSequence() if isinstance(index, slice) else self.GetAt(GetSequenceIndex(index, self.GetCount()))
     
     @overload
     def __setitem__(self, index: SupportsIndex, value: T) -> None: ...

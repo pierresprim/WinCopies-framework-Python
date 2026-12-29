@@ -340,7 +340,7 @@ class TupleAbstract[TIn, TOut, TSequence: IStringable](TupleCollectionAbstractBa
     def __getitem__(self, index: SupportsIndex|slice) -> TOut|SequenceBase[TOut]: ...
     
     @final
-    def __getitem__(self, index: SupportsIndex|slice) -> TOut|SequenceBase[TOut]: return self._Convert(self._GetInnerContainer().GetAt(GetSequenceIndex(index, self.GetCount()))) if isinstance(index, SupportsIndex) else self.SliceAt(index).AsSequence()
+    def __getitem__(self, index: SupportsIndex|slice) -> TOut|SequenceBase[TOut]: return self.SliceAt(index).AsSequence() if isinstance(index, slice) else self._Convert(self._GetInnerContainer().GetAt(GetSequenceIndex(index, self.GetCount())))
 class TupleBase[TIn, TOut, TSequence: IStringable](TupleAbstract[TIn, TOut, TSequence], ITupleBase[TOut]):
     def __init__(self) -> None: super().__init__()
 
@@ -700,7 +700,7 @@ class List[TIn, TOut](ArrayAbstract[TIn, TOut, IList[TIn]], CollectionBase[TOut]
     def __getitem__(self, index: SupportsIndex|slice) -> TOut|MutableSequenceBase[TOut]: ...
     
     @final
-    def __getitem__(self, index: SupportsIndex|slice) -> TOut|MutableSequenceBase[TOut]: return self._Convert(self._GetInnerContainer().GetAt(GetSequenceIndex(index, self.GetCount()))) if isinstance(index, SupportsIndex) else self.SliceAt(index).AsMutableSequence()
+    def __getitem__(self, index: SupportsIndex|slice) -> TOut|MutableSequenceBase[TOut]: return self.SliceAt(index).AsMutableSequence() if isinstance(index, slice) else self._Convert(self._GetInnerContainer().GetAt(GetSequenceIndex(index, self.GetCount())))
     
     @overload
     def __setitem__(self, index: SupportsIndex, value: TOut) -> None: ...

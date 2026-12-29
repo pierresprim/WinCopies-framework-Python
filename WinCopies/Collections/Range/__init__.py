@@ -26,7 +26,8 @@ def GetItems[T](l: IList[T], index: SupportsIndex|slice) -> T|MutableSequence[T]
 def GetItems[T](l: ITuple[T], index: SupportsIndex|slice) -> T|Sequence[T]: ...
 
 def GetItems[T](l: ITuple[T]|IList[T], index: SupportsIndex|slice) -> T|Sequence[T]|MutableSequence[T]:
-    return GetAt(l, index) if isinstance(index, SupportsIndex) else GetValues(l, index)
+    if isinstance(index, slice): return GetValues(l, index)
+    return GetAt(l, index)
 
 @overload
 def GetItemsAt[T](l: IList[T], index: SupportsIndex|slice) -> T|IList[T]: ...
@@ -34,7 +35,8 @@ def GetItemsAt[T](l: IList[T], index: SupportsIndex|slice) -> T|IList[T]: ...
 def GetItemsAt[T](l: ITuple[T], index: SupportsIndex|slice) -> T|ITuple[T]: ...
 
 def GetItemsAt[T](l: ITuple[T]|IList[T], index: SupportsIndex|slice) -> T|ITuple[T]|IList[T]:
-    return GetAt(l, index) if isinstance(index, SupportsIndex) else l.SliceAt(index)
+    if isinstance(index, slice): return l.SliceAt(index)
+    return GetAt(l, index)
 
 def __Normalize(index: int, count: int) -> int: return count + index
 
@@ -177,8 +179,7 @@ def SetValues[T](lst: IList[T], key: slice, values: Iterable[T]|ICountableEnumer
                 
                 i += s
 def SetItems[T](lst: IListBase[T], index: SupportsIndex|slice, value: T|Iterable[T]) -> None:
-    if isinstance(index, SupportsIndex): lst.SetAt(GetSequenceIndex(index, lst.GetCount()), value) # type: ignore
-    else: SetValues(lst, index, value) # type: ignore
+    SetValues(lst, index, value) if isinstance(index, slice) else lst.SetAt(GetSequenceIndex(index, lst.GetCount()), value) # type: ignore
 
 def RemoveValues[T](lst: IListBase[T], key: slice) -> None:
     s: int|None = key.step
@@ -213,5 +214,4 @@ def RemoveValues[T](lst: IListBase[T], key: slice) -> None:
         with CreateEnumerableStack(range(i, l, s)).GetIterationContext() as indices:
             for index in indices: lst.RemoveAt(index)
 def RemoveItems[T](lst: IListBase[T], index: SupportsIndex|slice) -> None:
-    if isinstance(index, SupportsIndex): lst.RemoveAt(GetSequenceIndex(index, lst.GetCount()))
-    else: RemoveValues(lst, index)
+    RemoveValues(lst, index) if isinstance(index, slice) else lst.RemoveAt(GetSequenceIndex(index, lst.GetCount()))
