@@ -52,7 +52,7 @@ from WinCopies.Delegates import Compare
 from WinCopies.String import StringifyIfNone
 from WinCopies.Typing import INullable
 from WinCopies.Typing.Collection import ReadOnlyArray
-from WinCopies.Typing.Delegate import Method, Function, IndexedValueAction, ValueFunction
+from WinCopies.Typing.Delegate import Method, Function, Converter, Selector, GenericMethod, GenericFunction, IndexedValueAction, ValueFunction
 from WinCopies.Typing.Pairing import DualNullableValueInfo
 
 _SOURCE: Sequence[int] = (0, 1, 2, 3, 4)
@@ -636,7 +636,7 @@ def _families() -> Iterator[tuple[str, Any, Method[Any]|None]]:
 
 type _Kept = tuple[str, Any, str, Function[object]|None]
 
-def _then[T](items: T, change: Callable[[T], object]) -> Function[object]: return lambda: change(items)
+def _then[T](items: T, change: Converter[T, object]) -> Function[object]: return lambda: change(items)
 
 def _keptWeakly() -> Iterator[_Kept]:
     """The collections whose immutable copies are projections, kept weakly (fa519e5e, 0a37ae3b), each with the
@@ -650,7 +650,7 @@ def _keptWeakly() -> Iterator[_Kept]:
     sized array, are handed over to the collection that holds them, which is tracked (3e121a4d); the slice of a sorted
     list by a negative step is the reversed form of a new sorted list (fa5a2318)."""
 
-    changes: ReadOnlyArray[tuple[str, Callable[[IList[int]], object]]] = (
+    changes: ReadOnlyArray[tuple[str, Converter[IList[int], object]]] = (
         ("Add", lambda items: items.Add(3)),
         ("SetAt", lambda items: items.SetAt(0, 9)),
         ("TryRemoveAt", lambda items: items.TryRemoveAt(0)),
@@ -726,12 +726,12 @@ def _keptWeakly() -> Iterator[_Kept]:
     yield ("a selection list, a write of its source", selection, "ToImmutable", _then(selectionSource, lambda items: items.Add(3)))
     yield ("a selection list, its own write", ownSelection, "ToImmutable", _then(ownSelection, lambda items: items.Add(30)))
 
-    readers: ReadOnlyArray[tuple[str, Callable[[IList[int]], Any]]] = (
+    readers: ReadOnlyArray[tuple[str, Converter[IList[int], Any]]] = (
         ("a tuple", lambda items: Tuple[int](items.AsSequence())),
         ("a circular tuple", lambda items: CircularTuple[int](items, 1)),
         ("a rotatable tuple", lambda items: RotatableTuple[int](items, 1)),
         ("a selection tuple", lambda items: SelectionTuple[int, int](items, _tenfold)))
-    equatableReaders: ReadOnlyArray[tuple[str, Callable[[IList[int]], Any]]] = (
+    equatableReaders: ReadOnlyArray[tuple[str, Converter[IList[int], Any]]] = (
         ("an equatable tuple", lambda items: EquatableTuple[int](items.AsSequence())),
         ("a circular equatable tuple", lambda items: CircularEquatableTuple[int](EquatableTuple[int](items.AsSequence()), 1)),
         ("a rotatable equatable tuple", lambda items: RotatableEquatableTuple[int](CircularEquatableTuple[int](EquatableTuple[int](items.AsSequence()), 0), 1)),
@@ -775,11 +775,11 @@ def _readersOfAnAbstractor() -> Iterator[tuple[str, Function[Any], str, list[int
     monitors do not see a write made directly to the list, with the method that returns a copy, and the list. Over a
     list of the framework, the abstractor would follow the list (D-157)."""
 
-    equatableReaders: ReadOnlyArray[tuple[str, Callable[[EquatableTuple[int]], Any]]] = (
+    equatableReaders: ReadOnlyArray[tuple[str, Converter[EquatableTuple[int], Any]]] = (
         ("a circular equatable tuple", lambda items: CircularEquatableTuple[int](items, 1)),
         ("a rotatable equatable tuple", lambda items: RotatableEquatableTuple[int](CircularEquatableTuple[int](items, 0), 1)),
         ("a selection equatable tuple", lambda items: SelectionEquatableTuple[int, int](items, _tenfold)))
-    readers: ReadOnlyArray[tuple[str, Callable[[Tuple[int]], Any]]] = (
+    readers: ReadOnlyArray[tuple[str, Converter[Tuple[int], Any]]] = (
         ("a circular tuple", lambda items: CircularTuple[int](items, 1)),
         ("a rotatable tuple", lambda items: RotatableTuple[int](items, 1)),
         ("a selection tuple", lambda items: SelectionTuple[int, int](items, _tenfold)))
@@ -822,7 +822,7 @@ def _encapsulations() -> Iterator[tuple[str, IList[int], ITuple[int]]]:
         ("a rotatable list", lambda: RotatableList[int](MakeList(2, 0, 1), 1)),
         ("a selection list", lambda: SelectionList[int, int](MakeList(0, 1, 2), converters)),
         ("an observable collection", lambda: ObservableCollection[int](MakeList(0, 1, 2))))
-    outers: ReadOnlyArray[tuple[str, Callable[[MutableSequence[int]], ITuple[int]]]] = (
+    outers: ReadOnlyArray[tuple[str, Converter[MutableSequence[int], ITuple[int]]]] = (
         ("List", lambda items: List[int](items)),
         ("CreateList", CreateList),
         ("Array", lambda items: Array[int](items)),
@@ -857,7 +857,7 @@ def _encapsulationsOfAPythonList() -> Iterator[tuple[str, Any, list[int]]]:
         return result
 
     converters: Converters[int, int] = Converters[int, int](int, int)
-    encapsulations: ReadOnlyArray[tuple[str, Callable[[list[int]], Any]]] = (
+    encapsulations: ReadOnlyArray[tuple[str, Converter[list[int], Any]]] = (
         ("List", lambda items: List[int](items)),
         ("CreateList", CreateList),
         ("Array", lambda items: Array[int](items)),
@@ -925,13 +925,13 @@ def _trackingAnswers() -> Iterator[tuple[str, Function[Any], bool, Mutability|No
         ("an immutable tuple", lambda: MakeList(0, 1, 2).ToImmutable(), (True, Mutability.ReadOnly), (True, None)),
         ("an immutable equatable tuple", lambda: CreateImmutableEquatableTuple((0, 1, 2)), (True, Mutability.ReadOnly), (True, None)),
         ("an immutable sorted tuple", lambda: _sorted((0, 1, 2)), (True, Mutability.ReadOnly), (True, None)))
-    outers: ReadOnlyArray[tuple[str, Callable[[Any], Any], bool]] = (
+    outers: ReadOnlyArray[tuple[str, Selector[Any], bool]] = (
         ("Tuple", lambda items: Tuple[int](items), True),
         ("EquatableTuple", lambda items: EquatableTuple[int](items), True),
         ("Array", lambda items: Array[int](items), False),
         ("List", lambda items: List[int](items), False))
 
-    def compose(outer: Callable[[Any], Any], inner: Function[Any]) -> Function[Any]: return lambda: outer(inner())
+    def compose(outer: Selector[Any], inner: Function[Any]) -> Function[Any]: return lambda: outer(inner())
 
     for (outerName, outer, isTuple), (innerName, inner, overTuple, overList) in product(outers, inners):
         answers: tuple[bool, Mutability|None] = overTuple if isTuple else overList
@@ -1174,7 +1174,7 @@ class TestToImmutableCopiesWhatTheCollectionReads(unittest.TestCase):
         the collection that holds such a slice is not tracked, and gives the content that it reads after a write made
         directly to the storage of the sequence."""
 
-        slicers: ReadOnlyArray[tuple[str, Callable[[_Window], Any]]] = (
+        slicers: ReadOnlyArray[tuple[str, Converter[_Window, Any]]] = (
             ("List", lambda window: List[int](window)),
             ("Array", lambda window: Array[int](window)),
             ("CreateSizedList", CreateSizedList))
@@ -1201,7 +1201,7 @@ class TestToImmutableCopiesWhatTheCollectionReads(unittest.TestCase):
             ("a list", lambda: MakeList(0, 1, 2)),
             ("an array", lambda: MakeArray(0, 1, 2)),
             ("a sorted list", lambda: CreateSortedList((0, 1, 2))))
-        readers: ReadOnlyArray[tuple[str, Callable[[ITuple[int]], ITuple[int]]]] = (
+        readers: ReadOnlyArray[tuple[str, Selector[ITuple[int]]]] = (
             ("a tuple", lambda items: Tuple[int](items.AsSequence())),
             ("an equatable tuple", lambda items: EquatableTuple[int](items.AsSequence())))
 
@@ -1229,7 +1229,7 @@ class TestToImmutableCopiesWhatTheCollectionReads(unittest.TestCase):
             ("the reversed form of a list", lambda: MakeList(2, 1, 0).AsReversed()),
             ("a circular list", lambda: CircularList[int](MakeList(2, 0, 1), 1)),
             ("an observable collection", lambda: ObservableCollection[int](MakeList(0, 1, 2))))
-        outers: ReadOnlyArray[tuple[str, Callable[[MutableSequence[int]], ITuple[int]]]] = (
+        outers: ReadOnlyArray[tuple[str, Converter[MutableSequence[int], ITuple[int]]]] = (
             ("List", lambda items: List[int](items)),
             ("CreateList", CreateList),
             ("Array", lambda items: Array[int](items)),
@@ -1291,7 +1291,7 @@ def _indexables() -> Iterator[tuple[str, Any]]:
     view, its read-only view, and the immutable view of its reversed view. The circular types start at
     their second item."""
 
-    factories: ReadOnlyArray[tuple[str, Callable[[], Any]]] = (
+    factories: ReadOnlyArray[tuple[str, Function[Any]]] = (
         ("Tuple", lambda: CreateTuple(_INDEXED)),
         ("EquatableTuple", lambda: CreateEquatableTuple(_INDEXED)),
         ("HashableTuple", lambda: CreateHashableTuple(_INDEXED)),
@@ -1458,7 +1458,7 @@ class TestTheSearchesOfUtilMatchPython(unittest.TestCase):
 
                         if start == 0: self.assertEqual(Util.ContainsMultipleSequences(items, values), answer)
 
-def _getIndexOfSequence(*, ignoresTheStart: bool = False, answersTheEnd: bool = False, forgetsTheCurrentItem: bool = False, comparesByEquality: bool = False) -> Callable[..., tuple[int|None, int, int]]:
+def _getIndexOfSequence(*, ignoresTheStart: bool = False, answersTheEnd: bool = False, forgetsTheCurrentItem: bool = False, comparesByEquality: bool = False) -> GenericFunction[tuple[int|None, int, int]]:
     """GetIndexOfSequence with one of the causes of Immuabilité 6.1 §5, as at 439a3ecf: a single value
     sought from the start of the sequence; the index of the last value answered; the single pass that
     forgot the current item after a mismatch; the == of that version, which does not find a NaN."""
@@ -1516,7 +1516,7 @@ class TestTheseBenchesCanFail(unittest.TestCase):
         """D-150, as at ca6b78c8: the reversed form shares the items of its source, and only TryGetValue, hence
         the enumeration, translates the index. Every other member answers what the source does."""
 
-        def answersItsSource(name: str) -> Callable[..., Any]:
+        def answersItsSource(name: str) -> GenericFunction[Any]:
             def answer(self: Any, *args: Any) -> Any: return getattr(self.AsReversed(), name)(*args)
 
             return answer
@@ -1546,7 +1546,7 @@ class TestTheseBenchesCanFail(unittest.TestCase):
         """Iterating an immutable tuple no longer runs its enumerators, so that only their own reading shows
         such a defect."""
 
-        def backwards(name: str) -> Callable[[Any], Any]: return lambda self: getattr(CreateTuple(self._GetItems()[::-1]), name)()
+        def backwards(name: str) -> Selector[Any]: return lambda self: getattr(CreateTuple(self._GetItems()[::-1]), name)()
 
         for name in ("TryGetEnumerator", "TryGetResumableEnumerator"):
             with self.subTest(enumerator = name):
@@ -1588,7 +1588,7 @@ class TestTheseBenchesCanFail(unittest.TestCase):
         immutable source, the monitor gave the immutable copy of the tuple. Since c16b5eb2, it would give
         the tuple itself, through the default monitors of the source, so that the copy is rebuilt."""
 
-        def copyOf(method: str) -> Callable[[Any], Any]:
+        def copyOf(method: str) -> Selector[Any]:
             def asImmutable(self: Any) -> Any: return getattr(self, method)()
 
             return asImmutable
@@ -1646,7 +1646,7 @@ class TestTheseBenchesCanFail(unittest.TestCase):
         what its constructor had received, rather than from the items that it holds. The constructor is wrapped
         so that the provider of the reversed form reads the argument again."""
 
-        construct: Callable[..., None] = getattr(Immutable.ImmutableTupleBase, "__init__")
+        construct: GenericMethod = getattr(Immutable.ImmutableTuple, "__init__")
 
         def rebuilt(self: Any, items: Any) -> None:
             construct(self, items)
@@ -1655,7 +1655,7 @@ class TestTheseBenchesCanFail(unittest.TestCase):
 
             update(getattr(Immutable, "_ImmutableTupleUpdater")(lambda: type(self)(CreatePyTuple(items)[::-1]), update))
 
-        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_the_reversed_form_and_the_plain_copy_of_a_copy_keep_its_items",), mock.patch.object(Immutable.ImmutableTupleBase, "__init__", rebuilt))
+        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_the_reversed_form_and_the_plain_copy_of_a_copy_keep_its_items",), mock.patch.object(Immutable.ImmutableTuple, "__init__", rebuilt))
 
     def test_the_benches_fall_when_a_tuple_over_a_python_tuple_copies_it(self) -> None:
         def toImmutable(self: Any) -> Any: return CreateImmutableTuple(CreatePyTuple(CreatePyList(self.AsSequence())))
