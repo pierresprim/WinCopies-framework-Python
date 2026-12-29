@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from collections.abc import Iterable, Iterator, Sequence as _Sequence
-from typing import final, SupportsIndex
+from typing import final, cast, SupportsIndex
 
 from WinCopies.Collections.Core import Mutability
 from WinCopies.Collections.Core.Buffering import IReadOnlyLinkedCursorProvider
@@ -10,8 +10,9 @@ from WinCopies.Collections.Core.Buffering.Collection import IReadOnlyCursorProvi
 from WinCopies.Collections.Core.Enumeration import TupleEnumerator, ResumableTupleEnumerator
 from WinCopies.Collections.Enumeration.Core import IEnumerator
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
-from WinCopies.Collections.Extensions.Kernel import ICollectionSource, ITuple, IEquatableTuple, SequenceAbstract, AreTuplesEqual
+from WinCopies.Collections.Extensions.Kernel import ICollectionSource, ITuple, IEquatableTuple, SequenceAbstract, AreTuplesEqual, GetTupleString
 from WinCopies.Collections.Extensions.Sorted import ISortedTupleCollectionBase
+from WinCopies.Collections.Loop import AreEquals
 from WinCopies.Collections.Util import CreateTuple, FindIndex, FindLastIndex, TryBisect, TryBisectWithKey
 
 from WinCopies.Typing import INullable, GetNullable, GetNullValue
@@ -58,19 +59,19 @@ class ImmutableTupleAbstract[TItem](_SequenceAbstract[TItem], IReadOnlyCursorPro
 
 class ImmutableTupleBase[TItem, TCollection](ImmutableTupleAbstract[TItem]):
     """
-    Holds the items of an immutable tuple in a Python tuple, and reads them.
+    Holds the container of the items of an immutable tuple, and reads it.
 
     Its reversed view, of type TCollection, is created when it is first asked for, then kept.
 
     Args:
-        items: The items, shared if they are a Python tuple, and copied otherwise.
+        items: The container of the items, which is held as it is, and which nothing may change any more.
     """
-    def __init__(self, items: ReadOnlyArray[TItem]|_Sequence[TItem]|Iterable[TItem]) -> None:
+    def __init__(self, items: _Sequence[TItem]) -> None:
         def update(func: IFunction[TCollection]) -> None: self.__reversed = func
 
         super().__init__()
 
-        self.__items: ReadOnlyArray[TItem] = CreateTuple(items)
+        self.__items: _Sequence[TItem] = items
         self.__reversed: IFunction[TCollection] = _ImmutableTupleUpdater(self._CreateReversedView, update) # type: ignore[no-redef]
 
     @abstractmethod
@@ -79,11 +80,11 @@ class ImmutableTupleBase[TItem, TCollection](ImmutableTupleAbstract[TItem]):
         ...
 
     @final
-    def _GetItems(self) -> ReadOnlyArray[TItem]:
+    def _GetItems(self) -> _Sequence[TItem]:
         return self.__items
 
     @final
-    def _GetItem(self, index: SupportsIndex|slice) -> TItem|_Sequence[TItem]: return self._GetItems()[index]
+    def _GetItem(self, index: SupportsIndex|slice) -> TItem|_Sequence[TItem]: return CreateTuple(self._GetItems()[index]) if isinstance(index, slice) else self._GetItems()[int(index)]
 
     @final
     def IsTracked(self) -> bool: return True
@@ -104,7 +105,7 @@ class ImmutableTupleBase[TItem, TCollection](ImmutableTupleAbstract[TItem]):
     def __reversed__(self) -> Iterator[TItem]: return reversed(self._GetItems())
 
     @final
-    def ToString(self) -> str: return str(self._GetItems())
+    def ToString(self) -> str: return GetTupleString(self._GetItems(), self.GetMutability())
 
     @final
     def _FindFirstIndex(self, item: TItem, predicate: EqualityComparison[TItem]|None) -> int: return FindIndex(self._GetItems(), item, predicate)
@@ -114,18 +115,23 @@ class ImmutableTupleBase[TItem, TCollection](ImmutableTupleAbstract[TItem]):
     @final
     def _AsReversed(self) -> TCollection: return self.__reversed.GetValue()
 
-    @final
-    def AsSequence(self) -> _Sequence[TItem]: return self._GetItems()
+    def AsSequence(self) -> _Sequence[TItem]:
+        """
+        Returns this tuple as a Python sequence.
 
-class ImmutableTuple[TItem, TCollection](ImmutableTupleBase[TItem, TCollection]):
+        Returns:
+            This tuple, so that its container is not exposed, unless a derived class holds one that cannot be changed."""
+        return self
+
+class ImmutableTupleCollection[TItem, TCollection](ImmutableTupleBase[TItem, TCollection]):
     """An immutable tuple whose searches read its items one after the other, and whose slices are created by _CreateImmutableTuple."""
 
-    def __init__(self, items: ReadOnlyArray[TItem]|_Sequence[TItem]|Iterable[TItem]) -> None: super().__init__(items)
+    def __init__(self, items: _Sequence[TItem]) -> None: super().__init__(items)
 
     @abstractmethod
     def _CreateImmutableTuple(self, items: ReadOnlyArray[TItem]|_Sequence[TItem]|Iterable[TItem]) -> TCollection:
         """
-        Creates an immutable tuple of the type of this one.
+        Creates an immutable tuple of the given items.
 
         Args:
             items: The items of the tuple.
@@ -141,10 +147,22 @@ class ImmutableTuple[TItem, TCollection](ImmutableTupleBase[TItem, TCollection])
     def FindFirstIndex(self, item: TItem, predicate: EqualityComparison[TItem]|None = None) -> int: return self._FindFirstIndex(item, predicate)
     @final
     def FindLastIndex(self, item: TItem, predicate: EqualityComparison[TItem]|None = None) -> int: return self._FindLastIndex(item, predicate)
-class ImmutableEquatableTuple[TItem: EquatableProtocol, TCollection, TTuple](ImmutableTuple[TItem, TCollection], IEquatableTuple[TItem]):
+class ImmutableTuple[TItem, TCollection](ImmutableTupleCollection[TItem, TCollection]):
+    """
+    An immutable tuple that holds its items in a Python tuple.
+
+    Args:
+        items: The items, shared if they are a Python tuple, and copied otherwise.
+    """
+    def __init__(self, items: ReadOnlyArray[TItem]|_Sequence[TItem]|Iterable[TItem]) -> None: super().__init__(CreateTuple(items))
+
+    @final
+    def AsSequence(self) -> _Sequence[TItem]: return self._GetItems()
+
+class ImmutableEquatableTupleCollection[TItem: EquatableProtocol, TCollection, TTuple](ImmutableTupleCollection[TItem, TCollection], IEquatableTuple[TItem]):
     """An immutable tuple that compares by its items, and whose plain form, of type TTuple, is created when it is first asked for, then kept."""
 
-    def __init__(self, items: ReadOnlyArray[TItem]|_Sequence[TItem]|Iterable[TItem]) -> None:
+    def __init__(self, items: _Sequence[TItem]) -> None:
         def update(func: IFunction[TTuple]) -> None: self.__immutable = func
 
         super().__init__(items)
@@ -152,7 +170,7 @@ class ImmutableEquatableTuple[TItem: EquatableProtocol, TCollection, TTuple](Imm
         self.__immutable: IFunction[TTuple] = _ImmutableTupleUpdater(lambda: self._CreateTuple(self._GetItems()), update) # type: ignore[no-redef]
 
     @abstractmethod
-    def _CreateTuple(self, items: ReadOnlyArray[TItem]) -> TTuple:
+    def _CreateTuple(self, items: _Sequence[TItem]) -> TTuple:
         """
         Creates the plain form of this tuple.
 
@@ -164,27 +182,42 @@ class ImmutableEquatableTuple[TItem: EquatableProtocol, TCollection, TTuple](Imm
         ...
 
     @final
-    def Equals(self, item: object) -> bool: return (self is item or self._GetItems() == item._GetItems()) if isinstance(item, ImmutableEquatableTuple) else (self._GetItems() is item or AreTuplesEqual(self, item))
+    def Equals(self, item: object) -> bool:
+        # Python compares two tuples, or two lists, by their items, but a list never equals a tuple.
+        def equals(x: _Sequence[TItem], y: _Sequence[TItem]) -> bool: return x == y if (isinstance(x, tuple) and isinstance(y, tuple)) or (isinstance(x, list) and isinstance(y, list)) else AreEquals(x, y)
+
+        return (self is item or equals(self._GetItems(), cast(_Sequence[TItem], item._GetItems()))) if isinstance(item, ImmutableEquatableTupleCollection) else (self._GetItems() is item or AreTuplesEqual(self, item))
     
     @final
     def _ToImmutable(self) -> TTuple: return self.__immutable.GetValue()
+class ImmutableEquatableTuple[TItem: EquatableProtocol, TCollection, TTuple](ImmutableEquatableTupleCollection[TItem, TCollection, TTuple]):
+    """
+    An immutable tuple that compares by its items, and holds them in a Python tuple.
+
+    Args:
+        items: The items, shared if they are a Python tuple, and copied otherwise.
+    """
+    def __init__(self, items: ReadOnlyArray[TItem]|_Sequence[TItem]|Iterable[TItem]) -> None: super().__init__(CreateTuple(items))
+
+    @final
+    def AsSequence(self) -> _Sequence[TItem]: return self._GetItems()
 
 class ImmutableSortedTuple[TItem: SupportsEqualityAndRichComparison, TCollection, TTuple](ImmutableTupleBase[TItem, TCollection], ISortedTupleCollectionBase[TItem]):
     """
     An immutable tuple whose items stand in ascending order, and which is searched by bisection. Its plain form, of type TTuple, is created when it is first asked for, then kept.
 
     Args:
-        items: The items, already in ascending order, which is not checked.
+        items: The items, already in ascending order, which is not checked. They are shared if they are a Python tuple, and copied otherwise.
     """
     def __init__(self, items: ReadOnlyArray[TItem]|_Sequence[TItem]|Iterable[TItem]) -> None:
         def update(func: IFunction[TTuple]) -> None: self.__immutable = func
 
-        super().__init__(items)
+        super().__init__(CreateTuple(items))
 
         self.__immutable: IFunction[TTuple] = _ImmutableTupleUpdater(lambda: self._CreateTuple(self._GetItems()), update) # type: ignore[no-redef]
 
     @abstractmethod
-    def _CreateTuple(self, items: ReadOnlyArray[TItem]) -> TTuple:
+    def _CreateTuple(self, items: _Sequence[TItem]) -> TTuple:
         """
         Creates the plain form of this tuple.
 
@@ -199,6 +232,9 @@ class ImmutableSortedTuple[TItem: SupportsEqualityAndRichComparison, TCollection
     def FindFirstIndex(self, item: TItem, predicate: EqualityComparison[TItem]|None = None) -> int: return self._FindIndex(self.TryBisect(item), False) if predicate is None else self._FindFirstIndex(item, predicate)
     @final
     def FindLastIndex(self, item: TItem, predicate: EqualityComparison[TItem]|None = None) -> int: return self._FindIndex(self.TryBisect(item, True), True) if predicate is None else self._FindLastIndex(item, predicate)
+
+    @final
+    def AsSequence(self) -> _Sequence[TItem]: return self._GetItems()
 
     @final
     def TryBisect(self, item: TItem, right: bool = False) -> DualValueBool[int]: return self._Bisect(TryBisect(self._GetItems(), item, right))

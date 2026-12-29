@@ -349,7 +349,7 @@ class _ImmutableTuple[T](_ImmutableTupleBase[T, "ImmutableTuple[T]"], ITuple[T])
 class _ImmutableEquatableTuple[T: EquatableProtocol](_ImmutableEquatableTupleBase[T, "ImmutableEquatableTuple[T]", "ImmutableTuple[T]"], IEquatableTuple[T]):
     def __init__(self, items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T]) -> None: super().__init__(items)
 
-    def _CreateTuple(self, items: ReadOnlyArray[T]) -> ImmutableTuple[T]: return _ImmutableTuple(items)
+    def _CreateTuple(self, items: _Sequence[T]) -> ImmutableTuple[T]: return _ImmutableTuple(items)
     def _CreateImmutableTuple(self, items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T]) -> ImmutableEquatableTuple[T]: return _ImmutableEquatableTuple(items)
     def _CreateReversedView(self) -> ImmutableEquatableTuple[T]: return _ReversedImmutableEquatableTuple(self)
 
@@ -370,14 +370,14 @@ class _ImmutableEquatableTuple[T: EquatableProtocol](_ImmutableEquatableTupleBas
 class _ImmutableSortedTuple[T: SupportsEqualityAndRichComparison](_ImmutableSortedTupleBase[T, "ImmutableSortedTuple[T]", "ImmutableTuple[T]"], ISortedTuple[T]):
     def __init__(self, items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T]) -> None: super().__init__(items)
 
-    def _CreateTuple(self, items: ReadOnlyArray[T]) -> ImmutableTuple[T]: return _ImmutableTuple(items)
+    def _CreateTuple(self, items: _Sequence[T]) -> ImmutableTuple[T]: return _ImmutableTuple(items)
     def _CreateReversedView(self) -> ImmutableSortedTuple[T]: return _ReversedImmutableSortedTuple(self)
 
     def GetCollectionMonitors(self) -> ICollectionMonitors: return _GetCollectionMonitors()
 
     # The items of an immutable sorted tuple stand in ascending order, so that a descending selection is the reversed view of the ascending one.
     def SliceAt(self, key: slice) -> ImmutableSortedTuple[T]:
-        items: ReadOnlyArray[T] = self._GetItems()[key]
+        items: _Sequence[T] = self._GetItems()[key]
 
         return _ImmutableSortedTuple(items[::-1]).AsReversed() if key.step is not None and key.step < 0 else _ImmutableSortedTuple(items)
 

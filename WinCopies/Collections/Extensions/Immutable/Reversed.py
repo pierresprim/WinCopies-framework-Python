@@ -26,7 +26,7 @@ class ReversedImmutableTuple[TItem, TCollection](ImmutableTupleAbstract[TItem], 
 
     # ~index is the position of the same item from the other end, whatever the sign of index.
     @final
-    def _GetItem(self, index: SupportsIndex|slice) -> TItem|Sequence[TItem]: return self._GetInnerTuple().AsSequence()[~int(index)] if isinstance(index, SupportsIndex) else self._GetInnerTuple().AsSequence()[self.ReverseKey(index)]
+    def _GetItem(self, index: SupportsIndex|slice) -> TItem|Sequence[TItem]: return self._GetInnerTuple().AsSequence()[self.ReverseKey(index)] if isinstance(index, slice) else self._GetInnerTuple().AsSequence()[~int(index)]
 
     # As for the tuple that it reads, nothing can change the items during a loop, so that Python iterates them directly.
     @final
