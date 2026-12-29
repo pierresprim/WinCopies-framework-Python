@@ -2,9 +2,10 @@
 Unit tests for doubly linked lists (WinCopies.Collections.Linked.Doubly)
 """
 
+import gc
 import unittest
 from collections.abc import Callable, Iterable
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from typing import Any, List as PyList, cast
 from unittest import mock
 
@@ -1317,9 +1318,23 @@ class TestTheRangeRemovalBenchesCanFail(unittest.TestCase):
         for name in unittest.defaultTestLoader.getTestCaseNames(TestARangeRemovalLeavesTheRestOfItsList):
             with self.subTest(bench = name): self.__assertFalls(name, DoublyLinkedNodeAbstract, {"RemoveRangeBefore": before, "RemoveRangeAfter": after})
 
+@contextmanager
+def _collectorDisabled() -> Generator[None]:
+    enabled: bool = gc.isenabled()
+
+    gc.disable()
+
+    try: yield
+    finally:
+        if enabled: gc.enable()
+
 class TestTheMoveBenchesCanFail(unittest.TestCase):
     """The benches of D-134, run against the moves as they stood before 79b798cb: green on the intact
-    tree, red on the rebuilt one. The moves are rebuilt on DoublyLinkedNodeBase, which carries them."""
+    tree, red on the rebuilt one. The moves are rebuilt on DoublyLinkedNodeBase, which carries them.
+
+    The rebuilt moves corrupt the list of the cursors of an enumerator, so that a cursor collected in the
+    middle of a bench may never leave it, and the search of a living one never ends. The collector is
+    disabled while they run."""
 
     def test_the_move_benches_fall_when_a_move_goes_through_remove(self) -> None:
         def top(self: Any) -> bool|None:
@@ -1361,7 +1376,7 @@ class TestTheMoveBenchesCanFail(unittest.TestCase):
             with self.subTest(bench = name):
                 self.assertTrue(_runLinkedBench(TestAMovedNodeStaysInItsList, name).wasSuccessful(), f"{name} is expected to pass on the intact tree")
 
-                with mock.patch.multiple(DoublyLinkedNodeBase, TryMoveToTop = top, TryMoveToBottom = bottom): broken: unittest.TestResult = _runLinkedBench(TestAMovedNodeStaysInItsList, name)
+                with _collectorDisabled(), mock.patch.multiple(DoublyLinkedNodeBase, TryMoveToTop = top, TryMoveToBottom = bottom): broken: unittest.TestResult = _runLinkedBench(TestAMovedNodeStaysInItsList, name)
 
                 self.assertFalse(broken.wasSuccessful(), f"{name} did not fall on the moves as they were")
 
