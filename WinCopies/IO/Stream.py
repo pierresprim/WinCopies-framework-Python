@@ -528,7 +528,7 @@ class StreamBase[T: ISeekable](IOBase, IDisposableBase):
 class TextStreamBase[T: IExtendedSeekableTextStream](StreamBase[T], TextIOBase):
     def __init__(self) -> None: super().__init__()
     
-    @final # type: ignore[misc] # Ambiguity IOBase (attribute) vs TextIOBase (method)
+    @final
     def read(self, size: int|None = -1) -> str:
         stream: T = self._GetStream()
 
@@ -542,7 +542,7 @@ class TextStreamBase[T: IExtendedSeekableTextStream](StreamBase[T], TextIOBase):
 
         return '' if result is None else result
     
-    @final # type: ignore[misc] # Ambiguity IOBase (attribute) vs TextIOBase (method)
+    @final
     def write(self, s: str) -> int:
         result: int|None = self._GetStream().TryWrite(s)
 
@@ -552,7 +552,7 @@ class TextStreamBase[T: IExtendedSeekableTextStream](StreamBase[T], TextIOBase):
 class BinaryStreamBase[T: IExtendedSeekableBinaryStream](StreamBase[T], BufferedIOBase):
     def __init__(self) -> None: super().__init__()
     
-    @final # type: ignore[misc] # Ambiguity IOBase (attribute) vs BufferedIOBase (method)
+    @final
     def read(self, size: int|None = -1) -> bytes:
         stream: T = self._GetStream()
         
@@ -560,7 +560,7 @@ class BinaryStreamBase[T: IExtendedSeekableBinaryStream](StreamBase[T], Buffered
         
         return b'' if result is None else result
     
-    @final # type: ignore[misc] # Ambiguity IOBase (attribute) vs BufferedIOBase (method)
+    @final
     def write(self, b: Buffer) -> int:
         result: int|None = self._GetStream().TryWrite(b)
         
@@ -672,7 +672,7 @@ class TextReaderAbstract[T: TextIOBase](StreamAbstractBase[T], TextIOBase):
     def __init__(self) -> None:
         super().__init__()
     
-    @final # type: ignore[misc] # Ambiguity IOBase (attribute) vs TextIOBase (method)
+    @final
     def read(self, size: int|None = -1) -> str:
         stream: T|None = self._GetInnerStream()
 
@@ -686,7 +686,7 @@ class TextReaderAbstract[T: TextIOBase](StreamAbstractBase[T], TextIOBase):
 class TextWriterAbstract[T: TextIOBase](StreamAbstractBase[T], TextIOBase):
     def __init__(self) -> None: super().__init__()
     
-    @final # type: ignore[misc] # Ambiguity IOBase (attribute) vs TextIOBase (method)
+    @final
     def write(self, s: str) -> int:
         stream: T|None = self._GetInnerStream()
 
@@ -697,7 +697,7 @@ class TextWriterAbstract[T: TextIOBase](StreamAbstractBase[T], TextIOBase):
 class BinaryReaderAbstract[T: BufferedIOBase](StreamAbstractBase[T], BufferedIOBase):
     def __init__(self) -> None: super().__init__()
     
-    @final # type: ignore[misc] # Ambiguity IOBase (attribute) vs BufferedIOBase (method)
+    @final
     def read(self, size: int|None = -1) -> bytes:
         stream: T|None = self._GetInnerStream()
         
@@ -705,7 +705,7 @@ class BinaryReaderAbstract[T: BufferedIOBase](StreamAbstractBase[T], BufferedIOB
 class BinaryWriterAbstract[T: BufferedIOBase](StreamAbstractBase[T], BufferedIOBase):
     def __init__(self) -> None: super().__init__()
     
-    @final # type: ignore[misc] # Ambiguity IOBase (attribute) vs BufferedIOBase (method)
+    @final
     def write(self, b: Buffer) -> int:
         stream: T|None = self._GetInnerStream()
 
@@ -723,7 +723,7 @@ class TextStreamReaderBase[T: TextIOBase](Reader[T], TextReaderAbstract[T]):
     def _GetStream(self) -> IStreamCookie[T]:
         return self.__cookie
     
-    @final # type: ignore[misc] # Ambiguity IOBase (attribute) vs TextIOBase (method)
+    @final
     def write(self, s: str) -> int: raise OSError("Invalid operation.")
     
     @staticmethod
@@ -750,7 +750,7 @@ class TextStreamWriterBase[T: TextIOBase](Writer[T], TextWriterAbstract[T]):
     def _GetStream(self) -> IStreamCookie[T]:
         return self.__cookie
     
-    @final # type: ignore[misc] # Ambiguity IOBase (attribute) vs TextIOBase (method)
+    @final
     def read(self, size: int|None = -1) -> str: raise OSError("Invalid operation.")
     
     @final
@@ -780,7 +780,7 @@ class BinaryStreamReaderBase[T: BufferedIOBase](Reader[T], BinaryReaderAbstract[
     def _GetStream(self) -> IStreamCookie[T]:
         return self.__cookie
     
-    @final # type: ignore[misc] # Ambiguity IOBase (attribute) vs BufferedIOBase (method)
+    @final
     def write(self, b: Buffer) -> int: raise OSError("Invalid operation.")
     
     @staticmethod
@@ -807,7 +807,7 @@ class BinaryStreamWriterBase[T: BufferedIOBase](Writer[T], BinaryWriterAbstract[
     def _GetStream(self) -> IStreamCookie[T]:
         return self.__cookie
     
-    @final # type: ignore[misc] # Ambiguity IOBase (attribute) vs BufferedIOBase (method)
+    @final
     def read(self, size: int|None = -1) -> bytes: raise OSError("Invalid operation.")
     
     @staticmethod
@@ -846,13 +846,13 @@ class BinaryStreamAbstract[T: BufferedIOBase](Stream[T], BufferedIOBase):
     def _GetStream(self) -> IStreamCookie[T]:
         return self.__cookie
     
-    @final # type: ignore[misc] # Ambiguity IOBase (attribute) vs BufferedIOBase (method)
+    @final
     def read(self, size: int|None = -1) -> bytes:
         stream: T|None = self._GetInnerStream()
         
         return b'' if stream is None else stream.read(size)
     
-    @final # type: ignore[misc] # Ambiguity IOBase (attribute) vs BufferedIOBase (method)
+    @final
     def write(self, b: Buffer) -> int:
         stream: T|None = self._GetInnerStream()
 
