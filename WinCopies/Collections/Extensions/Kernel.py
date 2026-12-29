@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from typing import overload, final, SupportsIndex
 
 from WinCopies import IInterface, IStringable, Abstract
 
-from WinCopies.Collections.Core import (IGetter, ISetter,
+from WinCopies.Collections.Core import (Mutability, IGetter, ISetter,
                                         IEquatableTuple as IEquatableTupleBase, IHashableTuple as IHashableTupleBase,
                                         IArray as IArrayAbstract,
                                         IListBase as IListAbstractBase,
@@ -16,12 +16,68 @@ from WinCopies.Collections.Core.Buffering import (ITuple as _ITuple,  IList as _
 from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEquatableEnumerable, IHashableEnumerable, IReversableCountableEnumerable
 from WinCopies.Collections.Enumeration.Resumable import IResumableCountableEnumerable
 from WinCopies.Collections.Extensions import ISequence, IMutableSequence, ReadOnlySequence
-from WinCopies.Collections.Loop import AreEquals
+from WinCopies.Collections.Loop import AreEquals, DoForEachAndFirst
+
+from WinCopies.IO.Stream import IMemoryTextStream, MemoryTextStream
 
 from WinCopies.Typing import INullable, GetNullable, GetNullValue
 from WinCopies.Typing.Comparison import EquatableProtocol, HashableProtocol
+from WinCopies.Typing.Delegate import Method, Converter
 from WinCopies.Typing.Object import IItem
 from WinCopies.Typing.Protocols import SupportsEqualityAndRichComparison
+
+def _GetCollectionString[T](items: Iterable[T], opening: str, closing: str, converter: Converter[T, str] = repr, preserveTuple: bool = False) -> str:
+    def enumerate() -> None:
+        action: Method[T]|None = None
+
+        def __write(item: T) -> None:
+            def ___write(item: T) -> None:
+                nonlocal action
+                
+                stream.Write(' ')
+
+                _write(item)
+
+                action = write
+
+            nonlocal action
+
+            _write(item)
+            
+            stream.Write(',')
+
+            action = ___write
+
+        action = __write
+        
+        for item in items: action(item)
+
+    def _write(item: T) -> None: stream.Write(converter(item))
+    def write(item: T) -> None:
+        stream.Write(", ")
+
+        _write(item)
+
+    stream: IMemoryTextStream = MemoryTextStream()
+    result: str = ''
+
+    with stream:
+        stream.Open()
+
+        stream.Write(opening)
+
+        enumerate() if preserveTuple else DoForEachAndFirst(items, _write, write)
+
+        stream.Write(closing)
+
+        result = stream.ToString()
+
+    return result
+
+def GetCollectionString[T](items: Iterable[T], opening: str, closing: str, converter: Converter[T, str] = repr) -> str:
+    return _GetCollectionString(items, opening, closing, converter)
+def GetTupleString[T](items: Iterable[T], mutability: Mutability) -> str:
+    return _GetCollectionString(items, '(', ')', preserveTuple=True) if mutability == Mutability.ReadOnly else _GetCollectionString(items, '[', ']')
 
 # Equality in the order a tuple renders, the rule of equatable and hashable tuples alike: a view
 # compares what it reads, not what its source holds.

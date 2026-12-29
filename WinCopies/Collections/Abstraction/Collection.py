@@ -24,8 +24,8 @@ from WinCopies.Collections.Extensions.Core import (ITuple, IEquatableTuple, IHas
                                                    ImmutableTuple, ImmutableEquatableTuple, ImmutableSortedTuple,
                                                    CreateImmutableTuple, CreateImmutableEquatableTuple)
 from WinCopies.Collections.Extensions.Immutable.Projection import IImmutableProjectionProvider, IImmutableEquatableProjectionProvider, IImmutableSortedProjectionsProvider, IImmutableProjection, IImmutableEquatableProjection, IImmutableSortedProjections
-from WinCopies.Collections.Extensions.Kernel import AreTuplesEqual
-from WinCopies.Collections.Extensions.Util import CountIterable, GetTupleString
+from WinCopies.Collections.Extensions.Kernel import AreTuplesEqual, GetTupleString
+from WinCopies.Collections.Extensions.Util import CountIterable
 from WinCopies.Collections.Extensions.View import TupleAbstractBase as _TupleAbstractBase, TupleAbstract as _TupleAbstract
 from WinCopies.Collections.Extensions.View.Core import IReversedArrayViewProvider, IReversedListViewProvider
 from WinCopies.Collections.Loop import AreEquals

@@ -3,7 +3,7 @@ from collections.abc import Iterable, Sequence as SequenceBase
 from typing import overload, final, SupportsIndex
 
 from WinCopies.Collections.Abstraction.Selection.Enumeration import CreateCountableEnumerable
-from WinCopies.Collections.Core import Mutability, IAbstractionWriteOnlyIndexable, IIndexableCollectionBase, ISortedTupleBase
+from WinCopies.Collections.Core import Mutability, IAbstractionWriteOnlyIndexable, IIndexableCollectionBase
 from WinCopies.Collections.Core.Buffering import IReadOnlyLinkedCursorProvider, ILinkedCursorProvider
 from WinCopies.Collections.Core.Buffering.Collection import IReadOnlyCursorProvider, ICursorProvider
 from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumerator
@@ -14,6 +14,7 @@ from WinCopies.Collections.Extensions.Core import (ICollectionMonitors,
                                                    SequenceAbstract, MutableSequenceAbstract,
                                                    ImmutableTuple, ImmutableEquatableTuple, ImmutableSortedTuple)
 from WinCopies.Collections.Extensions.Kernel import AreTuplesEqual
+from WinCopies.Collections.Extensions.Reversed import IReversedTuple, IReversedSortedTuple
 from WinCopies.Collections.Extensions.Util import GetEnumerator, GetResumableEnumerator, GetTupleHash, GetViewString
 from WinCopies.Collections.Extensions.View import (IReversedTupleViewProvider as _IReversedTupleViewProvider, IReversedEquatableTupleViewProvider as _IReversedEquatableTupleViewProvider, IReversedHashableTupleViewProvider as _IReversedHashableTupleViewProvider,
                                                    IReversedSortedTupleViewProvider as _IReversedSortedTupleViewProvider,
@@ -24,15 +25,13 @@ from WinCopies.Collections.Extensions.Monitoring.View.Core import CollectionView
 from WinCopies.Collections.Iteration.Extensions import Reverse
 from WinCopies.Collections.Registry.Collection.Indexable import IResumableEnumeratorMonitor
 from WinCopies.Collections.Range import SetItems
-from WinCopies.Collections.Util import ReverseIndexFromLast, ReverseFoundIndex, GetSequenceIndex
-from WinCopies.Typing import INullable
+from WinCopies.Collections.Util import ReverseIndexFromLast, GetSequenceIndex
 from WinCopies.Typing.Comparison import INotHashableValue, EquatableProtocol, HashableProtocol
-from WinCopies.Typing.Delegate import Method, Function, Converter, EqualityComparison, IndexedValueFunction, IFunction, ValueFunctionUpdater
+from WinCopies.Typing.Delegate import Method, Function, Converter, IndexedValueFunction, IFunction, ValueFunctionUpdater
 from WinCopies.Typing.Generic import GenericConstraint, GenericSpecializedConstraint, IGenericConstraintImplementation, IGenericSpecializedConstraintImplementation
-from WinCopies.Typing.Pairing import DualValueBool, CreateDualValueBool
 from WinCopies.Typing.Protocols import SupportsEqualityAndRichComparison
 
-class _ReversedAbstract[TItem, TCollectionIn, TCollectionOut](SequenceBase[TItem], ITuple[TItem], GenericConstraint[TCollectionIn, ITuple[TItem]]):
+class _ReversedAbstract[TItem, TCollectionIn, TCollectionOut](SequenceBase[TItem], IReversedTuple[TItem], ITuple[TItem], GenericConstraint[TCollectionIn, ITuple[TItem]]):
     def __init__(self, items: TCollectionIn) -> None:
         super().__init__()
 
@@ -50,21 +49,7 @@ class _ReversedAbstract[TItem, TCollectionIn, TCollectionOut](SequenceBase[TItem
         return self._SliceAt(self.ReverseKey(key))
 
     @final
-    def IsTracked(self) -> bool: return self._GetInnerContainer().IsTracked()
-    
-    @final
-    def GetCount(self) -> int: return self._GetInnerContainer().GetCount()
-    
-    @final
-    def TryGetValue(self, key: int) -> INullable[TItem]: return self._GetInnerContainer().TryGetValue(self.ReverseIndex(key))
-    
-    @final
-    def Contains(self, value: TItem|object) -> bool: return self._GetInnerContainer().Contains(value)
-    
-    @final
-    def FindFirstIndex(self, item: TItem, predicate: EqualityComparison[TItem]|None = None) -> int: return ReverseFoundIndex(self._GetInnerContainer().FindLastIndex(item, predicate), self.GetCount())
-    @final
-    def FindLastIndex(self, item: TItem, predicate: EqualityComparison[TItem]|None = None) -> int: return ReverseFoundIndex(self._GetInnerContainer().FindFirstIndex(item, predicate), self.GetCount())
+    def _GetInnerTuple(self) -> ITuple[TItem]: return self._GetInnerContainer()
     
     @final
     def ToString(self) -> str: return GetViewString(self, self._GetInnerContainer())
@@ -126,26 +111,8 @@ class _ReversedTupleUpdater[T](ValueFunctionUpdater[ITuple[T]]):
     
     def _GetValue(self) -> ITuple[T]: return _ReversedTuple(self.__array)
 
-class _IReversedSortedTuple[T: SupportsEqualityAndRichComparison](ISortedTupleBase[T]):
-    def __init__(self) -> None: super().__init__()
-
-    @abstractmethod
-    def _GetInnerSequence(self) -> ISortedTuple[T]:
-        ...
-
-    @final
-    def TryBisect(self, item: T, right: bool = False) -> DualValueBool[int]:
-        result: DualValueBool[int] = self._GetInnerSequence().TryBisect(item, not right)
-
-        return CreateDualValueBool(self.GetCount() - result.GetKey(), result.GetValue())
-    @final
-    def TryBisectWithKey[U: SupportsEqualityAndRichComparison](self, item: U, converter: Converter[T, U], right: bool = False) -> DualValueBool[int]:
-        result: DualValueBool[int] = self._GetInnerSequence().TryBisectWithKey(item, converter, not right)
-
-        return CreateDualValueBool(self.GetCount() - result.GetKey(), result.GetValue())
-
 @final
-class _ReversedSortedTuple[T: SupportsEqualityAndRichComparison](_ReversedTupleAbstract[T, ISortedTuple[T]], SequenceAbstract[T], ISortedTuple[T], _IReversedSortedTuple[T], IGenericConstraintImplementation[ISortedTuple[T]]):
+class _ReversedSortedTuple[T: SupportsEqualityAndRichComparison](_ReversedTupleAbstract[T, ISortedTuple[T]], SequenceAbstract[T], ISortedTuple[T], IReversedSortedTuple[T], IGenericConstraintImplementation[ISortedTuple[T]]):
     def __init__(self, items: ISortedTuple[T]) -> None:
         super().__init__(items)
 
@@ -489,7 +456,7 @@ class ReversedList[T](ReversedListBase[T, IList[T]], MutableSequenceAbstract[T],
     
     def _SliceAt(self, key: slice) -> IList[T]: return self._GetContainerAsList().SliceAt(key)
 
-class ReversedSortedList[T: SupportsEqualityAndRichComparison](ReversedSortedListAbstract[T, ISortedList[T]], SequenceAbstract[T], _IReversedSortedTuple[T], IReadOnlyCursorProvider[T], IGenericSpecializedConstraintImplementation[ITuple[T], ISortedList[T]]):
+class ReversedSortedList[T: SupportsEqualityAndRichComparison](ReversedSortedListAbstract[T, ISortedList[T]], SequenceAbstract[T], IReversedSortedTuple[T], IReadOnlyCursorProvider[T], IGenericSpecializedConstraintImplementation[ITuple[T], ISortedList[T]]):
     def __init__(self, items: ISortedList[T]) -> None:
         def update(func: IFunction[IReadOnlyLinkedCursorProvider[T]]) -> None: self.__cursorProvider = func
         

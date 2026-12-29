@@ -1,38 +1,10 @@
-from __future__ import annotations
-
 from abc import abstractmethod
 from collections.abc import Sequence
-from typing import Callable
 
 from WinCopies import IInterface
-from WinCopies.Collections.Extensions.Kernel import ITuple, ISortedTuple, ISortedList
+from WinCopies.Collections.Extensions.Kernel import ISortedTuple, ISortedList
 from WinCopies.Typing.Pairing import DualValueBool
 from WinCopies.Typing.Protocols import SupportsEqualityAndRichComparison
-
-class ISortOrder(IInterface):
-    """The order in which the items of a sorted tuple stand."""
-
-    def __init__(self) -> None: super().__init__()
-
-    @abstractmethod
-    def TryBisect[T](self, items: ITuple[T], bisect: Callable[[Sequence[T], bool], DualValueBool[int]|None], right: bool) -> DualValueBool[int]|None:
-        """
-        Bisects a tuple sorted in this order.
-
-        Args:
-            items: The tuple to bisect.
-            bisect: Bisects a sequence in ascending order, on its right bound if its second argument is True, and on its left bound otherwise.
-            right: True for the right bound in items, False for the left one.
-
-        Returns:
-            - The bound found, as a position in items, and whether the item is there.
-            - None: bisect returned None."""
-        ...
-
-    @abstractmethod
-    def Reverse(self) -> ISortOrder:
-        """Returns the reverse order."""
-        ...
 
 class IImmutableSortedTupleProvider[TItem, TCollection](IInterface):
     """Creates the immutable sorted tuple, of type TCollection, of a collection that is sorted by construction."""
