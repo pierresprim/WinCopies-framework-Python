@@ -103,13 +103,21 @@ def _sequence(carrier: Any) -> Any:
 
     return carrier.AsMutableSequence() if hasattr(carrier, "AsMutableSequence") else carrier.AsSequence()
 
-def _at(act: IndexedValueComparison[Any], index: int) -> _Act:
+def _at(act: IndexedValueComparison[Any], index: Any) -> _Act:
     return lambda sequence: act(index, sequence)
+
+class _Index:
+    """An index that is not an int, but gives one, which a Python sequence takes as well."""
+
+    def __init__(self, value: int) -> None: self.__value: int = value
+
+    def __index__(self) -> int: return self.__value
 
 def _scalarChanges(count: int, values: tuple[Any, Any], offers: tuple[bool, bool, bool]) -> Iterator[tuple[str, _Act]]:
     """Every scalar use of the Python path on a carrier of `count` items: indices from two before
     the start to one past the end, so that a negative one falls inside, at the edge and outside;
-    insert from three before to two past, since insert brings an index back inside the sequence."""
+    insert from three before to two past, since insert brings an index back inside the sequence. An index
+    that is not an int is read and written once on each side of 0."""
 
     value, inserted = values
     writes, removes, inserts = offers
@@ -122,6 +130,11 @@ def _scalarChanges(count: int, values: tuple[Any, Any], offers: tuple[bool, bool
         if removes:
             yield (f"del l[{index}]", _at(lambda i, l: l.__delitem__(i), index))
             yield (f"l.pop({index})", _at(lambda i, l: l.pop(i), index))
+
+    for index in (1, -1):
+        yield (f"l[_Index({index})]", _at(lambda i, l: l[i], _Index(index)))
+
+        if writes: yield (f"l[_Index({index})] = {value!r}", _at(lambda i, l: l.__setitem__(i, value), _Index(index)))
 
     if removes: yield ("l.pop()", lambda l: l.pop())
 
