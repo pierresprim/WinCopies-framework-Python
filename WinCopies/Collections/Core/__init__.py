@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
-from collections.abc import Sized, Iterable, Container, Collection
+from collections.abc import Sized, Iterable, Container as _Container, Collection
 from typing import overload, final, Any, NoReturn
 
 from WinCopies import IInterface, Abstract
@@ -42,16 +42,18 @@ class IReadOnlyList[T](IContainer[T], IReadOnlyCollection):
     def __init__(self) -> None: super().__init__()
 
     @abstractmethod
-    def AsContainer(self) -> Container[T]:
+    def AsContainer(self) -> _Container[T]:
         ...
 
-class ReadOnlyList[T](Container[T], IReadOnlyList[T]):
+class Container[T](_Container[T], IContainer[T]):
     def __init__(self) -> None: super().__init__()
-    
-    def AsContainer(self) -> Container[T]: return self
     
     @final
     def __contains__(self, x: object) -> bool: return self.Contains(x)
+class ReadOnlyList[T](Container[T], IReadOnlyList[T]):
+    def __init__(self) -> None: super().__init__()
+    
+    def AsContainer(self) -> _Container[T]: return self
 
 class ICollection[T](IReadOnlyList[T]):
     def __init__(self) -> None: super().__init__()

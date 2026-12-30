@@ -4,8 +4,7 @@ from abc import abstractmethod
 from collections.abc import Sized, Container as ContainerBase, Iterable, Iterator, Collection as _Collection, Sequence as _Sequence, MutableSequence as _MutableSequence
 from typing import final, Any
 
-from WinCopies.Collections.Core import (IContainer,
-                                        ICountableCollection, IReadOnlyCountableList,
+from WinCopies.Collections.Core import (ICountableCollection, IReadOnlyCountableList,
                                         IListAbstract,
                                         ICountableList as ICountableListBase)
 from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, GetIterator, AsIterator
@@ -79,12 +78,6 @@ class ReadOnlyCollection[T](ReadOnlyCollectionBase[T]):
     
     @final
     def __iter__(self) -> Iterator[T]: return GetIterator(self._TryGetIterator())
-
-class Container[T](ContainerBase[T], IContainer[T]):
-    def __init__(self) -> None: super().__init__()
-    
-    @final
-    def __contains__(self, x: object) -> bool: return self.Contains(x)
 
 class ReadOnlySequenceBase[T](_Sequence[T]):
     def __init__(self) -> None: super().__init__()
