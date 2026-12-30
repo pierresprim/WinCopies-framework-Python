@@ -35,7 +35,7 @@ from WinCopies.Collections.Abstraction.Selection import Converters
 from WinCopies.Collections.Abstraction.Selection.Collection import List as SelectionList
 from WinCopies.Collections.Circular import CircularList, CircularTuple, RotatableList
 from WinCopies.Collections.Core import Mutability
-from WinCopies.Collections.Extensions import IDefaultMutableSequence, ReadOnlySequenceBase, Sequence, MutableSequence
+from WinCopies.Collections.Extensions import ReadOnlySequenceBase, Sequence, MutableSequence
 from WinCopies.Collections.ObjectModel.Collection import ObservableCollection
 from WinCopies.Typing.Collection import ReadOnlyArray
 from WinCopies.Typing.Delegate import Action, Converter, Function, Selector, IndexedValueComparison
@@ -52,7 +52,7 @@ class _ConvertingTuple(ConvertingTuple[int, str]):
 
     def GetMutability(self) -> Mutability: return Mutability.ReadOnly
 
-class _ConvertingList(ConvertingList[int, str], IDefaultMutableSequence[str]):
+class _ConvertingList(ConvertingList[int, str]):
     """Two-way converter over an inner list of ints, as in Registry.py."""
 
     def _Clone(self, items: Any) -> "_ConvertingList": return _ConvertingList(items)

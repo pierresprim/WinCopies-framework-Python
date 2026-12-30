@@ -60,7 +60,6 @@ from WinCopies.Collections.Circular import (IRotatableTuple, CircularList, Circu
 from WinCopies.Collections.Core import Mutability, ICountable, ICollection, IWriteOnlyIndexable, ITuple, IArray, IList, ISortedList
 from WinCopies.Collections.Enumeration import IterationResult
 from WinCopies.Collections.Enumeration.Core import IEnumerator, AsIterator
-from WinCopies.Collections.Extensions import IDefaultMutableSequence
 from WinCopies.Collections.Extensions.Core import (ITupleBase,
                                                    ITuple as _ITuple, ISortedTuple, IEquatableTuple, IHashableTuple,
                                                    IList as _IList, ISizedList,
@@ -224,12 +223,7 @@ class _ConvertingTuple(ConvertingTuple[int, str]):
     def _Convert(self, item: int) -> str: return str(item)
 
     def GetMutability(self) -> Mutability: return Mutability.ReadOnly
-# The opt-in is the consumer's, not the template's: Abstract.Collection.List leaves
-# _Reverse abstract so that each subclass decides what a reversal means for it, exactly
-# as the framework's own Selection.List decides to have its container reverse itself. The
-# pairwise default writes back what the converters made of each item, which is right here
-# only because these ones lose nothing of it, and the container refuses none.
-class _ConvertingList(ConvertingList[int, str], IDefaultMutableSequence[str]):
+class _ConvertingList(ConvertingList[int, str]):
     """Two-way converter over an inner list of ints."""
 
     def _Clone(self, items: Any) -> "_ConvertingList": return _ConvertingList(items)
