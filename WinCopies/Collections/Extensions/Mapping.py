@@ -9,9 +9,8 @@ from typing import final
 from WinCopies import IStringable, Abstract
 
 from WinCopies.Collections.Abstraction.Enumeration import TryCreateEnumerator
-from WinCopies.Collections.Core import ISwappable, IClearable, IReadOnlyCollection as IReadOnlyCollectionBase
+from WinCopies.Collections.Core import ISwappable, IClearable, IReadOnlyCollection as IReadOnlyCollectionBase, Container
 from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumerator, CountableEnumerable
-from WinCopies.Collections.Extensions import Container
 from WinCopies.Collections.Extensions.Core import ITuple, IEquatableTuple, IList
 from WinCopies.Collections.Mapping import (IReadOnlySet as IReadOnlySetBase, ISet as ISetBase,
                                            IReadOnlyDictionary as IReadOnlyDictionaryBase, IDictionary as IDictionaryBase,
