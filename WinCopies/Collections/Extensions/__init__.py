@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from collections.abc import Sized, Container as ContainerBase, Iterable, Iterator, Collection as _Collection, Sequence as _Sequence, MutableSequence as _MutableSequence
-from typing import final, Any
+from typing import Self as Self, final, Any
 
 from WinCopies.Collections.Core import (ICountableCollection, IReadOnlyCountableList,
                                         IListAbstract,
@@ -125,6 +125,15 @@ class MutableSequence[T](MutableSequenceBase[T], Sequence[T], _IMutableSequence[
     
     @final
     def AsMutableSequence(self) -> _MutableSequence[T]: return self
+
+    @final
+    def append(self, value: T) -> None: self.Add(value)
+
+    @final
+    def __iadd__(self, values: Iterable[T]) -> Self:
+        self.AddRange(values)
+
+        return self
 
     @final
     def insert(self, index: int, value: T) -> None: self.Insert(GetSequenceInsertionIndex(index, self.GetCount()), value)
