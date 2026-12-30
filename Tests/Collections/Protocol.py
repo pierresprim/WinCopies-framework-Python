@@ -12,29 +12,33 @@ So the benches here compare the Python path of every carrier against a Python li
 the carrier reads, and the reference is computed, never written by hand. D-53 was the Python path
 refusing a negative index; D-79, a converting list writing its own values into its source without
 converting them back; D-80, a converting collection answering `in` by asking itself again.
+
+One thing departs from Python on purpose: a write stops an iteration that is under way, where a Python
+list goes on with what it finds. It stops it in both directions.
 """
 
 import contextlib
+import inspect
 import sys
 import unittest
 
 import WinCopies.Collections.Range as RangeModule
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence as PySequence, MutableSequence as PyMutableSequence
 from typing import Any
 from unittest import mock
 
 from WinCopies.Collections.Abstract.Collection import TupleCollectionAbstractBase, Tuple as ConvertingTuple, List as ConvertingList
-from WinCopies.Collections.Abstraction.Collection import CreateArray, CreateList, CreateSortedList, CreateTuple, TryCreateSizedList
+from WinCopies.Collections.Abstraction.Collection import CreateArray, CreateArrayCollection, CreateList, CreateSortedList, CreateTuple, TryCreateSizedList
 from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateOrderedSet
 from WinCopies.Collections.Abstraction.Selection import Converters
 from WinCopies.Collections.Abstraction.Selection.Collection import List as SelectionList
 from WinCopies.Collections.Circular import CircularList, CircularTuple, RotatableList
 from WinCopies.Collections.Core import Mutability
-from WinCopies.Collections.Extensions import IDefaultMutableSequence
+from WinCopies.Collections.Extensions import IDefaultMutableSequence, ReadOnlySequenceBase, Sequence, MutableSequence
 from WinCopies.Collections.ObjectModel.Collection import ObservableCollection
 from WinCopies.Typing.Collection import ReadOnlyArray
-from WinCopies.Typing.Delegate import Function, Selector, IndexedValueComparison
+from WinCopies.Typing.Delegate import Action, Converter, Function, Selector, IndexedValueComparison
 
 type _Factory = Function[Any]
 type _Act = Selector[Any]
@@ -313,6 +317,131 @@ class TestAZeroStepIsRefusedAsPythonDoes(unittest.TestCase):
                     self.assertEqual(_refusal(act, _sequence(items)), _refusal(act, list(before)), f"{carrier}, {label}")
                     self.assertEqual(list(items.AsIterable()), before, f"{carrier}, {label} changed the content while refusing")
 
+type _Written = tuple[Any, Action]
+"""A collection of at least two items, and a write that reaches it."""
+
+def _written() -> Iterator[tuple[str, Function[_Written]]]:
+    """The carriers that offer item assignment, written through it, then those that are written otherwise:
+    by a method of the framework, or through the collection that they read."""
+
+    def assigned(factory: _Factory, value: Any) -> Function[_Written]:
+        def make() -> _Written:
+            items: Any = factory()
+
+            return items, lambda: _sequence(items).__setitem__(0, value)
+
+        return make
+    def over(read: Selector[Any]) -> Function[_Written]:
+        def make() -> _Written:
+            items: Any = CreateList([0, 1, 2])
+
+            return read(items), lambda: items.Add(9)
+
+        return make
+    def on(factory: _Factory, write: Converter[Any, Any]) -> Function[_Written]:
+        def make() -> _Written:
+            items: Any = factory()
+
+            return items, lambda: write(items)
+
+        return make
+    def overOrderedSet(read: Selector[Any]) -> Function[_Written]:
+        def make() -> _Written:
+            items: Any = CreateOrderedSet([0, 1, 2])
+
+            return read(items), lambda: items.Add(9)
+
+        return make
+
+    for carrier, factory, (value, _), offers in _CARRIERS:
+        if offers[0] and factory().GetCount() > 1: yield (carrier, assigned(factory, value))
+
+    yield ("CreateArray", on(lambda: CreateArray([0, 1, 2]), lambda items: items.SetAt(0, 9)))
+    yield ("CreateArray, AsReversed()", on(lambda: CreateArray([0, 1, 2]).AsReversed(), lambda items: items.SetAt(0, 9)))
+    yield ("CreateArrayCollection", on(lambda: CreateArrayCollection([0, 1, 2]), lambda items: items.SetAt(0, 9)))
+    yield ("CreateSortedList", on(lambda: CreateSortedList([0, 1, 2]), lambda items: items.Add(9)))
+    yield ("CreateSortedList, AsReversed()", on(lambda: CreateSortedList([0, 1, 2]).AsReversed(), lambda items: items.Add(9)))
+    yield ("List.AsReadOnly()", over(lambda items: items.AsReadOnly()))
+    yield ("List.AsReadOnly().AsReversed()", over(lambda items: items.AsReadOnly().AsReversed()))
+    yield ("List.AsFixedSize()", over(lambda items: items.AsFixedSize()))
+    yield ("List.AsImmutable()", over(lambda items: items.AsImmutable()))
+    yield ("List.AsImmutable().AsReversed()", over(lambda items: items.AsImmutable().AsReversed()))
+    yield ("CreateTuple over a list", over(CreateTuple))
+    yield ("CircularTuple over a list", over(lambda items: CircularTuple[int](items, 1)))
+    yield ("converting tuple over a list", over(_ConvertingTuple))
+    yield ("OrderedSet.AsTuple()", overOrderedSet(lambda items: items.AsTuple()))
+    yield ("OrderedSet.AsTuple().AsReversed()", overOrderedSet(lambda items: items.AsTuple().AsReversed()))
+
+def _stepAfterAWrite(iterate: Converter[Any, Iterator[Any]], make: Function[_Written]) -> str:
+    """What the second step of an iteration gives when a write comes after the first one: an item, or the
+    name of what it raises."""
+
+    items, write = make()
+    iterator: Iterator[Any] = iterate(_sequence(items))
+
+    next(iterator)
+    write()
+
+    try: return f"the item {next(iterator)}"
+    except Exception as exception: return type(exception).__name__
+
+def _loaded(cls: type) -> Iterator[type]:
+    """The subclasses of a class, at every depth."""
+
+    subclass: type
+
+    for subclass in cls.__subclasses__():
+        yield subclass
+        yield from _loaded(subclass)
+
+class TestAReversedIterationIsThatOfPythonUntilAWrite(unittest.TestCase):
+    """Until f3754629, reversed() was the generator that collections.abc gives to every sequence. It read
+    the collection by index and knew nothing of its writes: an insertion before its position made it skip
+    an item, a removal made it give one twice, and a clearing made it raise IndexError."""
+
+    def test_it_gives_what_the_carrier_reads_backwards(self) -> None:
+        """Twice over, since each call starts afresh, and with an item added between the call and the
+        first step where the carrier takes one."""
+
+        for carrier, factory, (_, value), offers in _CARRIERS:
+            with self.subTest(carrier = carrier):
+                items: Any = factory()
+                sequence: Any = _sequence(items)
+                expected: list[Any] = list(items.AsIterable())[::-1]
+
+                for _ in range(2): self.assertEqual(list(reversed(sequence)), expected)
+
+                if offers[2]:
+                    iterator: Iterator[Any] = reversed(sequence)
+
+                    sequence.append(value)
+
+                    self.assertEqual(list(iterator), [value, *expected])
+
+    def test_a_write_stops_it_as_it_stops_a_loop(self) -> None:
+        for carrier, make in _written():
+            with self.subTest(carrier = carrier):
+                for direction, iterate in (("forwards", iter), ("backwards", reversed)):
+                    self.assertEqual(_stepAfterAWrite(iterate, make), "InvalidatedError", f"{carrier}, {direction}")
+
+    def test_no_sequence_takes_its_protocol_from_the_standard_library(self) -> None:
+        """collections.abc writes the rest of the protocol of a sequence on the few members that it asks for.
+        What it writes knows nothing of the framework, as reversed() showed, so that a base of the
+        framework gives each of these members instead, be it by calling the one it replaces."""
+
+        subjects: ReadOnlyArray[tuple[type, type]] = ((PySequence, Sequence), (PyMutableSequence, MutableSequence))
+
+        for source, target in subjects:
+            members: dict[str, Any] = {name: member for name, member in vars(source).items() if inspect.isfunction(member) and not getattr(member, "__isabstractmethod__", False)}
+            found: ReadOnlyArray[type] = (target, *_loaded(target))
+
+            self.assertGreaterEqual(len(members), 5)
+            self.assertGreater(len(found), 5)
+
+            for name, member in members.items():
+                with self.subTest(member = name):
+                    self.assertEqual([cls.__qualname__ for cls in found if getattr(cls, name) is member], [])
+
 class TestTheProtocolBenchesCanFail(unittest.TestCase):
     """Each bench is run against the framework rebuilt with the defect it guards: green on the
     intact tree, red on the rebuilt one. A run that only has to show a bench falls stops at its
@@ -367,5 +496,21 @@ class TestTheProtocolBenchesCanFail(unittest.TestCase):
 
         self._assertFalls(lambda: TestAZeroStepIsRefusedAsPythonDoes("test_every_carrier_refuses_a_zero_step_as_python_does"),
                           lambda: mock.patch.object(RangeModule, "ThrowZeroStepError", bare), "zero step")
+
+    def test_the_write_and_origin_benches_fall_when_reversed_is_that_of_python(self) -> None:
+        """The generator of collections.abc, which every sequence had until f3754629."""
+
+        for name in ("test_a_write_stops_it_as_it_stops_a_loop", "test_no_sequence_takes_its_protocol_from_the_standard_library"):
+            with self.subTest(bench = name):
+                self._assertFalls(lambda: TestAReversedIterationIsThatOfPythonUntilAWrite(name),
+                                  lambda: mock.patch.object(ReadOnlySequenceBase, "__reversed__", getattr(PySequence, "__reversed__")), name)
+
+    def test_the_content_bench_falls_when_reversed_reads_forwards(self) -> None:
+        def forwards(self: Any) -> Any: return iter(self)
+
+        target: Any = Sequence
+
+        self._assertFalls(lambda: TestAReversedIterationIsThatOfPythonUntilAWrite("test_it_gives_what_the_carrier_reads_backwards"),
+                          lambda: mock.patch.object(target, "_TryGetReversedIterator", forwards), "content")
 
 if __name__ == '__main__': unittest.main()
