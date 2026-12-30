@@ -21,12 +21,13 @@ Three method constraints are inherited from that review and are load-bearing:
 Unlike the standalone harness, this module needs no abort-time reporting: each
 point is a test method, so a point that dies takes only itself down.
 
-The last three sections are not part of that port, and are proved by benches of
+The last four sections are not part of that port, and are proved by benches of
 their own that can fail: the opt-in invalidation of 392ead1, which holds who
 builds the invalidation machinery, a wrapper and its source (Q12), which holds
-what a wrapper reports when its source stops, and which sources it wraps, and the
+what a wrapper reports when its source stops, and which sources it wraps, the
 exit of a with statement, which stops an enumerator and nothing else, and stops
-then disposes a cursor.
+then disposes a cursor, and the direction of an index enumerator, which holds
+when it reads the count of its source, whichever way it goes.
 """
 
 from __future__ import annotations
@@ -44,19 +45,26 @@ from unittest import mock
 
 
 import WinCopies.Collections.Enumeration.Core as Core
+import WinCopies.Collections.Enumeration.Extensions as EnumerationExtensions
 import WinCopies.Collections.Linked.Singly as Singly
 import WinCopies.Collections.Linked.Singly.Buffer as Buffer
 
 from WinCopies import Abstract, IDisposable
 
-from WinCopies.Collections.Abstraction.Collection import List, CreateList
+from WinCopies.Collections.Abstraction.Collection import List, CreateList, CreateTuple
+from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateOrderedSet
+from WinCopies.Collections.Abstraction.Selection.Collection import CreateTuple as CreateSelectionTuple
+from WinCopies.Collections.Circular import CircularTuple
 from WinCopies.Collections.Core.Enumeration import EnumeratorRegistry, TupleEnumerator, ResumableTupleEnumerator
 from WinCopies.Collections.Enumeration import IterationState, IterationResult, IterationData, EnumerationAbortReason, IIterationStatus, IterationStatus
 from WinCopies.Collections.Enumeration.Abstraction import AbstractEnumeratorBase, AbstractionEnumerator, Selector, ConverterEnumerator
 from WinCopies.Collections.Enumeration import GetNoDataEnumerationStatus, GetIterationInactiveError
 from WinCopies.Collections.Enumeration.Disposable import ICursor
 from WinCopies.Collections.Enumeration.Core import IEnumerator, IInvalidatableEnumeratorBase, IInvalidatableEnumerator, IDefaultInvalidatableEnumeratorBase, IDefaultInvalidatableEnumerator, EnumeratorAbstract, EnumeratorBase, Iterator, IteratorBase, IEnumeratorBase
-from WinCopies.Collections.Enumeration.Extensions import IncrementalEnumerator
+from WinCopies.Collections.Enumeration.Extensions import IncrementalEnumerationOptions, IncrementalEnumerator
+from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
+from WinCopies.Collections.Enumeration.Resumable.Indexable import ResumableIncrementalEnumerator
+from WinCopies.Collections.Extensions.Core import ITuple
 # `_Registrar` is internal on purpose: the phantom-entry point below has to build
 # the real registry chain, and no public entry point exposes it.
 from WinCopies.Collections.Generation import IRemovable
@@ -68,7 +76,7 @@ from WinCopies.Collections.Registry.Invalidation import InvalidationRegistrar
 from WinCopies.String import GetValueOrDefault, SurroundWith
 from WinCopies.Typing import InvalidOperationError
 from WinCopies.Typing.Collection import ReadOnlyArray
-from WinCopies.Typing.Delegate import Function, Converter
+from WinCopies.Typing.Delegate import Function, Converter, Method, Selector as _Selector
 from WinCopies.Typing.Discard import IInvalidatable, BrokenObjectError, DiscardedError, InvalidatedError
 from WinCopies.Typing.Monitoring import ThrowMonitorBusyError
 
@@ -2020,5 +2028,265 @@ class TestTheWithBenchesCanFail(unittest.TestCase):
         def notDisposing(self: Any, result: bool) -> bool: return result
 
         self.__assertFalls("test_a_cursor_is_stopped_then_disposed", IDisposable, {"_OnExited": notDisposing})
+
+# ---------------------------------------------------------------------------
+# The direction of an index enumerator
+# ---------------------------------------------------------------------------
+# Since 87858b47, the enumerators of a reversed view read the source of the view, from its last index
+# down, instead of reading the view by index. Going down starts from the count, which has to be read
+# when the enumeration starts: a write may come between the creation of the enumerator and its start,
+# or between a reset and the next start, and the source may not answer any more once it has stopped the
+# enumerator. The benches below hold those moments in both directions, since the two share their code.
+
+type _Indexed = tuple[ITuple[int], Method[int]]
+"""What is enumerated, which holds 1, 2 and 3 or reads them backwards, and the addition that changes its source."""
+
+type _IndexedCase = tuple[IEnumerator[int], Method[int], _Selector[list[int]]]
+"""A new enumerator, the addition that changes its source, and the order in which it reads the items of the source."""
+
+def _forwards(items: list[int]) -> list[int]: return items
+def _backwards(items: list[int]) -> list[int]: return items[::-1]
+
+def _indexedList() -> _Indexed:
+    items = CreateList([1, 2, 3])
+
+    return items, items.Add
+def _reversedList() -> _Indexed:
+    items = CreateList([1, 2, 3])
+
+    return items.AsReversed(), items.Add
+
+def _orderedSetTuple() -> _Indexed:
+    items = CreateOrderedSet([1, 2, 3])
+
+    return items.AsTuple(), items.Add
+def _reversedOrderedSetTuple() -> _Indexed:
+    items = CreateOrderedSet([1, 2, 3])
+
+    return items.AsTuple().AsReversed(), items.Add
+
+_INDEXED: ReadOnlyArray[tuple[str, Function[_Indexed], _Selector[list[int]]]] = (
+    ("a list", _indexedList, _forwards),
+    ("the reversed view of a list", _reversedList, _backwards),
+    ("the tuple of an ordered set", _orderedSetTuple, _forwards),
+    ("the reversed tuple of an ordered set", _reversedOrderedSetTuple, _backwards))
+
+def _indexEnumerator(items: ITuple[int]) -> IEnumerator[int]: return items.GetEnumerator()
+def _resumableEnumerator(items: ITuple[int]) -> IResumableEnumerator[int]: return items.GetResumableEnumerator()
+
+_KINDS: ReadOnlyArray[tuple[str, Converter[ITuple[int], IEnumerator[int]]]] = (("simple", _indexEnumerator), ("resumable", _resumableEnumerator))
+
+def _rest(e: IEnumerator[int]) -> list[int]:
+    """The items that an enumerator has yet to read."""
+
+    items: list[int] = []
+
+    while e.MoveNext(): items.append(e.GetCurrent())
+
+    return items
+
+class _Growing(IncrementalEnumerator[int]):
+    """An index enumerator over a Python list, which nothing invalidates when the list grows. Its field is set after the
+    constructor of its base class, as in the tuple enumerators."""
+
+    def __init__(self, items: list[int], options: IncrementalEnumerationOptions) -> None:
+        super().__init__(options)
+
+        self.__items: list[int] = items
+
+    def _GetMaxValue(self) -> int: return len(self.__items)
+    def _GetCurrent(self) -> int: return self.__items[self._GetValue()]
+
+class TestAnIndexEnumeratorReadsItsSourceWhenItStarts(unittest.TestCase):
+    """An index enumerator reads the count of its source once it starts, in both directions: neither
+    when it is created, nor when it is reset, nor when it stops."""
+
+    def __ForEachEnumerator(self, action: Method[_IndexedCase]) -> None:
+        for source, make, order in _INDEXED:
+            for kind, enumerate in _KINDS:
+                with self.subTest(source = source, enumerator = kind):
+                    items, add = make()
+
+                    action((enumerate(items), add, order))
+
+    def test_an_item_added_before_the_start_is_read(self) -> None:
+        def action(case: _IndexedCase) -> None:
+            enumerator, add, order = case
+
+            add(9)
+
+            self.assertEqual(_rest(enumerator), order([1, 2, 3, 9]))
+
+        self.__ForEachEnumerator(action)
+
+    def test_an_item_added_after_a_reset_is_read(self) -> None:
+        """After a step, at the end, and once stopped: the next start reads the source anew."""
+
+        def step(enumerator: IEnumerator[int]) -> None: enumerator.MoveNext()
+        def end(enumerator: IEnumerator[int]) -> None: _rest(enumerator)
+        def stop(enumerator: IEnumerator[int]) -> None:
+            enumerator.MoveNext()
+            enumerator.Stop()
+
+        rows: ReadOnlyArray[tuple[str, Method[IEnumerator[int]]]] = (("after a step", step), ("at the end", end), ("stopped", stop))
+
+        for moment, advance in rows:
+            def action(case: _IndexedCase) -> None:
+                enumerator, add, order = case
+
+                advance(enumerator)
+
+                self.assertIs(enumerator.TryReset(), True)
+
+                add(9)
+
+                self.assertEqual(_rest(enumerator), order([1, 2, 3, 9]))
+
+            with self.subTest(moment = moment): self.__ForEachEnumerator(action)
+
+    def test_a_cursor_resumes_where_it_was_placed(self) -> None:
+        """Resume() goes back to the last cursor placed, not to the highest index, and a cursor to its
+        own position. The enumeration goes on from there, the same way."""
+
+        for source, make, order in _INDEXED:
+            with self.subTest(source = source):
+                enumerator: IResumableEnumerator[int] = _resumableEnumerator(make()[0])
+                first, second, third = order([1, 2, 3])
+
+                enumerator.MoveNext()
+
+                cursor = enumerator.PlaceCursor()
+
+                enumerator.MoveNext()
+
+                # Held, since the enumerator refers to its cursors weakly.
+                last = enumerator.PlaceCursor()
+
+                enumerator.MoveNext()
+
+                self.assertEqual(enumerator.GetCurrent(), third)
+
+                enumerator.Resume()
+
+                self.assertEqual(enumerator.GetCurrent(), second)
+
+                cursor.Resume()
+
+                self.assertEqual(enumerator.GetCurrent(), first)
+                self.assertEqual(_rest(enumerator), [second, third])
+
+                del last
+
+    def test_a_write_goes_through_when_it_revokes_what_is_enumerated(self) -> None:
+        """What reads an immutable view does not answer any more once a write has revoked the view. An
+        enumerator that asked it for its count when it stops would raise within the write, which would
+        be lost, or within Stop()."""
+
+        rows: ReadOnlyArray[tuple[str, _Selector[ITuple[int]]]] = (
+            ("a tuple", lambda items: CreateTuple(items.AsSequence())),
+            ("a selection tuple", lambda items: CreateSelectionTuple(items, int)),
+            ("a circular tuple", lambda items: CircularTuple(items, 1)))
+        directions: ReadOnlyArray[tuple[str, _Selector[ITuple[int]]]] = (("forwards", lambda items: items), ("backwards", lambda items: items.AsReversed()))
+
+        for label, make in rows:
+            for direction, select in directions:
+                for kind, enumerate in _KINDS:
+                    for started in (True, False):
+                        with self.subTest(reader = label, direction = direction, enumerator = kind, started = started):
+                            items = CreateList([1, 2, 3])
+                            enumerator: IEnumerator[int] = enumerate(select(make(items.AsImmutable())))
+
+                            if started: enumerator.MoveNext()
+
+                            self.assertEqual(_outcome(lambda: items.Add(9)), "None", "the write was refused")
+                            self.assertEqual(_rest(items.GetEnumerator()), [1, 2, 3, 9])
+                            self.assertEqual(_outcome(enumerator.Stop), "None", "the stop was refused")
+
+    def test_each_option_reads_the_count_as_it_says(self) -> None:
+        """The list grows once before the start, and once after the first step. Only the enumerator that
+        has no option reads the count at each step, and sees the second item added."""
+
+        rows: ReadOnlyArray[tuple[IncrementalEnumerationOptions, list[int]]] = (
+            (IncrementalEnumerationOptions.Null, [1, 2, 3, 4, 5]),
+            (IncrementalEnumerationOptions.FixedSize, [1, 2, 3, 4]),
+            (IncrementalEnumerationOptions.Reversed, [4, 3, 2, 1]),
+            (IncrementalEnumerationOptions.FixedSize|IncrementalEnumerationOptions.Reversed, [4, 3, 2, 1]))
+
+        for options, expected in rows:
+            with self.subTest(options = str(options)):
+                items: list[int] = [1, 2, 3]
+                enumerator = _Growing(items, options)
+
+                items.append(4)
+                enumerator.MoveNext()
+
+                read: list[int] = [enumerator.GetCurrent()]
+
+                items.append(5)
+                read.extend(_rest(enumerator))
+
+                self.assertEqual(read, expected)
+
+class TestTheDirectionBenchesCanFail(unittest.TestCase):
+    """The benches of the direction, run against the defects they are meant to catch, the first two of
+    which stood in the drafts of 87858b47: green on the intact tree, red on the rebuilt one, by a failed
+    assertion and not by an error."""
+
+    def __assertFalls(self, name: str, *rebuilt: tuple[Any, dict[str, Any]]) -> None:
+        self.assertTrue(_run(TestAnIndexEnumeratorReadsItsSourceWhenItStarts, name).wasSuccessful(), f"{name} is expected to pass on the intact tree")
+
+        with ExitStack() as patches:
+            for target, members in rebuilt: patches.enter_context(mock.patch.multiple(target, **members))
+
+            broken: unittest.TestResult = _run(TestAnIndexEnumeratorReadsItsSourceWhenItStarts, name)
+
+        self.assertEqual(broken.errors, [], f"{name} raised on the rebuilt defect")
+        self.assertNotEqual(broken.failures, [], f"{name} did not fall on the rebuilt defect")
+
+    def test_the_benches_fall_when_the_count_is_read_at_the_creation(self) -> None:
+        def getMembers(cls: Any) -> tuple[Any, dict[str, Any]]:
+            construct: Any = getattr(cls, "__init__")
+
+            def create(self: Any, items: Any, reverse: bool = False) -> None:
+                construct(self, items, reverse)
+
+                self.count = items.GetCount()
+            def getCount(self: Any) -> Any: return self.count
+
+            return cls, {"__init__": create, "_GetMaxValue": getCount}
+
+        for name in ("test_an_item_added_before_the_start_is_read", "test_an_item_added_after_a_reset_is_read"):
+            with self.subTest(bench = name): self.__assertFalls(name, getMembers(TupleEnumerator), getMembers(ResumableTupleEnumerator))
+
+    def test_the_write_bench_falls_when_the_count_is_read_at_the_stop(self) -> None:
+        def reset(self: Any) -> None: self._SetValue(self._GetMaxValue())
+
+        self.__assertFalls("test_a_write_goes_through_when_it_revokes_what_is_enumerated", (IncrementalEnumerator, {"_OnAborted": reset}))
+
+    def test_the_benches_fall_when_the_direction_is_lost(self) -> None:
+        """The registry of a draft created its enumerators without the direction it was given."""
+
+        def getMembers(cls: Any) -> tuple[Any, dict[str, Any]]:
+            construct: Any = getattr(cls, "__init__")
+
+            def create(self: Any, items: Any, reverse: bool = False) -> None: construct(self, items)
+
+            return cls, {"__init__": create}
+
+        for name in ("test_an_item_added_before_the_start_is_read", "test_an_item_added_after_a_reset_is_read", "test_a_cursor_resumes_where_it_was_placed"):
+            with self.subTest(bench = name): self.__assertFalls(name, getMembers(TupleEnumerator), getMembers(ResumableTupleEnumerator))
+
+    def test_the_cursor_bench_falls_when_a_cursor_counts_from_the_other_end(self) -> None:
+        def setCursor(self: Any, value: int) -> None: self._SetValue(self._GetMaxValue() - 1 - value)
+
+        self.__assertFalls("test_a_cursor_resumes_where_it_was_placed", (ResumableIncrementalEnumerator, {"_SetCursor": setCursor}))
+
+    def test_the_option_bench_falls_when_an_option_is_ignored(self) -> None:
+        hasFlag: Any = getattr(EnumerationExtensions, "HasFlag")
+
+        for option in (IncrementalEnumerationOptions.FixedSize, IncrementalEnumerationOptions.Reversed):
+            def ignoring(options: Any, flag: Any) -> bool: return flag is not option and hasFlag(options, flag)
+
+            with self.subTest(option = str(option)): self.__assertFalls("test_each_option_reads_the_count_as_it_says", (EnumerationExtensions, {"HasFlag": ignoring}))
 
 if __name__ == "__main__": unittest.main()
