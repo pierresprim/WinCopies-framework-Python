@@ -84,6 +84,11 @@ class ReadOnlySequenceBase[T](_Sequence[T]):
 
     @abstractmethod
     def _TryGetReversedIterator(self) -> Iterator[T]|None:
+        """
+        Gets a new iterator over the items of this sequence, from the last one to the first one.
+
+        Returns:
+            A new iterator over the items in the reverse order, or None if there is nothing to iterate over."""
         ...
 
     @final

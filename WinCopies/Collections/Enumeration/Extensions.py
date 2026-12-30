@@ -45,11 +45,24 @@ class DelegateEnumerator[T](EnumeratorBase[T]):
         super()._OnEnded()
 
 class IncrementalEnumerationOptions(IntFlag):
+    """Tells how an incremental enumerator goes through its indices."""
+
     Null = 0
+    """The indices go up from 0, and their number is read at each step."""
     FixedSize = auto()
+    """The number of indices is read once, each time that the enumeration starts. It changes nothing to a reversed enumeration, which reads it once in any case."""
     Reversed = auto()
+    """The indices go down from the last one to 0, and their number is read once, each time that the enumeration starts."""
 
 class IncrementalEnumerator[T](EnumeratorBase[T]):
+    """
+    Goes through indices one by one, and lets its derived class give the item of each of them.
+
+    The number of indices is read only between the start of an enumeration and its end. An enumerator that is not started, or that is reset, thus follows the changes made until it starts, and one whose source does not answer any more can still be stopped.
+
+    Args:
+        options: How to go through the indices.
+    """
     def __init__(self, options: IncrementalEnumerationOptions = IncrementalEnumerationOptions.Null) -> None:
         def getDelegates() -> tuple[Function[int], Predicate[int]]:
             def getDelegates(func: Function[int]) -> tuple[Function[int], Predicate[int]]:
@@ -103,6 +116,11 @@ class IncrementalEnumerator[T](EnumeratorBase[T]):
     
     @abstractmethod
     def _GetMaxValue(self) -> int:
+        """
+        Gets the number of indices to go through, which is one more than the last of them.
+
+        Returns:
+            The number of indices."""
         ...
 
     def _OnStarting(self) -> bool:

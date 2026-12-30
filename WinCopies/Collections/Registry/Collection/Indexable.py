@@ -11,21 +11,44 @@ from WinCopies.Collections.Registry.Collection import IEnumeratorRegistry as _IE
 from WinCopies.Typing.Enum import IntFlag
 
 class EnumeratorCreationOptions(IntFlag):
+    """Tells how a write of a collection reaches an enumerator that its monitor creates, and in which order that enumerator reads the items."""
+
     Null = 0
+    """The enumerator reads the items from the first one. A write invalidates it only while it is enumerating, and it can then be reset."""
     Strict = auto()
+    """A write revokes the enumerator, whether it is started or not, and it can then no longer be reset."""
     Reversed = auto()
+    """The enumerator reads the items from the last one."""
 
 class IEnumeratorMonitor(IInterface):
     def __init__(self) -> None: super().__init__()
     
     @abstractmethod
     def CreateEnumerator[T](self, items: ITuple[T], options: EnumeratorCreationOptions = EnumeratorCreationOptions.Null) -> IInvalidatableEnumerator[T]:
+        """
+        Creates an enumerator over the given items, which the writes of the collection that this monitor belongs to reach.
+
+        Args:
+            items: The items to enumerate.
+            options: How the writes reach the enumerator, and in which order it reads the items.
+
+        Returns:
+            A new enumerator over items."""
         ...
 class IResumableEnumeratorMonitor(IEnumeratorMonitor):
     def __init__(self) -> None: super().__init__()
     
     @abstractmethod
     def CreateResumableEnumerator[T](self, items: ITuple[T], options: EnumeratorCreationOptions = EnumeratorCreationOptions.Null) -> IInvalidatableResumableEnumerator[T]:
+        """
+        Creates a resumable enumerator over the given items, which the writes of the collection that this monitor belongs to reach.
+
+        Args:
+            items: The items to enumerate.
+            options: How the writes reach the enumerator, and in which order it reads the items.
+
+        Returns:
+            A new resumable enumerator over items."""
         ...
 
 class IEnumeratorRegistry(_IEnumeratorRegistry[IEnumeratorMonitor], IEnumeratorMonitor):
