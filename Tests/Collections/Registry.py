@@ -42,12 +42,13 @@ import WinCopies.Collections.Abstract.Mapping as AbstractMapping
 import WinCopies.Collections.Extensions.Kernel as CollectionKernel
 
 from WinCopies import Abstract
+from WinCopies.Collections import DuplicateKeyError
 from WinCopies.Collections.Abstract.Collection import (Tuple as ConvertingTuple, EquatableTuple as ConvertingEquatableTuple, HashableTuple as ConvertingHashableTuple,
                                                        List as ConvertingList)
 from WinCopies.Collections.Abstraction.Collection import (Tuple, EquatableTuple, HashableTuple,
                                                           Array, ArrayList, ArrayCollection, SizedArray,
                                                           List, SortedList,
-                                                          TryCreateSizedList)
+                                                          MakeList, TryCreateSizedList)
 from WinCopies.Collections.Abstraction.Collection import _ArrayCollection #pyright: ignore[reportPrivateUsage]
 from WinCopies.Collections.Abstraction.Mapping import CreateSet, CreateDictionary
 from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateOrderedSet
@@ -225,9 +226,9 @@ class _ConvertingTuple(ConvertingTuple[int, str]):
     def GetMutability(self) -> Mutability: return Mutability.ReadOnly
 # The opt-in is the consumer's, not the template's: Abstract.Collection.List leaves
 # _Reverse abstract so that each subclass decides what a reversal means for it, exactly
-# as the framework's own Selection.List opts in rather than inheriting a decision. A
-# converter reorders without converting, so the pairwise default is right here -- and it
-# is what this double did before the hook existed.
+# as the framework's own Selection.List decides to have its container reverse itself. The
+# pairwise default writes back what the converters made of each item, which is right here
+# only because these ones lose nothing of it, and the container refuses none.
 class _ConvertingList(ConvertingList[int, str], IDefaultMutableSequence[str]):
     """Two-way converter over an inner list of ints."""
 
@@ -3031,6 +3032,44 @@ class TestProtocolReversal(unittest.TestCase):
                 self.assertEqual(after, tuple(reversed(before)),
                                  f"{name}.reverse() left the order unchanged" if after == before else f"{name}.reverse() produced {after}")
 
+    def __AssertReversesItsContainer[TIn, TOut](self, create: Function[_IList[TIn]], converters: Converters[TIn, TOut]) -> None:
+        """Reverses a selection list, by itself then through its reversed view, and checks the items
+        that its container holds."""
+
+        def reverse(items: _IList[TOut]) -> None:
+            # A refusal is a failure of the bench, not an error of it.
+            try: items.AsMutableSequence().reverse()
+            except DuplicateKeyError as error: self.fail(f"reverse() was refused: {error}")
+
+        def getSelection(items: _IList[TOut]) -> _IList[TOut]: return items
+        def getReversedView(items: _IList[TOut]) -> _IList[TOut]: return items.AsReversed()
+
+        for through, select in (("the selection list", getSelection), ("its reversed view", getReversedView)):
+            with self.subTest(through = through):
+                source: _IList[TIn] = create()
+                before: ReadOnlyArray[Any] = _snapshot(source)
+
+                reverse(select(SelectionList(source, converters)))
+
+                self.assertEqual(_snapshot(source), tuple(reversed(before)))
+
+    def test_a_selection_list_keeps_what_its_converters_lose(self) -> None:
+        """The items of the container change places and keep their values, as they do through Swap:
+        nothing is converted, so nothing of what the converters would lose is lost."""
+
+        converters: Converters[float, int] = Converters(int, float)
+
+        self.__AssertReversesItsContainer(lambda: MakeList(1.4, 2.6, 3.5), converters)
+
+    def test_a_selection_list_over_an_ordered_set_is_reversed(self) -> None:
+        """An ordered set refuses the momentary duplicate of a reversal by assignment, and reverses
+        itself when it is asked to."""
+
+        def shift(item: int) -> int: return item + 10
+        def shiftBack(item: int) -> int: return item - 10
+
+        self.__AssertReversesItsContainer(lambda: CreateOrderedSet(_createTuple()).AsList(), Converters(shift, shiftBack))
+
 # ---------------------------------------------------------------------------
 # The non-vacuity control, domiciled
 # ---------------------------------------------------------------------------
@@ -3359,6 +3398,23 @@ class TestHarnessNonVacuity(unittest.TestCase):
 
         self.assertEqual(len(broken.errors), 0, f"{name} raised on the rebuilt defect")
         self.assertTrue(_fellIn(broken, name), f"{name} did not fall on the rebuilt defect")
+
+    def test_the_selection_reversal_benches_fall_when_it_reverses_by_assignment(self) -> None:
+        """A selection list that takes the pairwise default writes back what its converters made of
+        each item, and an ordered set refuses the first one."""
+
+        def reverse(self: Any) -> None: self._ReverseDefault()
+
+        for name in ("test_a_selection_list_keeps_what_its_converters_lose", "test_a_selection_list_over_an_ordered_set_is_reversed"):
+            with self.subTest(bench = name):
+                bench: ReadOnlyArray[tuple[type[unittest.TestCase], str]] = ((TestProtocolReversal, name),)
+
+                self.assertEqual(_fallen(_runBenches(bench)), 0, f"{name} is expected to pass on the intact tree")
+
+                with mock.patch.object(SelectionList, "_Reverse", reverse): broken: unittest.TestResult = _runBenches(bench)
+
+                self.assertEqual(len(broken.errors), 0, f"{name} raised on the rebuilt defect")
+                self.assertTrue(_fellIn(broken, name), f"{name} did not fall on the rebuilt defect")
 
 def _spanSubjects() -> ReadOnlyArray[_MutableCaseBase]:
     """The cases whose slice assignment goes through the span hook, measured rather than
