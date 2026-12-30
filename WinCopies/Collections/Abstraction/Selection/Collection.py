@@ -75,10 +75,6 @@ class List[TIn, TOut](_List[TIn, TOut], TwoWayConverter[TIn, TOut]):
     def _GetConverters(self) -> IConverters[TIn, TOut]: return self.__converters
     
     def _Clone(self, items: IList[TIn]) -> List[TIn, TOut]: return List(items, self.__converters)
-
-    # The container reverses itself, as it swaps and moves its items: assigning each item in turn would write back what the converters made of it, and an ordered set would refuse the first one as a duplicate.
-    @final
-    def _Reverse(self) -> None: self._GetContainer().AsMutableSequence().reverse()
     
     @final
     def GetMutability(self) -> Mutability: return Mutability.Mutable

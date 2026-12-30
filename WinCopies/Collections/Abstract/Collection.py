@@ -691,6 +691,10 @@ class List[TIn, TOut](ArrayAbstract[TIn, TOut, IList[TIn]], CollectionBase[TOut]
     
     @final
     def Clear(self) -> None: self._GetContainer().Clear()
+
+    # The container reverses itself, as it swaps and moves its items: assigning each item in turn would write back what the converters made of it, and an ordered set would refuse the first one as a duplicate.
+    @final
+    def _Reverse(self) -> None: self._GetContainer().AsMutableSequence().reverse()
     
     @overload
     def __getitem__(self, index: SupportsIndex) -> TOut: ...
