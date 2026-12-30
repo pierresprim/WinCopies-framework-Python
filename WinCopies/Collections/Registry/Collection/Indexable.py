@@ -1,4 +1,5 @@
 from abc import abstractmethod
+from enum import auto
 from typing import final
 
 from WinCopies import IInterface
@@ -7,18 +8,24 @@ from WinCopies.Collections.Enumeration.Core import IInvalidatableEnumerator
 from WinCopies.Collections.Enumeration.Resumable import IInvalidatableResumableEnumerator
 from WinCopies.Collections.Registry import IActivatableMonitor, ICollectionRegistrar
 from WinCopies.Collections.Registry.Collection import IEnumeratorRegistry as _IEnumeratorRegistry, ICollectionRegistries as _ICollectionRegistries, MonitorsBase as _MonitorsBase, CollectionRegistriesBase as _CollectionRegistries
+from WinCopies.Typing.Enum import IntFlag
+
+class EnumeratorCreationOptions(IntFlag):
+    Null = 0
+    Strict = auto()
+    Reversed = auto()
 
 class IEnumeratorMonitor(IInterface):
     def __init__(self) -> None: super().__init__()
     
     @abstractmethod
-    def CreateEnumerator[T](self, items: ITuple[T], strict: bool = False) -> IInvalidatableEnumerator[T]:
+    def CreateEnumerator[T](self, items: ITuple[T], options: EnumeratorCreationOptions = EnumeratorCreationOptions.Null) -> IInvalidatableEnumerator[T]:
         ...
 class IResumableEnumeratorMonitor(IEnumeratorMonitor):
     def __init__(self) -> None: super().__init__()
     
     @abstractmethod
-    def CreateResumableEnumerator[T](self, items: ITuple[T], strict: bool = False) -> IInvalidatableResumableEnumerator[T]:
+    def CreateResumableEnumerator[T](self, items: ITuple[T], options: EnumeratorCreationOptions = EnumeratorCreationOptions.Null) -> IInvalidatableResumableEnumerator[T]:
         ...
 
 class IEnumeratorRegistry(_IEnumeratorRegistry[IEnumeratorMonitor], IEnumeratorMonitor):

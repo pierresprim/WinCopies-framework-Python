@@ -3,7 +3,7 @@ from __future__ import annotations
 from abc import abstractmethod
 from typing import Callable, final
 
-from WinCopies.Collections.Enumeration.Extensions import IncrementalEnumerator
+from WinCopies.Collections.Enumeration.Extensions import IncrementalEnumerationOptions, IncrementalEnumerator
 from WinCopies.Collections.Enumeration.Resumable import ICookie as ICookieBase, IResumableEnumerationCursor, IDefaultResumableEnumerationCursorRegistry, IDefaultResumableEnumerator, ResumableEnumerationCursor
 from WinCopies.Collections.Generation import INode
 from WinCopies.Collections.Registry.Sorted import ISortedDisposableObjectRegistry, SortedDisposableObjectRegistry
@@ -77,8 +77,8 @@ class _ResumableEnumerationCursorRegistry(ResumableIncrementalEnumerationCursorR
         cursor._InitializeCookie(node, cookie) # pyright: ignore[reportPrivateUsage]
 
 class ResumableIncrementalEnumerator[T](IncrementalEnumerator[T], IDefaultResumableEnumerator[T, int]):
-    def __init__(self) -> None:
-        super().__init__()
+    def __init__(self, options: IncrementalEnumerationOptions = IncrementalEnumerationOptions.Null) -> None:
+        super().__init__(options)
         
         self.__cursors: IResumableIncrementalEnumerationCursorRegistry[_ResumableIncrementalEnumerationCursor] = _ResumableEnumerationCursorRegistry(self._CreateCursorCookie())
     

@@ -10,8 +10,10 @@ from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
 from WinCopies.Collections.Extensions.Core import ITuple, IEquatableTuple
 from WinCopies.Collections.Extensions.Kernel import GetTupleString
 from WinCopies.Collections.Extensions.Monitoring.Core import ICollectionViewMonitor, IEquatableCollectionViewMonitor
-from WinCopies.Collections.Registry.Collection.Indexable import IResumableEnumeratorMonitor
+from WinCopies.Collections.Registry.Collection.Indexable import EnumeratorCreationOptions, IResumableEnumeratorMonitor
 from WinCopies.Collections.Util import CreateSequence, CreateTuple
+
+from WinCopies.Enum import HasFlag
 
 from WinCopies.Typing import INullable, NotSupportedError, GetNullableValue
 from WinCopies.Typing.Delegate import Converter
@@ -171,29 +173,29 @@ def CountAsIterable[T](items: ICountableEnumerable[T]|_Collection[T]|Iterable[T]
     return TryCountFromContainer(items, True, __GetSelector(selector))
 
 @overload
-def TryGetEnumerator[T](items: ITuple[T], enumeratorMonitor: IResumableEnumeratorMonitor, strict: bool = False) -> IEnumerator[T]: ...
+def TryGetEnumerator[T](items: ITuple[T], enumeratorMonitor: IResumableEnumeratorMonitor, options: EnumeratorCreationOptions = EnumeratorCreationOptions.Null) -> IEnumerator[T]: ...
 @overload
-def TryGetEnumerator[T](items: ITuple[T], enumeratorMonitor: None, strict: bool = False) -> None: ...
+def TryGetEnumerator[T](items: ITuple[T], enumeratorMonitor: None, options: EnumeratorCreationOptions = EnumeratorCreationOptions.Null) -> None: ...
 @overload
-def TryGetEnumerator[T](items: ITuple[T], enumeratorMonitor: IResumableEnumeratorMonitor|None, strict: bool = False) -> IEnumerator[T]|None: ...
+def TryGetEnumerator[T](items: ITuple[T], enumeratorMonitor: IResumableEnumeratorMonitor|None, options: EnumeratorCreationOptions = EnumeratorCreationOptions.Null) -> IEnumerator[T]|None: ...
 
-def TryGetEnumerator[T](items: ITuple[T], enumeratorMonitor: IResumableEnumeratorMonitor|None, strict: bool = False) -> IEnumerator[T]|None:
-    return None if enumeratorMonitor is None else enumeratorMonitor.CreateEnumerator(items, strict)
-def GetEnumerator[T](items: ITuple[T], enumeratorMonitor: IResumableEnumeratorMonitor|None, strict: bool = False) -> IEnumerator[T]:
-    enumerator: IEnumerator[T]|None = TryGetEnumerator(items, enumeratorMonitor, strict)
+def TryGetEnumerator[T](items: ITuple[T], enumeratorMonitor: IResumableEnumeratorMonitor|None, options: EnumeratorCreationOptions = EnumeratorCreationOptions.Null) -> IEnumerator[T]|None:
+    return None if enumeratorMonitor is None else enumeratorMonitor.CreateEnumerator(items, options)
+def GetEnumerator[T](items: ITuple[T], enumeratorMonitor: IResumableEnumeratorMonitor|None, options: EnumeratorCreationOptions = EnumeratorCreationOptions.Null) -> IEnumerator[T]:
+    enumerator: IEnumerator[T]|None = TryGetEnumerator(items, enumeratorMonitor, options)
 
-    return TupleEnumerator(items) if enumerator is None else enumerator
+    return TupleEnumerator(items, HasFlag(options, EnumeratorCreationOptions.Reversed)) if enumerator is None else enumerator
 
 @overload
-def TryGetResumableEnumerator[T](items: ITuple[T], enumeratorMonitor: IResumableEnumeratorMonitor, strict: bool = False) -> IResumableEnumerator[T]: ...
+def TryGetResumableEnumerator[T](items: ITuple[T], enumeratorMonitor: IResumableEnumeratorMonitor, options: EnumeratorCreationOptions = EnumeratorCreationOptions.Null) -> IResumableEnumerator[T]: ...
 @overload
-def TryGetResumableEnumerator[T](items: ITuple[T], enumeratorMonitor: None, strict: bool = False) -> None: ...
+def TryGetResumableEnumerator[T](items: ITuple[T], enumeratorMonitor: None, options: EnumeratorCreationOptions = EnumeratorCreationOptions.Null) -> None: ...
 @overload
-def TryGetResumableEnumerator[T](items: ITuple[T], enumeratorMonitor: IResumableEnumeratorMonitor|None, strict: bool = False) -> IResumableEnumerator[T]|None: ...
+def TryGetResumableEnumerator[T](items: ITuple[T], enumeratorMonitor: IResumableEnumeratorMonitor|None, options: EnumeratorCreationOptions = EnumeratorCreationOptions.Null) -> IResumableEnumerator[T]|None: ...
 
-def TryGetResumableEnumerator[T](items: ITuple[T], enumeratorMonitor: IResumableEnumeratorMonitor|None, strict: bool = False) -> IResumableEnumerator[T]|None:
-    return None if enumeratorMonitor is None else enumeratorMonitor.CreateResumableEnumerator(items, strict)
-def GetResumableEnumerator[T](items: ITuple[T], enumeratorMonitor: IResumableEnumeratorMonitor|None, strict: bool = False) -> IResumableEnumerator[T]:
-    enumerator: IResumableEnumerator[T]|None = TryGetResumableEnumerator(items, enumeratorMonitor, strict)
+def TryGetResumableEnumerator[T](items: ITuple[T], enumeratorMonitor: IResumableEnumeratorMonitor|None, options: EnumeratorCreationOptions = EnumeratorCreationOptions.Null) -> IResumableEnumerator[T]|None:
+    return None if enumeratorMonitor is None else enumeratorMonitor.CreateResumableEnumerator(items, options)
+def GetResumableEnumerator[T](items: ITuple[T], enumeratorMonitor: IResumableEnumeratorMonitor|None, options: EnumeratorCreationOptions = EnumeratorCreationOptions.Null) -> IResumableEnumerator[T]:
+    enumerator: IResumableEnumerator[T]|None = TryGetResumableEnumerator(items, enumeratorMonitor, options)
 
-    return ResumableTupleEnumerator(items) if enumerator is None else enumerator
+    return ResumableTupleEnumerator(items, HasFlag(options, EnumeratorCreationOptions.Reversed)) if enumerator is None else enumerator

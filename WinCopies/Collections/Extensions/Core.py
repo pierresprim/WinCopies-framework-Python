@@ -20,8 +20,9 @@ from WinCopies.Collections.Extensions.Reversed import IReversedSortedTuple
 from WinCopies.Collections.Extensions.Sorted import IImmutableSortedTupleProvider as _IImmutableSortedTupleProvider, ISortedTupleCollection as _ISortedTupleCollection, ISortedListCollection as _ISortedListCollection
 from WinCopies.Collections.Generation import IRemovable
 from WinCopies.Collections.Registry import IActivatableMonitor, IActivationObject
-from WinCopies.Collections.Registry.Collection.Indexable import IResumableEnumeratorMonitor
+from WinCopies.Collections.Registry.Collection.Indexable import EnumeratorCreationOptions, IResumableEnumeratorMonitor
 from WinCopies.Collections.Util import GetSequenceIndex, CreateTuple
+from WinCopies.Enum import HasFlag
 from WinCopies.Typing.Collection import ReadOnlyArray
 from WinCopies.Typing.Comparison import EquatableProtocol, HashableProtocol
 from WinCopies.Typing.Delegate import Method
@@ -306,9 +307,9 @@ class _DefaultMonitor(Abstract, IResumableEnumeratorMonitor, IRevocableViewMonit
     def Remove(self) -> None: pass
 
     @final
-    def CreateEnumerator[T](self, items: _ITupleCore[T], strict: bool = False) -> IInvalidatableEnumerator[T]: return TupleEnumerator(items)
+    def CreateEnumerator[T](self, items: _ITupleCore[T], options: EnumeratorCreationOptions = EnumeratorCreationOptions.Null) -> IInvalidatableEnumerator[T]: return TupleEnumerator(items, HasFlag(options, EnumeratorCreationOptions.Reversed))
     @final
-    def CreateResumableEnumerator[T](self, items: _ITupleCore[T], strict: bool = False) -> IInvalidatableResumableEnumerator[T]: return ResumableTupleEnumerator(items)
+    def CreateResumableEnumerator[T](self, items: _ITupleCore[T], options: EnumeratorCreationOptions = EnumeratorCreationOptions.Null) -> IInvalidatableResumableEnumerator[T]: return ResumableTupleEnumerator(items, HasFlag(options, EnumeratorCreationOptions.Reversed))
 
 @final
 class _CollectionMonitors(_DefaultMonitor, ICollectionMonitors):

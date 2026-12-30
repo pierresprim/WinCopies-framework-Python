@@ -22,7 +22,7 @@ from WinCopies.Collections.Extensions.Kernel import GetTupleString
 from WinCopies.Collections.Extensions.Util import GetEnumerator, GetResumableEnumerator
 from WinCopies.Collections.Linked.Singly import IReadOnlyCountableEnumerableList, IReadOnlyCountableEnumerableQueue, IReadOnlyCountableEnumerableStack
 from WinCopies.Collections.Registry import IActivationObject, IActivatableMonitor, IActivatableRegistry
-from WinCopies.Collections.Registry.Collection.Indexable import IResumableEnumeratorMonitor
+from WinCopies.Collections.Registry.Collection.Indexable import EnumeratorCreationOptions, IResumableEnumeratorMonitor
 from WinCopies.Collections.Registry.Core import InvalidatableObjectRegistry
 
 from WinCopies.Delegates import ConcatenateMethods
@@ -326,9 +326,9 @@ class RevocableViewAbstract[TItem, TCollection](SequenceAbstract[TItem], _IRevoc
     def GetCollectionMonitors(self) -> ICollectionMonitors: return self._GetItems().GetCollectionMonitors()
 
     @final
-    def TryGetEnumerator(self) -> IEnumerator[TItem]: return GetEnumerator(self._GetItems(), self.__GetEnumeratorMonitor(), True)
+    def TryGetEnumerator(self) -> IEnumerator[TItem]: return GetEnumerator(self._GetItems(), self.__GetEnumeratorMonitor(), EnumeratorCreationOptions.Strict)
     @final
-    def TryGetResumableEnumerator(self) -> IResumableEnumerator[TItem]: return GetResumableEnumerator(self._GetItems(), self.__GetEnumeratorMonitor(), True)
+    def TryGetResumableEnumerator(self) -> IResumableEnumerator[TItem]: return GetResumableEnumerator(self._GetItems(), self.__GetEnumeratorMonitor(), EnumeratorCreationOptions.Strict)
 
     @final
     def _AsReversed(self) -> TCollection:

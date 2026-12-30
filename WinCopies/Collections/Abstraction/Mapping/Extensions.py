@@ -30,6 +30,7 @@ from WinCopies.Collections.Linked.Singly import ICountableEnumerableQueue, Creat
 from WinCopies.Collections.Loop import AreEquals
 from WinCopies.Collections.Range import RemoveItems
 from WinCopies.Collections.Range.Extensions import SetOrderedItems, TrySetOrderedValue
+from WinCopies.Collections.Registry.Collection.Indexable import EnumeratorCreationOptions
 from WinCopies.Collections.Util import MakeSet, ReverseFoundIndex, CreateSet, GetSequenceIndex, GetDuplicateItemError, ThrowDuplicateItemError, ThrowRepeatedItemError
 from WinCopies.Typing import INullable
 from WinCopies.Typing.Comparison import INotHashableValue, HashableProtocol
@@ -252,8 +253,8 @@ class _ReadOnlyOrderedSetReversedTuple[T: HashableProtocol](_ReadOnlyOrderedSetT
     
     def TryGetValue(self, key: int) -> INullable[T]: return self._GetContainer().TryGetValue(self.ReverseIndex(key))
     
-    def TryGetEnumerator(self) -> IEnumerator[T]: return self.GetCollectionMonitors().GetEnumeratorMonitor().CreateEnumerator(self)
-    def TryGetResumableEnumerator(self) -> IResumableEnumerator[T]: return self.GetCollectionMonitors().GetEnumeratorMonitor().CreateResumableEnumerator(self)
+    def TryGetEnumerator(self) -> IEnumerator[T]: return self.GetCollectionMonitors().GetEnumeratorMonitor().CreateEnumerator(self._GetContainer(), EnumeratorCreationOptions.Reversed)
+    def TryGetResumableEnumerator(self) -> IResumableEnumerator[T]: return self.GetCollectionMonitors().GetEnumeratorMonitor().CreateResumableEnumerator(self._GetContainer(), EnumeratorCreationOptions.Reversed)
     
     def SliceAt(self, key: slice) -> IEquatableTuple[T]: return _ReadOnlyOrderedSetTuple(self._GetContainer().SliceAt(self.ReverseKey(key)))
     

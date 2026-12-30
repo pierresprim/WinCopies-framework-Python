@@ -23,7 +23,7 @@ from WinCopies.Collections.Extensions.View import (IReversedTupleViewProvider as
 from WinCopies.Collections.Extensions.Monitoring.Core import ICollectionViewMonitor, ISortedCollectionViewMonitor
 from WinCopies.Collections.Extensions.Monitoring.View.Core import CollectionViewMonitor, EquatableCollectionViewMonitor, SortedCollectionViewMonitor
 from WinCopies.Collections.Iteration.Extensions import Reverse
-from WinCopies.Collections.Registry.Collection.Indexable import IResumableEnumeratorMonitor
+from WinCopies.Collections.Registry.Collection.Indexable import EnumeratorCreationOptions, IResumableEnumeratorMonitor
 from WinCopies.Collections.Range import SetItems
 from WinCopies.Collections.Util import ReverseIndexFromLast, GetSequenceIndex
 from WinCopies.Typing.Comparison import INotHashableValue, EquatableProtocol, HashableProtocol
@@ -67,9 +67,9 @@ class _ReversedBase[TItem, TCollectionIn, TCollectionOut](_ReversedAbstract[TIte
     def TryGetSourceMutability(self) -> Mutability: return self._GetInnerContainer().GetSourceMutability()
     
     @final
-    def TryGetEnumerator(self) -> IEnumerator[TItem]: return GetEnumerator(self, self._GetEnumeratorMonitor())
+    def TryGetEnumerator(self) -> IEnumerator[TItem]: return GetEnumerator(self._GetInnerContainer(), self._GetEnumeratorMonitor(), EnumeratorCreationOptions.Reversed)
     @final
-    def TryGetResumableEnumerator(self) -> IResumableEnumerator[TItem]: return GetResumableEnumerator(self, self._GetEnumeratorMonitor())
+    def TryGetResumableEnumerator(self) -> IResumableEnumerator[TItem]: return GetResumableEnumerator(self._GetInnerContainer(), self._GetEnumeratorMonitor(), EnumeratorCreationOptions.Reversed)
 
 class _Reversed[TItem, TCollection](_ReversedBase[TItem, TCollection, TCollection]):
     def __init__(self, items: TCollection) -> None: super().__init__(items)
