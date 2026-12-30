@@ -183,7 +183,7 @@ class IManagedCollectionBase[T](ITupleBase[T], IDefaultManagedCollection[T]):
 class IManagedCollection[T](IArrayBase[T], IDefaultManagedCollection[T]):
     def __init__(self) -> None: super().__init__()
 
-class _TupleBase[T](TupleAbstractBase[T], IManagedCollectionBase[T]):
+class _TupleAbstract[T](TupleAbstractBase[T], IDefaultManagedCollection[T]):
     def __init__(self) -> None: super().__init__()
 
     def __RegisterEnumerator[U: IInvalidatableEnumeratorBase](self, enumerator: U) -> U:
@@ -195,21 +195,14 @@ class _TupleBase[T](TupleAbstractBase[T], IManagedCollectionBase[T]):
     def TryGetEnumerator(self) -> IEnumerator[T]: return self.__RegisterEnumerator(TupleEnumerator(self))
     @final
     def TryGetResumableEnumerator(self) -> IResumableEnumerator[T]: return self.__RegisterEnumerator(ResumableTupleEnumerator(self))
+
+class _TupleBase[T](_TupleAbstract[T], IManagedCollectionBase[T]):
+    def __init__(self) -> None: super().__init__()
 class TupleBase[T](_TupleBase[T], TupleAbstract[T]):
     def __init__(self) -> None: super().__init__()
 
-class _ArrayAbstract[T](TupleAbstractBase[T], IManagedCollection[T]):
+class _ArrayAbstract[T](_TupleAbstract[T], IManagedCollection[T]):
     def __init__(self) -> None: super().__init__()
-
-    def __RegisterEnumerator[U: IInvalidatableEnumeratorBase](self, enumerator: U) -> U:
-        self._GetCollectionRegistries().GetEnumeratorRegistry().RegisterEnumerator(enumerator)
-
-        return enumerator
-    
-    @final
-    def TryGetEnumerator(self) -> IEnumerator[T]: return self.__RegisterEnumerator(TupleEnumerator(self))
-    @final
-    def TryGetResumableEnumerator(self) -> IResumableEnumerator[T]: return self.__RegisterEnumerator(ResumableTupleEnumerator(self))
 class ArrayAbstractAbstract[T](_ArrayAbstract[T], TupleAbstract[T]):
     def __init__(self) -> None: super().__init__()
 
