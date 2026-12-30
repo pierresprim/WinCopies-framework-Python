@@ -57,7 +57,7 @@ class _ReversedBase[TItem, TCollectionIn, TCollectionOut](_ReversedAbstract[TIte
     def __init__(self, items: TCollectionIn) -> None: super().__init__(items)
 
     @final
-    def _TryGetEnumeratorMonitor(self) -> IResumableEnumeratorMonitor:
+    def _GetEnumeratorMonitor(self) -> IResumableEnumeratorMonitor:
         return self.GetCollectionMonitors().GetEnumeratorMonitor()
     
     @final
@@ -67,9 +67,9 @@ class _ReversedBase[TItem, TCollectionIn, TCollectionOut](_ReversedAbstract[TIte
     def TryGetSourceMutability(self) -> Mutability: return self._GetInnerContainer().GetSourceMutability()
     
     @final
-    def TryGetEnumerator(self) -> IEnumerator[TItem]: return GetEnumerator(self, self._TryGetEnumeratorMonitor())
+    def TryGetEnumerator(self) -> IEnumerator[TItem]: return GetEnumerator(self, self._GetEnumeratorMonitor())
     @final
-    def TryGetResumableEnumerator(self) -> IResumableEnumerator[TItem]: return GetResumableEnumerator(self, self._TryGetEnumeratorMonitor())
+    def TryGetResumableEnumerator(self) -> IResumableEnumerator[TItem]: return GetResumableEnumerator(self, self._GetEnumeratorMonitor())
 
 class _Reversed[TItem, TCollection](_ReversedBase[TItem, TCollection, TCollection]):
     def __init__(self, items: TCollection) -> None: super().__init__(items)
