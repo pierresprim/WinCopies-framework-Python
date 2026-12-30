@@ -7,7 +7,7 @@ from typing import Self as Self, final, Any
 from WinCopies.Collections.Core import (ICountableCollection, IReadOnlyCountableList,
                                         IListAbstract,
                                         ICountableList as ICountableListBase)
-from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, GetIterator, AsIterator
+from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IReversableCountableEnumerable, GetIterator, AsIterator
 from WinCopies.Collections.Util import GetSequenceIndex, GetSequenceInsertionIndex
 
 class IReadOnlyCollection[T](IReadOnlyCountableList[T], ICountableEnumerable[T]):
@@ -82,12 +82,17 @@ class ReadOnlyCollection[T](ReadOnlyCollectionBase[T]):
 class ReadOnlySequenceBase[T](_Sequence[T]):
     def __init__(self) -> None: super().__init__()
 
+    @abstractmethod
+    def _TryGetReversedIterator(self) -> Iterator[T]|None:
+        ...
+
     @final
-    def count(self, value: Any) -> int:
-        return super().count(value)
+    def __reversed__(self) -> Iterator[T]: return GetIterator(self._TryGetReversedIterator())
+
     @final
-    def index(self, value: Any, start: int = 0, stop: int|None = None) -> int:
-        return super().index(value, start, len(self) if stop is None else stop)
+    def count(self, value: Any) -> int: return super().count(value)
+    @final
+    def index(self, value: Any, start: int = 0, stop: int|None = None) -> int: return super().index(value, start, len(self) if stop is None else stop)
 class ReadOnlySequence[T](ReadOnlySequenceBase[T], ReadOnlyCollectionBase[T]):
     def __init__(self) -> None: super().__init__()
     
@@ -111,8 +116,10 @@ class _IMutableSequence[T](IMutableSequence[T]):
     def _Reverse(self) -> None: # TODO: Should be part of public API and available for arrays and lists
         ...
 
-class Sequence[T](ReadOnlySequence[T], ISequence[T]):
+class Sequence[T](ReadOnlySequence[T], ISequence[T], IReversableCountableEnumerable[T]):
     def __init__(self) -> None: super().__init__()
+
+    def _TryGetReversedIterator(self) -> Iterator[T]|None: return AsIterator(self.AsReversed().TryGetEnumerator())
     
     @final
     def AsSequence(self) -> _Sequence[T]: return self

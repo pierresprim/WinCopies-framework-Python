@@ -33,7 +33,7 @@ class ReversedImmutableTuple[TItem, TCollection](ImmutableTupleAbstract[TItem], 
     @final
     def _TryGetIterator(self) -> Iterator[TItem]: return reversed(self._GetInnerTuple().AsSequence())
     @final
-    def __reversed__(self) -> Iterator[TItem]: return iter(self._GetInnerTuple().AsSequence())
+    def _TryGetReversedIterator(self) -> Iterator[TItem]: return iter(self._GetInnerTuple().AsSequence())
 
     @final
     def AsSequence(self) -> Sequence[TItem]: return self

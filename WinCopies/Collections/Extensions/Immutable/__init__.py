@@ -103,7 +103,7 @@ class ImmutableTupleBase[TItem, TCollection](ImmutableTupleAbstract[TItem]):
     @final
     def _TryGetIterator(self) -> Iterator[TItem]: return iter(self._GetItems())
     @final
-    def __reversed__(self) -> Iterator[TItem]: return reversed(self._GetItems())
+    def _TryGetReversedIterator(self) -> Iterator[TItem]: return reversed(self._GetItems())
 
     @final
     def ToString(self) -> str: return GetTupleString(self._GetItems(), self.GetMutability())
