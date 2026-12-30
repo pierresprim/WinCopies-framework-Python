@@ -8,7 +8,6 @@ from WinCopies.Collections.Abstract.Collection import (Tuple as _Tuple, Equatabl
 from WinCopies.Collections.Abstract.Mapping import Set as _Set, Dictionary as _Dictionary
 from WinCopies.Collections.Abstraction.Selection import IConverters, ConverterBase, TwoWayConverter
 from WinCopies.Collections.Core import Mutability
-from WinCopies.Collections.Extensions import IDefaultMutableSequence
 from WinCopies.Collections.Extensions.Core import (ITuple, IEquatableTuple, IHashableTuple,
                                                    IArray, IList)
 from WinCopies.Collections.Extensions.Mapping import ISet, IDictionary
@@ -66,7 +65,7 @@ class Array[TIn, TOut](_Array[TIn, TOut], TwoWayConverter[TIn, TOut]):
     @final
     def GetMutability(self) -> Mutability: return Mutability.FixedSize
 
-class List[TIn, TOut](_List[TIn, TOut], TwoWayConverter[TIn, TOut], IDefaultMutableSequence[TOut]):
+class List[TIn, TOut](_List[TIn, TOut], TwoWayConverter[TIn, TOut]):
     def __init__(self, items: IList[TIn]|MutableSequence[TIn]|Iterable[TIn], converters: IConverters[TIn, TOut]) -> None:
         super().__init__(items)
 
@@ -76,6 +75,10 @@ class List[TIn, TOut](_List[TIn, TOut], TwoWayConverter[TIn, TOut], IDefaultMuta
     def _GetConverters(self) -> IConverters[TIn, TOut]: return self.__converters
     
     def _Clone(self, items: IList[TIn]) -> List[TIn, TOut]: return List(items, self.__converters)
+
+    # The container reverses itself, as it swaps and moves its items: assigning each item in turn would write back what the converters made of it, and an ordered set would refuse the first one as a duplicate.
+    @final
+    def _Reverse(self) -> None: self._GetContainer().AsMutableSequence().reverse()
     
     @final
     def GetMutability(self) -> Mutability: return Mutability.Mutable
