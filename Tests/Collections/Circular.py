@@ -15,14 +15,14 @@ written by hand. The reversal is in the same grid since D-85: it reversed the co
 the start where it was, which reads the list reversed only when twice the start is a multiple of
 the count.
 
-The start is a physical position in the source (3.6 §5, Pierre: "Je confirme (A), sans
-réécriture"). A source changed by another path can leave it past the count; the list then reads,
-and must write, from that position reduced modulo the count, and a read never stores the reduced
-value back. D-76 was the writes disagreeing with the reads there. So the second grid changes the
-source directly before every change of the list, and the model is what the list reads at that
-point. An insertion or a removal through the list, unlike a read, writes a start inside the
-container: a source then growing past its end leaves the start where it was, which both grids
-assert.
+The start is a physical position in the source (3.6 §5). A source changed by another path can
+leave it past the count; the list then reads, and must write, from that position reduced modulo
+the count, and a read never stores the reduced value back: what the list reads would otherwise
+depend on whether it had been read while its source was shorter. D-76 was the writes disagreeing
+with the reads there. So the second grid changes the source directly before every change of the
+list, and the model is what the list reads at that point. An insertion or a removal through the
+list, unlike a read, writes a start inside the container: a source then growing past its end
+leaves the start where it was, which both grids assert.
 
 A third grid goes through the Python protocol instead of the framework's methods: item and slice
 assignment and deletion, against a Python list. The Python path is a path of its own, with its own
@@ -609,8 +609,8 @@ def _revoked(view: Any) -> bool:
 class TestTheImmutableViewOfACircularTypeIsRevoked(unittest.TestCase):
     """D-75, closed: no change revoked the immutable view of a circular type, so a view said to be
     immutable changed its content. The list now subscribes its registries to its source's and
-    invalidates them in SetStart, in every case, by contract (3.6 §5, Pierre: "si on s'attend à une
-    invalidation, on s'attend à ce qu'elle ait lieu en toutes circonstances")."""
+    invalidates them in SetStart, in every case: whoever relies on an invalidation relies on it
+    whatever the change (3.6 §5)."""
 
     def test_every_change_revokes_it(self) -> None:
         for name, create, changes in _overSources():

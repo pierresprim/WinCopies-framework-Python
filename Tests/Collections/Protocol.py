@@ -1,7 +1,7 @@
 """
 The Python path against Python.
 
-A framework collection is reached by two paths, each with a contract of its own (3.7 §1, Pierre).
+A framework collection is reached by two paths, each with a contract of its own (3.7 §1).
 The framework's methods are strict: GetAt, SetAt, RemoveAt and Insert take a position as it is,
 refuse a negative one, and count from the end only when asked to, through ReverseIndex. The
 Python protocol -- l[i], l[i] = x, del l[i], insert, pop, in -- follows Python instead: a negative

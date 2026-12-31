@@ -551,9 +551,10 @@ class TestAWriteInvalidatesTheRunningEnumeratorsOfADoublyLinkedList(unittest.Tes
         second step of AsGenerator() or AsNodeGenerator() removes the node yielded by the first:
         each removal invalidates the enumerators running over the collection (Q5, Enumeration 8.2
         §2). Nothing is asserted about the generators themselves. The first two reread the head or
-        the tail at each step, and are left uninvalidated by decision, until T-23 gives them an
-        optional invalidation (Enumeration 8.2 §2.2); the other two keep a position, and whether
-        they are invalidated is Q5bis, left to T-23 as well (Enumeration 8.2 §2.3)."""
+        the tail at each step, so that no write makes what they yield wrong, and are left
+        uninvalidated until T-23 gives them an optional invalidation (Enumeration 8.2 §2.2); the
+        other two keep a position, and whether they are invalidated is Q5bis, left to T-23 as well
+        (Enumeration 8.2 §2.3)."""
 
         self.__assertInvalidates(_DOUBLY, _WRITE_PATH, _CONSUMING_WRITES)
 

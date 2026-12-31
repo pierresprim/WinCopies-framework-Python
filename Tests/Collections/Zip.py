@@ -8,7 +8,7 @@ never an empty sequence, never two of different lengths. That is where D-113 liv
 at once (4.40 §4). Two empty sequences were unequal, because a walk that processed nothing answered
 None, and None is not True. The zip drew one item too many from x before it found y exhausted, so
 an x longer by one item compared equal. And the countable branch, having found two different
-counts, went on to that zip instead of answering. Pierre's correction has the zip report which side
+counts, went on to that zip instead of answering. The correction has the zip report which side
 ran out, IZipInfo, and the report's first version was wrong in two ways of its own (4.41 §4).
 
 So these benches put AreEquals to empty, unequal and reordered sequences, on each of the forms it
@@ -298,7 +298,8 @@ class TestTheCountsAndTestsOfAnIterableMatchPython(unittest.TestCase):
     They had no bench. In their first version (Immuabilité 6.1 §4.3, b), CountItems and
     SelectAndCountItems called themselves, SelectAndCount answered whether its count was True, and
     SelectAndCountItems had no selector; cf2cca5a and a8b9d750 corrected them. The CheckIf forms
-    answer False for None, as Pierre settled; until cf2cca5a, CheckIfAny answered None."""
+    answer yes or no, so False for None, no item matching without a collection; until cf2cca5a,
+    CheckIfAny answered None."""
 
     def test_the_tests_answer_whether_an_item_matches(self) -> None:
         for name, form in _COUNTED_FORMS:

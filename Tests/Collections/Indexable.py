@@ -567,15 +567,16 @@ class TestAnImmutableTupleReadsLikeAPythonTuple(unittest.TestCase):
 
     def test_the_string_is_that_of_the_python_tuple(self) -> None:
         """The string of an immutable tuple is that of the Python tuple of its items, (1,) for a single one,
-        as Pierre settled with 144d0a51 for every read-only sequence (Immuabilité 6.1 §4.5)."""
+        since (1) reads in Python as a number between parentheses. Every read-only sequence follows it since
+        144d0a51 (Immuabilité 6.1 §4.5)."""
 
         for name, items, expected, _ in _everyImmutableTuple():
             with self.subTest(carrier = name): self.assertEqual(items.ToString(), str(expected))
 
     def test_a_search_answers_the_index_that_GetAt_reads(self) -> None:
-        """FindLastIndex counts from the start, as Pierre settled for every family (D-152), so that
-        GetAt(FindLastIndex(x)) reads x. A sorted tuple searches by bisection when no predicate is given,
-        and item by item otherwise: both ways are run."""
+        """FindLastIndex counts from the start in every family (D-152), so that GetAt(FindLastIndex(x))
+        reads x. A sorted tuple searches by bisection when no predicate is given, and item by item otherwise:
+        both ways are run."""
 
         for name, items, expected, _ in _everyImmutableTuple():
             for value in _VALUES:
@@ -1367,11 +1368,11 @@ def _sortedViews() -> Iterator[tuple[str, Any, ReadOnlyArray[int], bool]]:
 
 class TestASearchAnswersTheIndexThatGetAtReads(unittest.TestCase):
     """D-152: FindFirstIndex and FindLastIndex answer the index counted from the start, the one that GetAt
-    reads, so that GetAt(FindLastIndex(x)) reads x, as Pierre settled (Immuabilité 6.2 §3). Until
-    b09207ae, FindLastIndex answered the index that it found in the reversed view, counted from the end,
-    on every carrier but ImmutableTuple and the bisection of a sorted list, and the reversed views
-    answered the index of their source: their FindFirstIndex was right only through that error. Each
-    search runs without a predicate, which a sorted list answers by bisection, and with one."""
+    reads, so that GetAt(FindLastIndex(x)) reads x (Immuabilité 6.2 §3). Until b09207ae,
+    FindLastIndex answered the index that it found in the reversed view, counted from the end, on every
+    carrier but ImmutableTuple and the bisection of a sorted list, and the reversed views answered the
+    index of their source: their FindFirstIndex was right only through that error. Each search runs
+    without a predicate, which a sorted list answers by bisection, and with one."""
 
     def test_on_every_carrier(self) -> None:
         for name, items in _indexables():
@@ -1433,8 +1434,9 @@ class TestTheSearchesOfUtilMatchPython(unittest.TestCase):
     §5 found four defects in them, corrected by ed31bccf and 61e72af7: GetIndexOfSequence ignored its
     start for a single value, answered the end of the sequence rather than its start for several, and
     did not compare the current item again with the first value after a mismatch; ContainsMultipleTimes
-    took the end of the search for a count of items. Pierre settled two answers then: the start of the
-    sequence, and occurrences that do not overlap."""
+    took the end of the search for a count of items. Two answers are asserted since: the start of the
+    sequence, which is what the search answers for a single value, and occurrences that do not overlap,
+    as str.count counts them."""
 
     def test_GetIndexOf_finds_a_value_between_a_start_and_an_end(self) -> None:
         for items in _SEARCHED:

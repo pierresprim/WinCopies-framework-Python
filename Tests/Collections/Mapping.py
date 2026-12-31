@@ -582,8 +582,8 @@ class TestOrderedSetRangeUnicityCriterion(unittest.TestCase):
     Both sites now hand the question to the set, which refuses the range since D-68, so the two
     cannot answer it differently. ISetBase.TryAddRange is trivalent since D-24 closed -- None
     refused, False an empty range -- and AddRange raises on None alone. TryAddValues stays
-    bivalent by Pierre's arbitration: it is the shortcut for "complete success or not", so it
-    answers False to a refusal and to an empty call alike.
+    bivalent: it is the shortcut for "complete success or not", so it answers False to a
+    refusal and to an empty call alike.
     """
 
     def test_every_range_route_refuses_a_duplicated_range(self) -> None:
@@ -783,11 +783,10 @@ class TestTheTwoSpanDecomposersAgree(unittest.TestCase):
     all (l[:-3] = (7,) gave (7, 1, 2, 3, 4) for CPython's (7, 2, 3, 4)), and l[::-1] = ()
     emptied the collection where CPython raises.
 
-    CPython is the reference here rather than the generic decomposer, because the generic one
-    refuses degenerate slices by arbitration -- a start past its stop raises IndexError where
-    CPython treats the slice as empty. Measured after the fix, the ordered set agrees with
-    CPython on every key of the grid, and the whole of its residual disagreement with the
-    generic decomposer is that arbitration.
+    CPython is the reference here, as it is for the generic decomposer: both agree with it on
+    every key of the grid, and so with each other. When D-65 was fixed, the generic one still
+    raised IndexError on a start past its stop, which CPython reads as an empty slice; it no
+    longer does, which TestADegenerateSliceIsEmptyOnEveryOperation asserts (Registry.py).
     """
 
     def test_the_ordered_set_resolves_a_key_as_cpython_does(self) -> None:

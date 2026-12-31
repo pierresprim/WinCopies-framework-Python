@@ -1864,14 +1864,14 @@ class TestARevokedViewHandsOutNothingItBuilds(unittest.TestCase):
     and never asks the view for it again.
 
     Both orders are asked of every accessor. For AsReversed() the first raised all along, its
-    construction reading the source; for the cursors, both answered until 439bca3, which refused them
-    on Pierre's decision (`4.12` §1).
+    construction reading the source; for the cursors, both answered until 439bca3, which refuses them:
+    such a cursor can read nothing, and the request says so at once instead of the first read (`4.12` §1).
     """
 
     def test_a_live_view_hands_out_the_same_object_twice(self) -> None:
-        """The cache Pierre keeps (`4.12` §6): the guard goes before the answer, not in place of the cache.
-        It is also the half that makes the refusals below mean anything: the accessors answer while the
-        view lives."""
+        """The cache stays (`4.12` §6), so that two requests answer one object and nothing is built twice:
+        the guard goes before the answer, not in place of the cache. It is also the half that makes the
+        refusals below mean anything: the accessors answer while the view lives."""
 
         for subject, create in _revocableViewSubjects():
             view: _ITuple[int] = create()[1].AsImmutable()
