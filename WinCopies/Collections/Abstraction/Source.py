@@ -183,6 +183,7 @@ class UntrackedMutableSequenceSource[T](MutableCollectionSource[T], IUntrackedCo
 
     @final
     def GetImmutable(self, getProjection: Function[IImmutableProjection[T]]) -> ImmutableTuple[T]: return self.ToImmutable()
+@final
 class _TrackedMutableSequenceSource[T](MutableCollectionSource[T], MutableIterableTrackedCollectionSource[T]):
     """A tracked source that holds a new list, empty or filled with the given items, which must not be a mutable sequence, since one would be held as it is."""
 

@@ -65,6 +65,7 @@ class _OwnedListSource[T](MutableCollectionSource[T], _IOwnedListSource[T]):
     """An owned list source that holds, without copying it, the list that it receives."""
 
     def __init__(self, items: _MutableSequence[T]) -> None: super().__init__(items)
+@final
 class _OwnedSortedListSource[T](_OwnedListSource[T], _IOwnedSortedListSource[T]):
     """An owned sorted list source that holds, without copying it, the list that it receives, which must be sorted."""
 
