@@ -48,7 +48,7 @@ from WinCopies.Collections.Abstract.Collection import (Tuple as ConvertingTuple,
 from WinCopies.Collections.Abstraction.Collection import (Tuple, EquatableTuple, HashableTuple,
                                                           Array, ArrayList, ArrayCollection, SizedArray,
                                                           List, SortedList,
-                                                          MakeList, TryCreateSizedList)
+                                                          CreateListBuilder, MakeList, TryCreateSizedList)
 from WinCopies.Collections.Abstraction.Collection import _ArrayCollection #pyright: ignore[reportPrivateUsage]
 from WinCopies.Collections.Abstraction.Mapping import CreateSet, CreateDictionary
 from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateOrderedSet
@@ -62,7 +62,8 @@ from WinCopies.Collections.Enumeration import IterationResult
 from WinCopies.Collections.Enumeration.Core import IEnumerator, AsIterator
 from WinCopies.Collections.Extensions.Core import (ITupleBase,
                                                    ITuple as _ITuple, ISortedTuple, IEquatableTuple, IHashableTuple,
-                                                   IList as _IList, ISizedList,
+                                                   IList as _IList, ISizedList, IListBuilder,
+                                                   ImmutableTuple,
                                                    ICollectionMonitors,
                                                    CreateImmutableTuple,
                                                    _GetCollectionMonitors) #pyright: ignore[reportPrivateUsage]
@@ -94,6 +95,15 @@ def _equatableSource() -> IEquatableTuple[int]: return EquatableTuple[int](_crea
 def _hashableSource() -> IHashableTuple[int]: return HashableTuple[int](_createTuple())
 
 def _source() -> List[int]: return List[int]([1, 2, 3])
+
+def _listBuilder() -> IListBuilder[int, ImmutableTuple[int]]:
+    """A builder receives no item when it is created, so they are added afterwards."""
+
+    items: IListBuilder[int, ImmutableTuple[int]] = CreateListBuilder()
+
+    items.AddRange(_createTuple())
+
+    return items
 
 def _arrayList() -> ArrayList[int]:
     """ArrayList initialises from a provider, so every cell starts equal. The values are
@@ -277,6 +287,7 @@ _IMMUTABLE: ReadOnlyArray[_CaseBase] = (
 # of an abstractness constraint; pyright, for its part, rejects it.
 _MUTABLE: ReadOnlyArray[_MutableCaseBase] = (
     _MutableCase("List",       _source,       lambda o: o.Add(9),      _resizable),
+    _MutableCase("ListBuilder", _listBuilder, lambda o: o.Add(9),      _resizable),
     _MutableCase("SortedList", lambda: SortedList[int]([3, 1, 2]), lambda o: o.Add(9),      _resizable),
     _MutableCase("SizedList",  _sizedList,                         lambda o: o.SetAt(0, 9), _resizable),
     _MutableCase("Array",      lambda: Array[int]([1, 2, 3]),      lambda o: o.SetAt(0, 9), _fixed),

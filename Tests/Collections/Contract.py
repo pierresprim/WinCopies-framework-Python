@@ -29,7 +29,7 @@ import WinCopies.Collections.Range.Extensions as RangeExtensions
 import WinCopies.Collections.Util as Util
 
 from WinCopies.Collections import DuplicateKeyError
-from WinCopies.Collections.Abstraction.Collection import SizedList, CreateList, CreateSortedList, TryCreateSizedList
+from WinCopies.Collections.Abstraction.Collection import SizedList, CreateList, CreateListBuilder, CreateSortedList, TryCreateSizedList
 from WinCopies.Collections.Abstraction.Mapping import Dictionary, CreateDictionary, CreateSet
 from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateOrderedSet
 from WinCopies.Collections.Abstraction.Selection import Converters
@@ -37,6 +37,7 @@ from WinCopies.Collections.Abstraction.Selection.Collection import Array as Sele
 from WinCopies.Collections.Abstraction.Selection.Enumeration import CreateCountableEnumerable
 from WinCopies.Collections.Circular import CircularList
 from WinCopies.Collections.Core import IAbstractionSetterBase, ICollection
+from WinCopies.Collections.Extensions.Core import IListBuilder, ImmutableTuple
 from WinCopies.Collections.Extensions.View.Reversed import ReversedArrayList
 from WinCopies.Collections.Mapping import IDictionary
 from WinCopies.Collections.ObjectModel.Collection import ObservableCollection
@@ -59,11 +60,19 @@ def _sizedList(capacity: int, content: list[int]|None = None) -> Any:
 
     return items
 
+def _listBuilder() -> IListBuilder[int, ImmutableTuple[int]]:
+    items: IListBuilder[int, ImmutableTuple[int]] = CreateListBuilder()
+
+    items.AddRange((0, 1, 2))
+
+    return items
+
 _OVER_FULL: str = "CircularList over a full SizedList"
 _OVER_SET: str = "CircularList over OrderedSet.AsList()"
 
 _LISTS: ReadOnlyArray[tuple[str, _Factory]] = (
     ("List",                             lambda: CreateList([0, 1, 2])),
+    ("ListBuilder",                      _listBuilder),
     ("SizedList, spare capacity",        lambda: _sizedList(5)),
     ("SizedList, full",                  lambda: _sizedList(3)),
     ("ObservableCollection",             lambda: ObservableCollection[int](CreateList([0, 1, 2]))),

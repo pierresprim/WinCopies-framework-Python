@@ -30,7 +30,8 @@ import WinCopies.Collections.Extensions.View.Reversed as ViewReversed
 import WinCopies.Collections.Util as Util
 import WinCopies.Typing.Weak as TypingWeak
 
-from WinCopies.Collections.Abstraction.Collection import Tuple, EquatableTuple, Array, List, SortedList, SizedArray, CreateTuple, CreateEquatableTuple, CreateHashableTuple, GetTuple, GetEquatableTuple, CreateArray, CreateArrayList, CreateList, MakeList, MakeArray, MakeSizedList, CreateSizedList, TryCreateSizedList, CreateSortedList
+from WinCopies.Collections import EmptyException
+from WinCopies.Collections.Abstraction.Collection import Tuple, EquatableTuple, Array, List, SortedList, SizedArray, CreateTuple, CreateEquatableTuple, CreateHashableTuple, GetTuple, GetEquatableTuple, CreateArray, CreateArrayList, CreateList, CreateListBuilder, CreateEquatableListBuilder, MakeList, MakeArray, MakeSizedList, CreateSizedList, TryCreateSizedList, CreateSortedList
 from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateOrderedSet
 from WinCopies.Collections.Abstraction.Selection import Converters
 from WinCopies.Collections.Abstraction.Selection.Collection import Tuple as SelectionTuple, EquatableTuple as SelectionEquatableTuple, HashableTuple as SelectionHashableTuple, Array as SelectionArray, List as SelectionList
@@ -40,6 +41,7 @@ from WinCopies.Collections.Circular import (CircularList, CircularTuple, Circula
 from WinCopies.Collections.Extensions.Core import (ITuple, IList, ISortedTuple,
                                                    _ImmutableTuple, _ImmutableEquatableTuple, _ImmutableSortedTuple, _BuiltTuple, _BuiltEquatableTuple, _ReversedImmutableTuple, _ReversedImmutableEquatableTuple, _ReversedImmutableSortedTuple, #pyright: ignore[reportPrivateUsage]
                                                    ImmutableTuple, CreateImmutableTuple, CreateImmutableEquatableTuple)
+from WinCopies.Collections.Extensions.Immutable.Builder import BuilderStorage, ImmutableBuilderBase
 from WinCopies.Collections.Extensions.Immutable.Reversed import ReversedImmutableTuple
 from WinCopies.Collections.Extensions.Kernel import AreTuplesEqual
 from WinCopies.Collections.Extensions.Reversed import IReversedSortedTuple
@@ -51,12 +53,20 @@ from WinCopies.Collections.Registry.Core import ActivatableMonitor
 from WinCopies.Collections.Util import MakeSequence, CreateSequence, CreateTuple as CreatePyTuple, CreateList as CreatePyList
 from WinCopies.Delegates import Compare
 from WinCopies.String import StringifyIfNone
-from WinCopies.Typing import INullable
+from WinCopies.Typing import INullable, InvalidOperationError
 from WinCopies.Typing.Collection import ReadOnlyArray
 from WinCopies.Typing.Delegate import Method, Function, Converter, Selector, GenericMethod, GenericFunction, IndexedValueAction, ValueFunction
+from WinCopies.Typing.Discard import InvalidatedError
 from WinCopies.Typing.Pairing import DualNullableValueInfo
 
 _SOURCE: Sequence[int] = (0, 1, 2, 3, 4)
+
+def _fill(builder: Any, items: Iterable[int]) -> Any:
+    """Adds items to a builder, which receives none when it is created."""
+
+    builder.AddRange(items)
+
+    return builder
 
 def _create(items: ReadOnlyArray[int]|None = None) -> IList[int]:
     return CreateList(_SOURCE if items is None else items)
@@ -971,6 +981,7 @@ def _trackingAnswers() -> Iterator[tuple[str, Function[Any], bool, Mutability|No
         yield (f"{outerName} over {innerName}", compose(outer, inner), answers[0], answers[1])
 
     yield ("List()", lambda: List[int](), True, None)
+    yield ("a list builder", lambda: _fill(CreateListBuilder(), (0, 1, 2)), True, None)
     yield ("a sized array", lambda: SizedArray[int](3, 0), True, None)
     yield ("MakeSizedList", lambda: MakeSizedList(0, 1, 2), True, None)
     yield ("CreateSizedList over a Python list", lambda: CreateSizedList([0, 1, 2]), False, Mutability.Mutable)
@@ -1318,6 +1329,172 @@ class TestToImmutableCopiesWhatTheCollectionReads(unittest.TestCase):
                 self.assertEqual(tuple(CreatePyTuple(copy) for copy in monitor.GetCopies()), ((0, 1, 2),), "the monitor did not take one copy during the write")
                 self.assertEqual(CreatePyTuple(items.ToImmutable()), (0, 1, 2, 3), "a copy taken while the write invalidated outlived it")
 
+_BUILDERS: ReadOnlyArray[tuple[str, Function[Any], type[object]]] = (
+    ("CreateListBuilder", CreateListBuilder, _BuiltTuple),
+    ("CreateEquatableListBuilder", CreateEquatableListBuilder, _BuiltEquatableTuple))
+"""The factories of the list builders, with the type that each builds."""
+
+_BUILDS: ReadOnlyArray[tuple[str, Selector[Any], bool, bool]] = (
+    ("Build()", lambda builder: builder.Build(), True, True),
+    ("Build(False)", lambda builder: builder.Build(False), False, True),
+    ("TryBuild()", lambda builder: builder.TryBuild(), True, False),
+    ("TryBuild(False)", lambda builder: builder.TryBuild(False), False, False))
+"""Each call that builds, whether it revokes the builder, and whether it raises when there is nothing to build."""
+
+_BUILT_ITEMS: ReadOnlyArray[int] = (3, 1, 2)
+
+_BUILDER_READS: dict[str, Selector[Any]] = {
+    "GetCount": lambda items: items.GetCount(),
+    "IsEmpty":  lambda items: items.IsEmpty(),
+    "GetAt":    lambda items: items.GetAt(0),
+    "TryGetAt": lambda items: items.TryGetAt(0, None),
+    "Contains": lambda items: items.Contains(1),
+    "SliceAt":  lambda items: items.SliceAt(slice(0, 2)),
+    "ToString": lambda items: items.ToString(),
+    "iter":     lambda items: [*items.AsIterable()],
+    "reversed": lambda items: [*reversed(items.AsMutableSequence())]}
+_BUILDER_WRITES: dict[str, Selector[Any]] = {
+    "Add":            lambda items: items.Add(9),
+    "TryAdd":         lambda items: items.TryAdd(9),
+    "AddRange":       lambda items: items.AddRange((7, 8)),
+    "Insert":         lambda items: items.Insert(0, 9),
+    "InsertRange":    lambda items: items.InsertRange(0, (7, 8)),
+    "SetAt":          lambda items: items.SetAt(0, 9),
+    "RemoveAt":       lambda items: items.RemoveAt(0),
+    "RemoveRange":    lambda items: items.RemoveRange(0, 2),
+    "Move":           lambda items: items.Move(0, 2),
+    "Swap":           lambda items: items.Swap(0, 1),
+    "Clear":          lambda items: items.Clear(),
+    "append":         lambda items: items.AsMutableSequence().append(9),
+    "insert":         lambda items: items.AsMutableSequence().insert(0, 9),
+    "reverse":        lambda items: items.AsMutableSequence().reverse(),
+    "a slice by []":  lambda items: items.AsMutableSequence().__setitem__(slice(0, 2), (7, 8, 9)),
+    "del []":         lambda items: items.AsMutableSequence().__delitem__(0)}
+
+def _builderForms() -> ReadOnlyArray[tuple[str, Selector[Any]]]:
+    """The builder itself, and what can write to it in its place."""
+
+    return (("the builder", lambda builder: builder),
+            ("its reversed form", lambda builder: builder.AsReversed()),
+            ("a list over it", lambda builder: CreateList(builder.AsMutableSequence())))
+
+def _answerOf(act: Function[Any]) -> Any:
+    """What a call answers, or the exact type of what it raises."""
+
+    try: return act()
+    except Exception as exception: return type(exception)
+
+class TestAListBuilderGivesItsItemsToAnImmutableTuple(unittest.TestCase):
+    """The contract of the list builders (Immuabilité 7.5 §1). Build and TryBuild give the list of the
+    builder to an immutable tuple, without a copy. Then the builder is revoked, or, when False is passed,
+    empty and usable again.
+
+    Revoking is the default because of what each mistake costs: reusing a revoked builder raises at once,
+    while forgetting that a builder was emptied gives a wrong result without a word. It follows the call and
+    not its result, or a write made by mistake after the call would raise or be lost depending on the data.
+    TryBuild answers None on a revoked builder, as TryMoveNext answers False on a stopped enumerator."""
+
+    @staticmethod
+    def __create(create: Function[Any], state: str) -> Any:
+        builder: Any = create()
+
+        if state != "empty": _fill(builder, _BUILT_ITEMS)
+        if state == "revoked": builder.Build()
+
+        return builder
+
+    def test_each_call_answers_and_leaves_the_builder_as_the_contract_says(self) -> None:
+        for (name, create, built), (call, build, revokes, raises), state in product(_BUILDERS, _BUILDS, ("items", "empty", "revoked")):
+            with self.subTest(builder = name, call = call, state = state):
+                builder: Any = self.__create(create, state)
+                answer: Any = _answerOf(lambda: build(builder))
+
+                if state == "items":
+                    self.assertIs(_kind(answer), built)
+                    self.assertEqual(CreatePyTuple(answer), _BUILT_ITEMS)
+                else: self.assertIs(answer, (EmptyException if state == "empty" else InvalidOperationError) if raises else None)
+
+                self.assertEqual(_answerOf(builder.GetCount), InvalidOperationError if revokes or state == "revoked" else 0, "the state of the builder after the call")
+
+                if not revokes and state != "revoked": self.assertEqual(CreatePyTuple(_fill(builder, (5, 6)).Build()), (5, 6), "the builder is not usable again")
+
+    def test_a_call_revokes_the_views_and_invalidates_the_enumerators_when_it_changes_the_builder(self) -> None:
+        """As any write does. Nothing changes when an empty builder is asked to build without being revoked:
+        its views stay live, as they do when an empty list is cleared."""
+
+        for (name, create, _), (call, build, revokes, _), state in product(_BUILDERS, _BUILDS, ("items", "empty")):
+            with self.subTest(builder = name, call = call, state = state):
+                builder: Any = self.__create(create, state)
+                view: Any = builder.AsImmutable()
+                iterators: ReadOnlyArray[Iterator[int]] = (iter(builder.AsIterable()), reversed(builder.AsMutableSequence()), builder.TryGetResumableEnumerator().AsIterator()) if state == "items" else ()
+
+                for iterator in iterators: next(iterator)
+
+                _answerOf(lambda: build(builder))
+
+                self.assertEqual(_answerOf(view.GetCount), InvalidatedError if revokes or state == "items" else 0, "the immutable view")
+
+                for iterator in iterators: self.assertIs(_answerOf(lambda: next(iterator)), InvalidatedError, "an enumerator went on")
+
+    def test_the_tuple_holds_the_list_of_the_builder(self) -> None:
+        """What a builder is for: a copy would make it a list, its ToImmutable and its Clear."""
+
+        for (name, create, _), (call, build, _, _) in product(_BUILDERS, _BUILDS):
+            with self.subTest(builder = name, call = call):
+                builder: Any = self.__create(create, "items")
+                items: Any = builder._GetStorage().GetItems()
+
+                self.assertIs(_container(build(builder)), items)
+
+    def test_no_write_reaches_a_tuple_once_it_is_built(self) -> None:
+        """The forms are taken before the tuple is built, so that they would write to its list if the builder
+        had kept it."""
+
+        for (name, create, _), (formName, getForm), (write, act) in product(_BUILDERS, _builderForms(), _BUILDER_WRITES.items()):
+            with self.subTest(builder = name, form = formName, write = write):
+                builder: Any = self.__create(create, "items")
+                form: Any = getForm(builder)
+                built: Any = builder.Build(False)
+
+                _fill(builder, (4, 5, 6))
+
+                act(form)
+
+                self.assertNotEqual(CreatePyTuple(builder.AsIterable()), (4, 5, 6), "the write did nothing, so that it shows nothing")
+                self.assertEqual(CreatePyTuple(built), _BUILT_ITEMS)
+
+    def test_a_revoked_builder_refuses_every_read_and_every_write(self) -> None:
+        for (name, create, _), (formName, getForm), (member, act) in product(_BUILDERS, _builderForms(), (_BUILDER_READS|_BUILDER_WRITES).items()):
+            with self.subTest(builder = name, form = formName, member = member):
+                builder: Any = self.__create(create, "items")
+                form: Any = getForm(builder)
+                built: Any = builder.Build()
+
+                self.assertIs(_answerOf(lambda: act(form)), InvalidOperationError)
+                self.assertEqual(CreatePyTuple(built), _BUILT_ITEMS)
+
+    def test_a_copy_leaves_the_builder_as_it_is(self) -> None:
+        """ToImmutable keeps on a builder the contract that it has on every collection: a copy, that no write
+        changes, kept until the next one, a build being one."""
+
+        for name, create, _ in _BUILDERS:
+            with self.subTest(builder = name):
+                builder: Any = self.__create(create, "items")
+                view: Any = builder.AsImmutable()
+                copy: Any = builder.ToImmutable()
+
+                self.assertIs(_kind(copy), _ImmutableTuple)
+                self.assertIs(builder.ToImmutable(), copy)
+                self.assertEqual(CreatePyTuple(view), _BUILT_ITEMS, "the copy revoked the view")
+
+                builder.Add(4)
+
+                self.assertEqual(CreatePyTuple(copy), _BUILT_ITEMS)
+                self.assertEqual(CreatePyTuple(builder.Build(False)), _BUILT_ITEMS + (4,))
+                self.assertEqual(CreatePyTuple(builder.ToImmutable()), (), "the copy taken before the build outlived it")
+                self.assertIsNone(builder.TryBuild())
+                self.assertIs(_answerOf(builder.ToImmutable), InvalidOperationError)
+
 _INDEXED: ReadOnlyArray[int] = (1, 2, 1, 3)
 
 def _indexables() -> Iterator[tuple[str, Any]]:
@@ -1332,6 +1509,7 @@ def _indexables() -> Iterator[tuple[str, Any]]:
         ("HashableTuple", lambda: CreateHashableTuple(_INDEXED)),
         ("Array", lambda: CreateArray(CreatePyList(_INDEXED))),
         ("List", lambda: CreateList(CreatePyList(_INDEXED))),
+        ("ListBuilder", lambda: _fill(CreateListBuilder(), _INDEXED)),
         ("SortedList", lambda: CreateSortedList((1, 1, 2, 3))),
         ("ImmutableTuple", lambda: CreateImmutableTuple(_INDEXED)),
         ("ObservableCollection", lambda: ObservableCollection[int](CreateList(CreatePyList(_INDEXED)))),
@@ -1535,10 +1713,10 @@ def _getIndexOfSequence(*, ignoresTheStart: bool = False, answersTheEnd: bool = 
     return getIndexOfSequence
 
 class TestTheseBenchesCanFail(unittest.TestCase):
-    """The benches of the reversed views, of the immutable tuples, of ToImmutable, of the searches of the carriers and of those of
-    Util, run against rebuilt defects: green on the intact tree, red on the rebuilt one. Each defect is rebuilt alone,
-    where the code looks it up. The search benches call Util through the module, where the searches
-    built on GetIndexOf and GetIndexOfSequence look them up as well."""
+    """The benches of the reversed views, of the immutable tuples, of ToImmutable, of the list builders, of the
+    searches of the carriers and of those of Util, run against rebuilt defects: green on the intact tree, red on
+    the rebuilt one. Each defect is rebuilt alone, where the code looks it up. The search benches call Util through
+    the module, where the searches built on GetIndexOf and GetIndexOfSequence look them up as well."""
 
     def __assertFalls(self, bench: type[unittest.TestCase], names: Iterable[str], *patches: Any) -> None:
         for name in names:
@@ -1892,5 +2070,87 @@ class TestTheseBenchesCanFail(unittest.TestCase):
             return reference.Update() if item is None else item
 
         self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_copy_taken_while_a_write_invalidates_does_not_outlive_it",), mock.patch.object(ImmutableProjection.ImmutableProjectionBase, "_Get", inactive), mock.patch.object(ImmutableProjection.ImmutableProjectionBase, "_GetCollection", inactiveCollection))
+
+    def __assertBuilderFalls(self, names: Iterable[str], *patches: Any) -> None:
+        self.__assertFalls(TestAListBuilderGivesItsItemsToAnImmutableTuple, names, *patches)
+
+    def test_the_builder_benches_fall_when_the_storage_does_not_give_its_list(self) -> None:
+        """A storage that builds on a copy of its list, then one that builds on its list and goes on with it."""
+
+        def copies(self: Any, revoke: bool) -> Any:
+            items: Any = self.TryGetItems()
+
+            if not items: return build(self, revoke)
+
+            self._BuilderStorage__items = [*items]
+
+            return build(self, revoke)
+        def keeps(self: Any, revoke: bool) -> Any:
+            items: Any = self.TryGetItems()
+            result: Any = build(self, revoke)
+
+            if not revoke: self._BuilderStorage__items = items
+
+            return result
+
+        build: Any = getattr(BuilderStorage, "TryBuild")
+
+        self.__assertBuilderFalls(("test_the_tuple_holds_the_list_of_the_builder",), mock.patch.object(BuilderStorage, "TryBuild", copies))
+        self.__assertBuilderFalls(("test_each_call_answers_and_leaves_the_builder_as_the_contract_says", "test_no_write_reaches_a_tuple_once_it_is_built"), mock.patch.object(BuilderStorage, "TryBuild", keeps))
+
+    def test_the_builder_benches_fall_when_the_list_does_not_read_the_storage(self) -> None:
+        """A list that copies the source of the builder, as it does any iterable: it writes to its copy, and the
+        storage has nothing to build."""
+
+        self.__assertBuilderFalls(("test_each_call_answers_and_leaves_the_builder_as_the_contract_says",), mock.patch.object(AbstractionCollection, "_GetListSource", AbstractionSource.GetListSource))
+
+    def test_the_builder_benches_fall_when_a_build_is_not_a_write(self) -> None:
+        """A build that invalidates nothing, then one that invalidates even when it changes nothing."""
+
+        def invalidatesNothing(self: Any, items: Any, revoke: bool) -> Any: return self._GetStorage().TryBuild(revoke)
+        def invalidatesAlways(self: Any, items: Any, revoke: bool) -> Any:
+            self._InvalidateViews()
+
+            return self._GetStorage().TryBuild(revoke)
+
+        for rebuilt in (invalidatesNothing, invalidatesAlways):
+            self.__assertBuilderFalls(("test_a_call_revokes_the_views_and_invalidates_the_enumerators_when_it_changes_the_builder",), mock.patch.object(ImmutableBuilderBase, "_ImmutableBuilderBase__TryBuild", rebuilt))
+
+    def test_the_builder_benches_fall_when_the_revocation_is_not_that_of_the_contract(self) -> None:
+        """A revocation that follows the result of the call, one that is not the default, and a TryBuild that
+        raises on a revoked builder."""
+
+        def followsTheResult(self: Any, items: Any, revoke: bool) -> Any:
+            return tryBuild(self, items, revoke and len(items) > 0)
+        def raises(self: Any, revoke: bool = True) -> Any:
+            self._GetStorage().GetItems()
+
+            return publicTryBuild(self, revoke)
+
+        tryBuild: Any = getattr(ImmutableBuilderBase, "_ImmutableBuilderBase__TryBuild")
+        build: Any = getattr(ImmutableBuilderBase, "Build")
+        publicTryBuild: Any = getattr(ImmutableBuilderBase, "TryBuild")
+
+        def isNotTheDefault(self: Any, revoke: bool = False) -> Any: return build(self, revoke)
+
+        for name, rebuilt in (("_ImmutableBuilderBase__TryBuild", followsTheResult), ("TryBuild", raises), ("Build", isNotTheDefault)):
+            self.__assertBuilderFalls(("test_each_call_answers_and_leaves_the_builder_as_the_contract_says",), mock.patch.object(ImmutableBuilderBase, name, rebuilt))
+
+    def test_the_builder_benches_fall_when_a_revoked_builder_still_answers(self) -> None:
+        """A revoked storage that reads as an empty one: a write made by mistake after the build is lost."""
+
+        def answers(self: Any) -> Any:
+            items: Any = self.TryGetItems()
+
+            return [] if items is None else items
+
+        self.__assertBuilderFalls(("test_each_call_answers_and_leaves_the_builder_as_the_contract_says", "test_a_revoked_builder_refuses_every_read_and_every_write"), mock.patch.object(BuilderStorage, "GetItems", answers))
+
+    def test_the_builder_benches_fall_when_a_copy_shares_the_list(self) -> None:
+        """A ToImmutable that gives the list instead of copying it, as Build does."""
+
+        def shares(self: Any, getProjection: Any) -> Any: return _BuiltTuple(self.GetItems())
+
+        self.__assertBuilderFalls(("test_a_copy_leaves_the_builder_as_it_is",), mock.patch.object(getattr(AbstractionCollection, "_BuilderListSource"), "GetImmutable", shares))
 
 if __name__ == "__main__": unittest.main()

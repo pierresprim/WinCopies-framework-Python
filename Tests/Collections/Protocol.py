@@ -29,13 +29,14 @@ from typing import Any
 from unittest import mock
 
 from WinCopies.Collections.Abstract.Collection import TupleCollectionAbstractBase, Tuple as ConvertingTuple, List as ConvertingList
-from WinCopies.Collections.Abstraction.Collection import CreateArray, CreateArrayCollection, CreateList, CreateSortedList, CreateTuple, TryCreateSizedList
+from WinCopies.Collections.Abstraction.Collection import CreateArray, CreateArrayCollection, CreateList, CreateListBuilder, CreateSortedList, CreateTuple, TryCreateSizedList
 from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateOrderedSet
 from WinCopies.Collections.Abstraction.Selection import Converters
 from WinCopies.Collections.Abstraction.Selection.Collection import List as SelectionList
 from WinCopies.Collections.Circular import CircularList, CircularTuple, RotatableList
 from WinCopies.Collections.Core import Mutability
 from WinCopies.Collections.Extensions import ReadOnlySequenceBase, Sequence, MutableSequence
+from WinCopies.Collections.Extensions.Core import IListBuilder, ImmutableTuple
 from WinCopies.Collections.ObjectModel.Collection import ObservableCollection
 from WinCopies.Typing.Collection import ReadOnlyArray
 from WinCopies.Typing.Delegate import Action, Converter, Function, Selector, IndexedValueComparison
@@ -69,9 +70,17 @@ def _sizedList(capacity: int, content: list[int]|None = None) -> Any:
 
     return items
 
+def _listBuilder() -> IListBuilder[int, ImmutableTuple[int]]:
+    items: IListBuilder[int, ImmutableTuple[int]] = CreateListBuilder()
+
+    items.AddRange((0, 1, 2))
+
+    return items
+
 _CARRIERS: ReadOnlyArray[tuple[str, _Factory, tuple[Any, Any], tuple[bool, bool, bool]]] = (
     ("List",                               lambda: CreateList([0, 1, 2]),                                                      (7, 9),     (True,  True,  True)),
     ("List, empty",                        lambda: CreateList(list[int]()),                                                    (7, 9),     (True,  True,  True)),
+    ("ListBuilder",                        _listBuilder,                                                                       (7, 9),     (True,  True,  True)),
     ("SizedList, spare capacity",          lambda: _sizedList(5),                                                              (7, 9),     (True,  True,  True)),
     ("SizedList, full",                    lambda: _sizedList(3),                                                              (7, 9),     (True,  True,  False)),
     ("ObservableCollection",               lambda: ObservableCollection[int](CreateList([0, 1, 2])),                          (7, 9),     (True,  True,  True)),
