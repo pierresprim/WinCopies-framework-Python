@@ -23,6 +23,7 @@ from unittest import mock
 import WinCopies.Collections.Abstraction.Collection as AbstractionCollection
 import WinCopies.Collections.Abstraction.Mapping.Extensions as MappingExtensions
 import WinCopies.Collections.Abstraction.Source as AbstractionSource
+import WinCopies.Collections.Extensions.Core as ExtensionsCore
 import WinCopies.Collections.Extensions.Immutable as Immutable
 import WinCopies.Collections.Extensions.Immutable.Projection as ImmutableProjection
 import WinCopies.Collections.Extensions.View as View
@@ -31,16 +32,17 @@ import WinCopies.Collections.Util as Util
 import WinCopies.Typing.Weak as TypingWeak
 
 from WinCopies.Collections import EmptyException
-from WinCopies.Collections.Abstraction.Collection import Tuple, EquatableTuple, Array, List, SortedList, SizedArray, CreateTuple, CreateEquatableTuple, CreateHashableTuple, GetTuple, GetEquatableTuple, CreateArray, CreateArrayList, CreateList, CreateListBuilder, CreateEquatableListBuilder, CreateSortedListBuilder, MakeList, MakeArray, MakeSizedList, CreateSizedList, TryCreateSizedList, CreateSortedList
+from WinCopies.Collections.Abstraction.Collection import Tuple, EquatableTuple, HashableTuple, Array, List, SortedList, SizedArray, CreateTuple, CreateEquatableTuple, CreateHashableTuple, MakeHashableTuple, GetEmptyHashableTuple, GetTuple, GetEquatableTuple, CreateArray, CreateArrayList, CreateList, CreateListBuilder, CreateEquatableListBuilder, CreateSortedListBuilder, MakeList, MakeArray, MakeSizedList, CreateSizedList, TryCreateSizedList, CreateSortedList
 from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateOrderedSet
 from WinCopies.Collections.Abstraction.Selection import Converters
 from WinCopies.Collections.Abstraction.Selection.Collection import Tuple as SelectionTuple, EquatableTuple as SelectionEquatableTuple, HashableTuple as SelectionHashableTuple, Array as SelectionArray, List as SelectionList
 from WinCopies.Collections.Core import Mutability
 from WinCopies.Collections.Circular import (CircularList, CircularTuple, CircularEquatableTuple, CircularHashableTuple, CircularArray,
                                             RotatableList, RotatableTuple, RotatableEquatableTuple, RotatableArray)
-from WinCopies.Collections.Extensions.Core import (ITuple, IList, ISortedTuple,
+from WinCopies.Collections.Extensions.Core import (ITuple, IHashableTuple, IList, ISortedTuple,
                                                    _ImmutableTuple, _ImmutableEquatableTuple, _ImmutableSortedTuple, _BuiltTuple, _BuiltEquatableTuple, _BuiltSortedTuple, _ReversedImmutableTuple, _ReversedImmutableEquatableTuple, _ReversedImmutableSortedTuple, #pyright: ignore[reportPrivateUsage]
-                                                   ImmutableTuple, CreateImmutableTuple, CreateImmutableEquatableTuple)
+                                                   ImmutableTuple, ImmutableEquatableTuple, ImmutableSortedTuple, CreateImmutableTuple, CreateImmutableEquatableTuple,
+                                                   GetEmptyImmutableTuple, GetEmptyImmutableEquatableTuple, GetEmptyImmutableSortedTuple)
 from WinCopies.Collections.Extensions.Immutable.Builder import BuilderStorage, ImmutableBuilderBase
 from WinCopies.Collections.Extensions.Immutable.Reversed import ReversedImmutableTuple
 from WinCopies.Collections.Extensions.Kernel import AreTuplesEqual
@@ -497,6 +499,15 @@ def _run(bench: type[unittest.TestCase], name: str, failfast: bool = False) -> u
 
     return result
 
+def _newEmptyTuples() -> Iterator[Any]:
+    """Patches that give each form of immutable tuple an empty tuple of its own. The shared ones keep the forms
+    derived from them, so that those built on a rebuilt defect would outlive it, and reach the next benches."""
+
+    for name, empty in (("__emptyTuple", _ImmutableTuple(())), ("__emptyEquatableTuple", _ImmutableEquatableTuple(())), ("__emptySortedTuple", _ImmutableSortedTuple(()))):
+        yield mock.patch.object(ExtensionsCore, name, empty)
+
+    yield mock.patch.object(AbstractionCollection, "__emptyHashableTuple", HashableTuple[int](()))
+
 def _assertFalls(testCase: unittest.TestCase, bench: type[unittest.TestCase], name: str, *patches: Any) -> None:
     """Checks that a bench passes on the intact tree, and fails on the tree that the patches rebuild. It
     must fail by an assertion: an error could come from the rebuilding rather than from the bench."""
@@ -504,7 +515,7 @@ def _assertFalls(testCase: unittest.TestCase, bench: type[unittest.TestCase], na
     testCase.assertTrue(_run(bench, name).wasSuccessful(), f"{name} is expected to pass on the intact tree")
 
     with ExitStack() as stack:
-        for patch in patches: stack.enter_context(patch)
+        for patch in chain(patches, _newEmptyTuples()): stack.enter_context(patch)
 
         broken: unittest.TestResult = _run(bench, name, True)
 
@@ -625,7 +636,7 @@ class TestAnImmutableTupleReadsLikeAPythonTuple(unittest.TestCase):
         """A built tuple holds the list that it receives, and copies nothing: its reversed form and its plain form
         read the same list. Nothing that it gives as a Python object is that list, whose holder could change
         the tuple. Its slices are tuples of the other family, which hold a Python tuple; for a sorted one, a
-        negative step gives the reversed form of such a tuple."""
+        negative step gives the reversed form of such a tuple, unless it selects nothing."""
 
         for kind in _BUILT:
             with self.subTest(carrier = kind.__name__):
@@ -638,9 +649,58 @@ class TestAnImmutableTupleReadsLikeAPythonTuple(unittest.TestCase):
                 for key in _KEYS:
                     self.assertIs(_kind(built[key]), tuple, _format(key))
 
-                    isDescending: bool = kind is _BuiltSortedTuple and key.step is not None and key.step < 0
+                    isDescending: bool = kind is _BuiltSortedTuple and key.step is not None and key.step < 0 and len(items[key]) > 0
 
                     self.assertIs(_kind(built.SliceAt(key)), _ReversedImmutableSortedTuple if isDescending else _BUILT[kind], _format(key))
+
+    def test_every_immutable_tuple_without_items_is_the_empty_one(self) -> None:
+        """Nothing can tell two immutable tuples without items apart, so that each form has one, which the
+        factories, the copies, the slices and the reversed forms all give back. Its reversed form is itself."""
+
+        nothing: slice = slice(0, 0)
+        backwards: slice = slice(0, 0, -1)
+        hashableTuple: IHashableTuple[int] = MakeHashableTuple(1, 2)
+
+        plain: ImmutableTuple[int] = GetEmptyImmutableTuple()
+        equatable: ImmutableEquatableTuple[int] = GetEmptyImmutableEquatableTuple()
+        sortedTuple: ImmutableSortedTuple[int] = GetEmptyImmutableSortedTuple()
+        hashable: IHashableTuple[int] = GetEmptyHashableTuple()
+
+        def create(factory: Function[Any]) -> Any: return factory()
+
+        answers: ReadOnlyArray[tuple[str, Any, Any]] = (
+            ("the immutable tuple of ()", CreateImmutableTuple(tuple[int]()), plain),
+            ("that of a generator", CreateImmutableTuple(item for item in tuple[int]()), plain),
+            ("the copy of a list", create(MakeList).ToImmutable(), plain),
+            ("the copy of a tuple", CreateTuple(tuple[int]()).ToImmutable(), plain),
+            ("the copy of a list builder", create(CreateListBuilder).ToImmutable(), plain),
+            ("the copy of a sorted list", CreateSortedList(tuple[int]()).ToImmutable(), plain),
+            ("the reversed form of the plain one", plain.AsReversed(), plain),
+            ("the plain form of the equatable one", equatable.ToImmutable(), plain),
+            ("the plain form of the sorted one", sortedTuple.ToImmutable(), plain),
+            ("the plain form of the hashable one", hashable.ToImmutable(), plain),
+
+            ("the immutable equatable tuple of ()", CreateImmutableEquatableTuple(tuple[int]()), equatable),
+            ("the equatable copy of an equatable tuple", CreateEquatableTuple(tuple[int]()).ToImmutableEquatable(), equatable),
+            ("the reversed form of the equatable one", equatable.AsReversed(), equatable),
+            ("the equatable form of the hashable one", hashable.ToImmutableEquatable(), equatable),
+
+            ("the sorted copy of a sorted list", CreateSortedList(tuple[int]()).ToImmutableSorted(), sortedTuple),
+            ("the reversed form of the sorted one", sortedTuple.AsReversed(), sortedTuple),
+
+            ("the hashable tuple of ()", CreateHashableTuple(tuple[int]()), hashable),
+            ("the reversed form of the hashable one", hashable.AsReversed(), hashable),
+            ("a slice of a hashable tuple", hashableTuple.SliceAt(nothing), hashable),
+            ("a slice of the reversed form of a hashable tuple", hashableTuple.AsReversed().SliceAt(nothing), hashable),
+
+            *((f"the slice of {name} by {_format(key)}", items.SliceAt(key), empty) for name, items, empty in (
+                ("ImmutableTuple", CreateImmutableTuple((1, 2)), plain), ("BuiltTuple", _BuiltTuple([1, 2]), plain),
+                ("ImmutableEquatableTuple", CreateImmutableEquatableTuple((1, 2)), equatable), ("BuiltEquatableTuple", _BuiltEquatableTuple([1, 2]), equatable),
+                ("ImmutableSortedTuple", _sorted((1, 2)), sortedTuple), ("BuiltSortedTuple", _BuiltSortedTuple([1, 2]), sortedTuple),
+                ("ImmutableTuple.AsReversed()", CreateImmutableTuple((1, 2)).AsReversed(), plain)) for key in (nothing, backwards)))
+
+        for name, items, empty in answers:
+            with self.subTest(source = name): self.assertIs(items, empty)
 
     def test_an_immutable_tuple_is_its_own_immutable_form(self) -> None:
         """An immutable tuple is its own read-only and immutable views. An equatable or a sorted one is
@@ -1935,7 +1995,8 @@ class TestTheseBenchesCanFail(unittest.TestCase):
     def test_the_benches_fall_when_the_reversed_form_reads_what_the_constructor_received(self) -> None:
         """As in the first version of the diff of e59fc2da: the reversed form of an immutable tuple was built from
         what its constructor had received, rather than from the items that it holds. The constructor is wrapped
-        so that the provider of the reversed form reads the argument again."""
+        so that the provider of the reversed form reads the argument again, and receives the items as they are:
+        the factory, which looks for the empty tuple, now gives it a Python tuple."""
 
         construct: GenericMethod = getattr(Immutable.ImmutableTuple, "__init__")
 
@@ -1946,7 +2007,8 @@ class TestTheseBenchesCanFail(unittest.TestCase):
 
             update(getattr(Immutable, "_ImmutableTupleUpdater")(lambda: type(self)(CreatePyTuple(items)[::-1]), update))
 
-        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_the_reversed_form_and_the_plain_copy_of_a_copy_keep_its_items",), mock.patch.object(Immutable.ImmutableTuple, "__init__", rebuilt))
+        self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_the_reversed_form_and_the_plain_copy_of_a_copy_keep_its_items",),
+                           mock.patch.object(Immutable.ImmutableTuple, "__init__", rebuilt), mock.patch.object(AbstractionSource, "CreateImmutableTuple", _ImmutableTuple))
 
     def test_the_benches_fall_when_a_tuple_over_a_python_tuple_copies_it(self) -> None:
         def toImmutable(self: Any) -> Any: return CreateImmutableTuple(CreatePyTuple(CreatePyList(self.AsSequence())))
@@ -2124,6 +2186,23 @@ class TestTheseBenchesCanFail(unittest.TestCase):
             return reference.Update() if item is None else item
 
         self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_copy_taken_while_a_write_invalidates_does_not_outlive_it",), mock.patch.object(ImmutableProjection.ImmutableProjectionBase, "_Get", inactive), mock.patch.object(ImmutableProjection.ImmutableProjectionBase, "_GetCollection", inactiveCollection))
+
+    def test_the_bench_of_the_empty_tuples_falls_when_one_is_built_anew(self) -> None:
+        """Each factory that forgets the empty tuple, then each reversed form that does."""
+
+        def create(kind: Any) -> Converter[Any, Any]: return lambda items: kind(items)
+
+        for module, name, kind in ((ExtensionsCore, "CreateImmutableTuple", _ImmutableTuple), (ExtensionsCore, "CreateImmutableEquatableTuple", _ImmutableEquatableTuple),
+                                   (ExtensionsCore, "_CreateImmutableSortedTuple", _ImmutableSortedTuple), (AbstractionCollection, "CreateHashableTuple", HashableTuple)):
+            with self.subTest(factory = name): self.__assertFalls(TestAnImmutableTupleReadsLikeAPythonTuple, ("test_every_immutable_tuple_without_items_is_the_empty_one",), mock.patch.object(module, name, create(kind)))
+
+        for kind, view in ((_ImmutableTuple, _ReversedImmutableTuple), (_ImmutableEquatableTuple, _ReversedImmutableEquatableTuple), (_ImmutableSortedTuple, _ReversedImmutableSortedTuple)):
+            with self.subTest(reversedForm = view.__name__): self.__assertFalls(TestAnImmutableTupleReadsLikeAPythonTuple, ("test_every_immutable_tuple_without_items_is_the_empty_one",), mock.patch.object(kind, "_CreateReversedView", create(view)))
+
+        def reverse(self: Any) -> Any: return getattr(ViewReversed, "_ReversedHashableTuple")(self._ReversedHashableTupleUpdater__array)
+
+        with self.subTest(reversedForm = "_ReversedHashableTuple"):
+            self.__assertFalls(TestAnImmutableTupleReadsLikeAPythonTuple, ("test_every_immutable_tuple_without_items_is_the_empty_one",), mock.patch.object(getattr(ViewReversed, "_ReversedHashableTupleUpdater"), "_GetValue", reverse))
 
     def __assertBuilderFalls(self, names: Iterable[str], *patches: Any) -> None:
         self.__assertFalls(TestAListBuilderGivesItsItemsToAnImmutableTuple, names, *patches)
