@@ -26,6 +26,7 @@ import WinCopies.Collections.Abstraction.Source as AbstractionSource
 import WinCopies.Collections.Extensions.Core as ExtensionsCore
 import WinCopies.Collections.Extensions.Immutable as Immutable
 import WinCopies.Collections.Extensions.Immutable.Projection as ImmutableProjection
+import WinCopies.Collections.Extensions.Kernel as Kernel
 import WinCopies.Collections.Extensions.View as View
 import WinCopies.Collections.Extensions.View.Reversed as ViewReversed
 import WinCopies.Collections.Util as Util
@@ -127,10 +128,12 @@ class TestReversedView(unittest.TestCase):
         immutable view, in each of its three kinds (Immuabilité Roadmap §4). No public path builds the
         sorted one over an immutable source, so it is built directly. Until 23c49c86, it asked a view
         monitor, which found no collection monitors on the source and gave its immutable copy: the
-        reversed form of the source, which reads the same items but is another object."""
+        reversed form of the source, which reads the same items but is another object. The two others are built
+        through their constructors, since CreateTuple and CreateEquatableTuple give an immutable tuple over a Python
+        tuple, whose reversed form is of another class."""
 
-        for name, items, kind in (("Tuple", CreateTuple((0, 1, 2)).AsReversed(), _ReversedTuple),
-                                  ("EquatableTuple", CreateEquatableTuple((0, 1, 2)).AsReversed(), _ReversedEquatableTuple),
+        for name, items, kind in (("Tuple", Tuple[int]((0, 1, 2)).AsReversed(), _ReversedTuple),
+                                  ("EquatableTuple", EquatableTuple[int]((0, 1, 2)).AsReversed(), _ReversedEquatableTuple),
                                   ("ImmutableSortedTuple", _ReversedSortedTuple[int](_sorted((0, 1, 2))), _ReversedSortedTuple)):
             with self.subTest(carrier = name):
                 self.assertIs(_kind(items), kind)
@@ -623,7 +626,9 @@ class TestAnImmutableTupleReadsLikeAPythonTuple(unittest.TestCase):
             for label, other, equal in (("ImmutableEquatableTuple", CreateImmutableEquatableTuple(expected), True),
                                  ("BuiltEquatableTuple", _BuiltEquatableTuple(CreatePyList(expected)), True),
                                  ("BuiltEquatableTuple, one item more", _BuiltEquatableTuple(CreatePyList(expected + (9,))), False),
-                                 ("EquatableTuple", CreateEquatableTuple(expected), True),
+                                 ("EquatableTuple", EquatableTuple[int](expected), True),
+                                 ("EquatableTuple over a list", EquatableTuple[int](CreatePyList(expected)), True),
+                                 ("HashableTuple", CreateHashableTuple(expected), True),
                                  ("the reversed form of the items backwards", CreateImmutableEquatableTuple(expected[::-1]).AsReversed(), True),
                                  ("the items backwards", CreateImmutableEquatableTuple(expected[::-1]), expected == expected[::-1]),
                                  ("the reversed form of the items", CreateImmutableEquatableTuple(expected).AsReversed(), expected == expected[::-1]),
@@ -631,6 +636,22 @@ class TestAnImmutableTupleReadsLikeAPythonTuple(unittest.TestCase):
                 with self.subTest(carrier = name, other = label):
                     self.assertEqual(items.Equals(other), equal)
                     self.assertEqual(other.Equals(items), equal)
+
+    def test_equatable_tuples_over_the_same_python_tuple_are_equal_whatever_their_family(self) -> None:
+        """Python holds an item equal to itself when it compares two tuples, and not when two items are compared: a
+        NaN, which differs from itself, tells which of the two a family does. An immutable tuple and a tuple of the
+        abstraction each compared their Python tuples with their own family only, and compared the items one by one
+        with the other: on a thousand items, 5 ms in place of 0.8 µs, and another answer here."""
+
+        items: ReadOnlyArray[float] = (float("nan"), 1.0)
+        tuples: ReadOnlyArray[tuple[str, Any]] = (
+            ("EquatableTuple", EquatableTuple[float](items)),
+            ("HashableTuple", CreateHashableTuple(items)),
+            ("ImmutableEquatableTuple", CreateImmutableEquatableTuple(items)),
+            ("the tuple that CreateEquatableTuple gives", CreateEquatableTuple(items)))
+
+        for (xName, x), (yName, y) in product(tuples, tuples):
+            with self.subTest(x = xName, y = yName): self.assertTrue(x.Equals(y))
 
     def test_a_built_tuple_shares_its_list_without_exposing_it(self) -> None:
         """A built tuple holds the list that it receives, and copies nothing: its reversed form and its plain form
@@ -672,7 +693,11 @@ class TestAnImmutableTupleReadsLikeAPythonTuple(unittest.TestCase):
             ("the immutable tuple of ()", CreateImmutableTuple(tuple[int]()), plain),
             ("that of a generator", CreateImmutableTuple(item for item in tuple[int]()), plain),
             ("the copy of a list", create(MakeList).ToImmutable(), plain),
-            ("the copy of a tuple", CreateTuple(tuple[int]()).ToImmutable(), plain),
+            ("the copy of a tuple", Tuple[int](tuple[int]()).ToImmutable(), plain),
+            ("the tuple of ()", CreateTuple(tuple[int]()), plain),
+            ("that of a generator", CreateTuple(item for item in tuple[int]()), plain),
+            ("a slice of a tuple over a tuple", Tuple[int]((1, 2)).SliceAt(nothing), plain),
+            ("a slice of a tuple over a list", CreateTuple([1, 2]).SliceAt(nothing), plain),
             ("the copy of a list builder", create(CreateListBuilder).ToImmutable(), plain),
             ("the copy of a sorted list", CreateSortedList(tuple[int]()).ToImmutable(), plain),
             ("the reversed form of the plain one", plain.AsReversed(), plain),
@@ -681,7 +706,11 @@ class TestAnImmutableTupleReadsLikeAPythonTuple(unittest.TestCase):
             ("the plain form of the hashable one", hashable.ToImmutable(), plain),
 
             ("the immutable equatable tuple of ()", CreateImmutableEquatableTuple(tuple[int]()), equatable),
-            ("the equatable copy of an equatable tuple", CreateEquatableTuple(tuple[int]()).ToImmutableEquatable(), equatable),
+            ("the equatable copy of an equatable tuple", EquatableTuple[int](tuple[int]()).ToImmutableEquatable(), equatable),
+            ("the equatable tuple of ()", CreateEquatableTuple(tuple[int]()), equatable),
+            ("that of a list that it copies", CreateEquatableTuple(list[int](), True), equatable),
+            ("a slice of an equatable tuple over a tuple", EquatableTuple[int]((1, 2)).SliceAt(nothing), equatable),
+            ("a slice of an equatable tuple over a list", CreateEquatableTuple([1, 2]).SliceAt(nothing), equatable),
             ("the reversed form of the equatable one", equatable.AsReversed(), equatable),
             ("the equatable form of the hashable one", hashable.ToImmutableEquatable(), equatable),
 
@@ -730,8 +759,10 @@ def _families() -> Iterator[tuple[str, Any, Method[Any]|None]]:
     source: list[int] = [0, 1, 2]
 
     yield ("a tuple over a list", CreateTuple(source), lambda _: source.append(3))
-    yield ("a tuple over a tuple", CreateTuple((0, 1, 2)), None)
-    yield ("an equatable tuple", CreateEquatableTuple((0, 1, 2)), None)
+    yield ("a tuple over a tuple", Tuple[int]((0, 1, 2)), None)
+    yield ("the tuple that CreateTuple gives over a tuple", CreateTuple((0, 1, 2)), None)
+    yield ("an equatable tuple", EquatableTuple[int]((0, 1, 2)), None)
+    yield ("the tuple that CreateEquatableTuple gives over a tuple", CreateEquatableTuple((0, 1, 2)), None)
     yield ("a hashable tuple", CreateHashableTuple((0, 1, 2)), None)
     yield ("an array", CreateArray([0, 1, 2]), lambda array: array.SetAt(0, 9))
     yield ("a list", CreateList([0, 1, 2]), lambda items: items.Add(3))
@@ -863,19 +894,20 @@ class _Point(NamedTuple):
     z: int
 
 def _keptStrongly() -> Iterator[tuple[str, Any, str]]:
-    """The tuples immutable in fact, which share their tuple with their immutable copies and keep these as views. The
-    slice of a tuple or an equatable tuple over a list holds a tuple of its own (3e121a4d), and a tuple or an equatable
-    tuple over a named tuple holds it as a tuple (5a9e57ac)."""
+    """The tuples immutable in fact, which share their tuple with their immutable copies and keep these as views. A
+    tuple or an equatable tuple over a named tuple holds it as a tuple (5a9e57ac). They are built through their
+    constructors: what the factories give over a Python tuple, and the slices of a tuple over a list, are immutable
+    tuples, which are their own copies."""
 
     for method in ("ToImmutable", "ToImmutableEquatable"):
-        yield ("an equatable tuple over a tuple", CreateEquatableTuple((0, 1, 2)), method)
+        yield ("an equatable tuple over a tuple", EquatableTuple[int]((0, 1, 2)), method)
         yield ("a hashable tuple", CreateHashableTuple((0, 1, 2)), method)
         yield ("the slice of an equatable tuple over a list", CreateEquatableTuple([0, 1, 2, 3]).SliceAt(slice(1, 4)), method)
-        yield ("an equatable tuple over a named tuple", CreateEquatableTuple(_Point(0, 1, 2)), method)
+        yield ("an equatable tuple over a named tuple", EquatableTuple[int](_Point(0, 1, 2)), method)
 
-    yield ("a tuple over a tuple", CreateTuple((0, 1, 2)), "ToImmutable")
+    yield ("a tuple over a tuple", Tuple[int]((0, 1, 2)), "ToImmutable")
     yield ("the slice of a tuple over a list", CreateTuple([0, 1, 2, 3]).SliceAt(slice(1, 4)), "ToImmutable")
-    yield ("a tuple over a named tuple", CreateTuple(_Point(0, 1, 2)), "ToImmutable")
+    yield ("a tuple over a named tuple", Tuple[int](_Point(0, 1, 2)), "ToImmutable")
 
 def _readersOfAnAbstractor() -> Iterator[tuple[str, Function[Any], str, list[int]]]:
     """The tuples that read a modifiable container, each over an abstractor of a Python list, whose collection
@@ -1125,7 +1157,7 @@ class TestToImmutableCopiesWhatTheCollectionReads(unittest.TestCase):
                 self.assertEqual(CreatePyTuple(copy.ToImmutable()), expected)
 
     def test_an_equatable_collection_also_gives_an_immutable_equatable_tuple(self) -> None:
-        for name, collection in (("an equatable tuple", CreateEquatableTuple((0, 1, 2))), ("a hashable tuple", CreateHashableTuple((0, 1, 2)))):
+        for name, collection in (("an equatable tuple", EquatableTuple[int]((0, 1, 2))), ("a hashable tuple", CreateHashableTuple((0, 1, 2)))):
             with self.subTest(collection = name):
                 immutable: Any = collection.ToImmutableEquatable()
 
@@ -1149,11 +1181,49 @@ class TestToImmutableCopiesWhatTheCollectionReads(unittest.TestCase):
 
     def test_a_tuple_over_a_python_tuple_shares_it(self) -> None:
         """A tuple of the framework over a Python tuple is immutable in fact: its immutable copy is built
-        on the same tuple (Immuabilité Roadmap §4)."""
+        on the same tuple (Immuabilité Roadmap §4), and the factories give such an immutable tuple at once."""
 
         items: ReadOnlyArray[int] = (0, 1, 2)
 
-        self.assertIs(CreateTuple(items).ToImmutable().AsSequence(), items)
+        for name, collection in (("Tuple", Tuple[int](items)), ("EquatableTuple", EquatableTuple[int](items)), ("CreateTuple", CreateTuple(items)), ("CreateEquatableTuple", CreateEquatableTuple(items))):
+            with self.subTest(carrier = name): self.assertIs(collection.ToImmutable().AsSequence(), items)
+
+    def test_the_factories_give_an_immutable_tuple_when_the_items_cannot_change(self) -> None:
+        """A Python tuple cannot change, nor can the copy of items that are not a sequence: an immutable tuple answers
+        as a tuple over them would, and iterates faster. Over any other sequence, the tuple reads the sequence where it
+        is, so that it follows its changes, unless CreateEquatableTuple is asked to copy it."""
+
+        def generate() -> Iterator[int]: yield from (0, 1, 2)
+
+        fixed: ReadOnlyArray[tuple[str, Function[Any]]] = (
+            ("a tuple", lambda: (0, 1, 2)), ("a named tuple", lambda: _Point(0, 1, 2)), ("a generator", generate), ("the keys of a dictionary", lambda: {0: 0, 1: 0, 2: 0}.keys()))
+        readInPlace: ReadOnlyArray[tuple[str, Function[Any]]] = (
+            ("a list", lambda: [0, 1, 2]), ("a range", lambda: range(3)), ("a list of the framework", lambda: MakeList(0, 1, 2).AsSequence()), ("an array of the framework", lambda: MakeArray(0, 1, 2).AsSequence()))
+
+        for factory, direct, immutable in ((CreateTuple, Tuple, _ImmutableTuple), (CreateEquatableTuple, EquatableTuple, _ImmutableEquatableTuple)):
+            create: Any = factory
+
+            for sources, kind in ((fixed, immutable), (readInPlace, direct)):
+                for name, getSource in sources:
+                    with self.subTest(factory = create.__name__, source = name):
+                        items: Any = create(getSource())
+
+                        self.assertIs(_kind(items), kind)
+                        self.assertEqual(CreatePyTuple(items), (0, 1, 2))
+                        self.assertEqual(items.IsImmutable(), kind is immutable)
+
+            with self.subTest(factory = create.__name__, source = "a list that grows"):
+                source: list[int] = []
+                follower: Any = create(source)
+
+                source.append(3)
+
+                self.assertEqual(CreatePyTuple(follower), (3,))
+
+            with self.subTest(factory = create.__name__, source = "the slice of a tuple over a list"): self.assertIs(_kind(create([0, 1, 2]).SliceAt(slice(1, 3))), immutable)
+
+        for name, getSource in chain(fixed, readInPlace):
+            with self.subTest(factory = "CreateEquatableTuple, which copies", source = name): self.assertIs(_kind(CreateEquatableTuple(getSource(), True)), _ImmutableEquatableTuple)
 
     def test_an_immutable_tuple_is_read_as_a_collection_of_the_framework(self) -> None:
         """An immutable tuple is a tuple of the framework: GetTuple and GetEquatableTuple give it back, and a tuple that
@@ -1617,8 +1687,8 @@ def _indexables() -> Iterator[tuple[str, Any]]:
     their second item."""
 
     factories: ReadOnlyArray[tuple[str, Function[Any]]] = (
-        ("Tuple", lambda: CreateTuple(_INDEXED)),
-        ("EquatableTuple", lambda: CreateEquatableTuple(_INDEXED)),
+        ("Tuple", lambda: Tuple[int](_INDEXED)),
+        ("EquatableTuple", lambda: EquatableTuple[int](_INDEXED)),
         ("HashableTuple", lambda: CreateHashableTuple(_INDEXED)),
         ("Array", lambda: CreateArray(CreatePyList(_INDEXED))),
         ("List", lambda: CreateList(CreatePyList(_INDEXED))),
@@ -1626,6 +1696,7 @@ def _indexables() -> Iterator[tuple[str, Any]]:
         ("SortedList", lambda: CreateSortedList((1, 1, 2, 3))),
         ("SortedListBuilder", lambda: _fill(CreateSortedListBuilder(), (1, 1, 2, 3))),
         ("ImmutableTuple", lambda: CreateImmutableTuple(_INDEXED)),
+        ("ImmutableEquatableTuple", lambda: CreateImmutableEquatableTuple(_INDEXED)),
         ("ObservableCollection", lambda: ObservableCollection[int](CreateList(CreatePyList(_INDEXED)))),
         ("SelectionList", lambda: SelectionList[int, int](CreateList(CreatePyList(_INDEXED)), Converters[int, int](int, int))),
         ("OrderedSet.AsList()", lambda: CreateOrderedSet((3, 1, 2)).AsList()),
@@ -1866,7 +1937,17 @@ class TestTheseBenchesCanFail(unittest.TestCase):
 
         def equals(self: Any, item: Any) -> bool: return self._GetItems() == _container(item) if _kind(item) in (_ImmutableEquatableTuple, _BuiltEquatableTuple) else AreTuplesEqual(self, item)
 
-        self.__assertFalls(TestAnImmutableTupleReadsLikeAPythonTuple, ("test_an_equatable_tuple_equals_the_same_items_in_the_same_order",), mock.patch.object(Immutable.ImmutableEquatableTupleCollection, "Equals", equals))
+        self.__assertFalls(TestAnImmutableTupleReadsLikeAPythonTuple, ("test_an_equatable_tuple_equals_the_same_items_in_the_same_order",), mock.patch.object(Kernel.ISequenceEquatableTuple, "Equals", equals))
+
+    def test_the_bench_of_the_equality_between_families_falls_when_each_knows_only_its_own(self) -> None:
+        """As at 0c730482, where the immutable tuples and the tuples of the abstraction each had an Equals that compared
+        the sequences of their own family only."""
+
+        equalsAny: GenericFunction[bool] = getattr(Kernel.ISequenceEquatableTuple, "Equals")
+
+        def equals(self: Any, item: Any) -> bool: return equalsAny(self, item) if isinstance(self, Immutable.ImmutableTupleAbstract) is isinstance(item, Immutable.ImmutableTupleAbstract) else AreTuplesEqual(self, item)
+
+        self.__assertFalls(TestAnImmutableTupleReadsLikeAPythonTuple, ("test_equatable_tuples_over_the_same_python_tuple_are_equal_whatever_their_family",), mock.patch.object(Kernel.ISequenceEquatableTuple, "Equals", equals))
 
     def test_the_bench_of_the_built_tuples_falls_when_they_expose_or_copy_their_list(self) -> None:
         """A built tuple that gives its list, as an immutable tuple gives its Python tuple, a slice that Python takes in
@@ -1897,7 +1978,7 @@ class TestTheseBenchesCanFail(unittest.TestCase):
         """Iterating an immutable tuple no longer runs its enumerators, so that only their own reading shows
         such a defect."""
 
-        def backwards(name: str) -> Selector[Any]: return lambda self: getattr(CreateTuple(self._GetItems()[::-1]), name)()
+        def backwards(name: str) -> Selector[Any]: return lambda self: getattr(Tuple[int](self._GetItems()[::-1]), name)()
 
         for name in ("TryGetEnumerator", "TryGetResumableEnumerator"):
             with self.subTest(enumerator = name):
@@ -2014,6 +2095,15 @@ class TestTheseBenchesCanFail(unittest.TestCase):
         def toImmutable(self: Any) -> Any: return CreateImmutableTuple(CreatePyTuple(CreatePyList(self.AsSequence())))
 
         self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_a_tuple_over_a_python_tuple_shares_it",), mock.patch.object(Tuple, "ToImmutable", toImmutable))
+
+    def test_the_bench_of_the_factories_falls_when_they_read_everything_in_place_or_nothing(self) -> None:
+        """The first is the state at 0c730482, where the factories called the constructors whatever the items."""
+
+        def answer(value: bool) -> Converter[Any, bool]: return lambda _: value
+
+        for name, isReadInPlace in (("everything", True), ("nothing", False)):
+            with self.subTest(read = name):
+                self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_the_factories_give_an_immutable_tuple_when_the_items_cannot_change",), mock.patch.object(AbstractionCollection, "IsReadInPlace", answer(isReadInPlace)))
 
     def test_the_bench_of_the_immutable_tuples_read_falls_when_they_are_not_tuples_of_the_framework(self) -> None:
         """As in the first version of the diff of c16b5eb2: the tests of GetTuple, of GetEquatableTuple and of the tuple
