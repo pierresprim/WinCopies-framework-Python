@@ -3,7 +3,7 @@ from __future__ import annotations
 from abc import abstractmethod
 from collections.abc import Iterable, Iterator, Sequence as _Sequence
 from operator import index as _index
-from typing import final, cast, SupportsIndex
+from typing import final, SupportsIndex
 
 from WinCopies.Collections.Core import Mutability
 from WinCopies.Collections.Core.Buffering import IReadOnlyLinkedCursorProvider
@@ -11,9 +11,8 @@ from WinCopies.Collections.Core.Buffering.Collection import IReadOnlyCursorProvi
 from WinCopies.Collections.Core.Enumeration import TupleEnumerator, ResumableTupleEnumerator
 from WinCopies.Collections.Enumeration.Core import IEnumerator
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
-from WinCopies.Collections.Extensions.Kernel import ICollectionSource, ITuple, IEquatableTuple, SequenceAbstract, AreTuplesEqual, GetTupleString
+from WinCopies.Collections.Extensions.Kernel import ICollectionSource, ITuple, ISequenceEquatableTuple, SequenceAbstract, GetTupleString
 from WinCopies.Collections.Extensions.Sorted import ISortedTupleCollectionBase
-from WinCopies.Collections.Loop import AreEquals
 from WinCopies.Collections.Util import CreateTuple, FindIndex, FindLastIndex, TryBisect, TryBisectWithKey
 
 from WinCopies.Typing import INullable, GetNullable, GetNullValue
@@ -160,7 +159,7 @@ class ImmutableTuple[TItem, TCollection](ImmutableTupleCollection[TItem, TCollec
     @final
     def AsSequence(self) -> _Sequence[TItem]: return self._GetItems()
 
-class ImmutableEquatableTupleCollection[TItem: EquatableProtocol, TCollection, TTuple](ImmutableTupleCollection[TItem, TCollection], IEquatableTuple[TItem]):
+class ImmutableEquatableTupleCollection[TItem: EquatableProtocol, TCollection, TTuple](ImmutableTupleCollection[TItem, TCollection], ISequenceEquatableTuple[TItem]):
     """An immutable tuple that compares by its items, and whose plain form, of type TTuple, is created when it is first asked for, then kept."""
 
     def __init__(self, items: _Sequence[TItem]) -> None:
@@ -182,13 +181,6 @@ class ImmutableEquatableTupleCollection[TItem: EquatableProtocol, TCollection, T
             The plain immutable tuple created."""
         ...
 
-    @final
-    def Equals(self, item: object) -> bool:
-        # Python compares two tuples, or two lists, by their items, but a list never equals a tuple.
-        def equals(x: _Sequence[TItem], y: _Sequence[TItem]) -> bool: return x == y if (isinstance(x, tuple) and isinstance(y, tuple)) or (isinstance(x, list) and isinstance(y, list)) else AreEquals(x, y)
-
-        return (self is item or equals(self._GetItems(), cast(_Sequence[TItem], item._GetItems()))) if isinstance(item, ImmutableEquatableTupleCollection) else (self._GetItems() is item or AreTuplesEqual(self, item))
-    
     @final
     def _ToImmutable(self) -> TTuple: return self.__immutable.GetValue()
 class ImmutableEquatableTuple[TItem: EquatableProtocol, TCollection, TTuple](ImmutableEquatableTupleCollection[TItem, TCollection, TTuple]):

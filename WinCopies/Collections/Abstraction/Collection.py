@@ -27,11 +27,10 @@ from WinCopies.Collections.Extensions.Core import (ITuple, IEquatableTuple, IHas
                                                    CreateTupleBuilderStorage, CreateEquatableTupleBuilderStorage)
 from WinCopies.Collections.Extensions.Immutable.Builder import BuilderStorage, ImmutableBuilderBase
 from WinCopies.Collections.Extensions.Immutable.Projection import IImmutableProjectionProvider, IImmutableEquatableProjectionProvider, IImmutableSortedProjectionsProvider, IImmutableProjection, IImmutableEquatableProjection, IImmutableSortedProjections
-from WinCopies.Collections.Extensions.Kernel import AreTuplesEqual, GetTupleString
+from WinCopies.Collections.Extensions.Kernel import ISequenceEquatableTuple, GetTupleString
 from WinCopies.Collections.Extensions.Util import CountIterable
 from WinCopies.Collections.Extensions.View import TupleAbstractBase as _TupleAbstractBase, TupleAbstract as _TupleAbstract
 from WinCopies.Collections.Extensions.View.Core import IReversedArrayViewProvider, IReversedListViewProvider
-from WinCopies.Collections.Loop import AreEquals
 from WinCopies.Collections.Registry import IObjectMonitor
 from WinCopies.Collections.Registry.Collection import IViewProvider
 from WinCopies.Collections.Registry.Collection.Indexable import IResumableEnumeratorMonitor
@@ -190,19 +189,6 @@ class MutableTupleBase[TItem, TSequence](TupleAbstract[TItem, TSequence], _Array
     @final
     def __getitem__(self, index: SupportsIndex|slice) -> TItem|_Sequence[TItem]: return self._GetInnerContainer()[index if isinstance(index, slice) else _index(index)]
 
-class _IEquatableTuple[T: EquatableProtocol](IEquatableTuple[T]):
-    def __init__(self) -> None: super().__init__()
-
-    @abstractmethod
-    def _GetItems(self) -> _Sequence[T]:
-        ...
-    
-    def Equals(self, item: object) -> bool:
-        def equals(x: _Sequence[T], y: _Sequence[T]) -> bool:
-            return x == y if isinstance(x, tuple) and isinstance(y, tuple) else AreEquals(x, y)
-        
-        return (self is item or equals(self._GetItems(), cast(_Sequence[T], item._GetItems()))) if isinstance(item, _IEquatableTuple) else (self._GetItems() is item or AreTuplesEqual(self, item))
-
 class _IStringableTuple[T](ITuple[T]):
     def __init__(self) -> None: super().__init__()
     
@@ -246,7 +232,7 @@ class Tuple[T](PolymorphTuple[T], _Tuple[T], _IStringableTuple[T]):
     
     @final
     def SliceAt(self, key: slice) -> ITuple[T]: return Tuple(_GetSequenceSlice(self._GetInnerContainer(), key))
-class EquatableTuple[T: EquatableProtocol](PolymorphTuple[T], _EquatableTuple[T], _IEquatableTuple[T], _IStringableTuple[T], IImmutableEquatableProjectionProvider[T]):
+class EquatableTuple[T: EquatableProtocol](PolymorphTuple[T], _EquatableTuple[T], ISequenceEquatableTuple[T], _IStringableTuple[T], IImmutableEquatableProjectionProvider[T]):
     def __init__(self, items: _Sequence[T]|Iterable[T], copyIfNotTuple: bool = False) -> None:
         super().__init__(items, copyIfNotTuple)
 
@@ -277,7 +263,7 @@ class EquatableTuple[T: EquatableProtocol](PolymorphTuple[T], _EquatableTuple[T]
             self.__immutableEquatable = (immutable := CreateImmutableEquatableTuple(self._GetInnerContainer()))
         
         return immutable
-class HashableTuple[T: HashableProtocol](TupleBase[T, ReadOnlyArray[T]], _HashableTuple[T], _IEquatableTuple[T], _IStringableTuple[T], IGenericConstraintImplementation[ReadOnlyArray[T]]):
+class HashableTuple[T: HashableProtocol](TupleBase[T, ReadOnlyArray[T]], _HashableTuple[T], ISequenceEquatableTuple[T], _IStringableTuple[T], IGenericConstraintImplementation[ReadOnlyArray[T]]):
     def __init__(self, items: _Sequence[T]|Iterable[T]) -> None:
         super().__init__(CreateImmutableSequence(items))
 

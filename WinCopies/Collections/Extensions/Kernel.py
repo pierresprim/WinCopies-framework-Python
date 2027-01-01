@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from collections.abc import Iterable, Sequence
-from typing import overload, final, SupportsIndex
+from typing import cast, overload, final, SupportsIndex
 
 from WinCopies import IInterface, IStringable, Abstract
 
@@ -165,6 +165,22 @@ class IHashableTuple[T: HashableProtocol](IHashableTupleBase[T], IEquatableTuple
     @abstractmethod
     def SliceAt(self, key: slice) -> IHashableTuple[T]:
         ...
+
+class ISequenceEquatableTuple[T: EquatableProtocol](IEquatableTuple[T]):
+    """An equatable tuple that gives the Python sequence of its items, by which it compares."""
+
+    def __init__(self) -> None: super().__init__()
+
+    @abstractmethod
+    def _GetItems(self) -> Sequence[T]:
+        """Gets the Python sequence of the items of this tuple."""
+        ...
+
+    def Equals(self, item: object) -> bool:
+        # Python compares two tuples, or two lists, by their items, but a list never equals a tuple.
+        def equals(x: Sequence[T], y: Sequence[T]) -> bool: return x == y if (isinstance(x, tuple) and isinstance(y, tuple)) or (isinstance(x, list) and isinstance(y, list)) else AreEquals(x, y)
+
+        return (self is item or equals(self._GetItems(), cast(Sequence[T], item._GetItems()))) if isinstance(item, ISequenceEquatableTuple) else (self._GetItems() is item or AreTuplesEqual(self, item))
 
 class IArray[T](ITuple[T], IArrayAbstract[T]):
     def __init__(self) -> None: super().__init__()
