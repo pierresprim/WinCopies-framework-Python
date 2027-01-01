@@ -31,7 +31,7 @@ import WinCopies.Collections.Util as Util
 import WinCopies.Typing.Weak as TypingWeak
 
 from WinCopies.Collections import EmptyException
-from WinCopies.Collections.Abstraction.Collection import Tuple, EquatableTuple, Array, List, SortedList, SizedArray, CreateTuple, CreateEquatableTuple, CreateHashableTuple, GetTuple, GetEquatableTuple, CreateArray, CreateArrayList, CreateList, CreateListBuilder, CreateEquatableListBuilder, MakeList, MakeArray, MakeSizedList, CreateSizedList, TryCreateSizedList, CreateSortedList
+from WinCopies.Collections.Abstraction.Collection import Tuple, EquatableTuple, Array, List, SortedList, SizedArray, CreateTuple, CreateEquatableTuple, CreateHashableTuple, GetTuple, GetEquatableTuple, CreateArray, CreateArrayList, CreateList, CreateListBuilder, CreateEquatableListBuilder, CreateSortedListBuilder, MakeList, MakeArray, MakeSizedList, CreateSizedList, TryCreateSizedList, CreateSortedList
 from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateOrderedSet
 from WinCopies.Collections.Abstraction.Selection import Converters
 from WinCopies.Collections.Abstraction.Selection.Collection import Tuple as SelectionTuple, EquatableTuple as SelectionEquatableTuple, HashableTuple as SelectionHashableTuple, Array as SelectionArray, List as SelectionList
@@ -39,7 +39,7 @@ from WinCopies.Collections.Core import Mutability
 from WinCopies.Collections.Circular import (CircularList, CircularTuple, CircularEquatableTuple, CircularHashableTuple, CircularArray,
                                             RotatableList, RotatableTuple, RotatableEquatableTuple, RotatableArray)
 from WinCopies.Collections.Extensions.Core import (ITuple, IList, ISortedTuple,
-                                                   _ImmutableTuple, _ImmutableEquatableTuple, _ImmutableSortedTuple, _BuiltTuple, _BuiltEquatableTuple, _ReversedImmutableTuple, _ReversedImmutableEquatableTuple, _ReversedImmutableSortedTuple, #pyright: ignore[reportPrivateUsage]
+                                                   _ImmutableTuple, _ImmutableEquatableTuple, _ImmutableSortedTuple, _BuiltTuple, _BuiltEquatableTuple, _BuiltSortedTuple, _ReversedImmutableTuple, _ReversedImmutableEquatableTuple, _ReversedImmutableSortedTuple, #pyright: ignore[reportPrivateUsage]
                                                    ImmutableTuple, CreateImmutableTuple, CreateImmutableEquatableTuple)
 from WinCopies.Collections.Extensions.Immutable.Builder import BuilderStorage, ImmutableBuilderBase
 from WinCopies.Collections.Extensions.Immutable.Reversed import ReversedImmutableTuple
@@ -431,8 +431,9 @@ def _immutableTuples() -> Iterator[_Immutable]:
             yield (f"{name}{items[::-1]}.AsReversed()", create(items[::-1]).AsReversed(), items, None)
 
     for items in _SORTED_CONTENTS:
-        yield (f"ImmutableSortedTuple{items}", _sorted(items), items, False)
-        yield (f"ImmutableSortedTuple{items}.AsReversed()", _sorted(items).AsReversed(), items[::-1], True)
+        for name, create in (("ImmutableSortedTuple", _sorted), ("BuiltSortedTuple", build(_BuiltSortedTuple))):
+            yield (f"{name}{items}", create(items), items, False)
+            yield (f"{name}{items}.AsReversed()", create(items).AsReversed(), items[::-1], True)
 
 def _slices(tuples: Iterable[_Immutable]) -> Iterator[_Immutable]:
     """The slices of the given tuples by every key of _KEYS, each with the items of Python's slice. A
@@ -450,7 +451,7 @@ def _kind(items: object) -> type[object]:
     return type(items)
 
 _REVERSED: dict[type[object], type[object]] = {_ReversedImmutableTuple: _ImmutableTuple, _ReversedImmutableEquatableTuple: _ImmutableEquatableTuple, _ReversedImmutableSortedTuple: _ImmutableSortedTuple}
-_BUILT: dict[type[object], type[object]] = {_BuiltTuple: _ImmutableTuple, _BuiltEquatableTuple: _ImmutableEquatableTuple}
+_BUILT: dict[type[object], type[object]] = {_BuiltTuple: _ImmutableTuple, _BuiltEquatableTuple: _ImmutableEquatableTuple, _BuiltSortedTuple: _ImmutableSortedTuple}
 
 def _family(items: object) -> type[object]:
     """The type of an immutable tuple that holds a Python tuple, for each of the types that share its kind: the
@@ -623,7 +624,8 @@ class TestAnImmutableTupleReadsLikeAPythonTuple(unittest.TestCase):
     def test_a_built_tuple_shares_its_list_without_exposing_it(self) -> None:
         """A built tuple holds the list that it receives, and copies nothing: its reversed form and its plain form
         read the same list. Nothing that it gives as a Python object is that list, whose holder could change
-        the tuple. Its slices are tuples of the other family, which hold a Python tuple."""
+        the tuple. Its slices are tuples of the other family, which hold a Python tuple; for a sorted one, a
+        negative step gives the reversed form of such a tuple."""
 
         for kind in _BUILT:
             with self.subTest(carrier = kind.__name__):
@@ -635,7 +637,10 @@ class TestAnImmutableTupleReadsLikeAPythonTuple(unittest.TestCase):
 
                 for key in _KEYS:
                     self.assertIs(_kind(built[key]), tuple, _format(key))
-                    self.assertIs(_kind(built.SliceAt(key)), _BUILT[kind], _format(key))
+
+                    isDescending: bool = kind is _BuiltSortedTuple and key.step is not None and key.step < 0
+
+                    self.assertIs(_kind(built.SliceAt(key)), _ReversedImmutableSortedTuple if isDescending else _BUILT[kind], _format(key))
 
     def test_an_immutable_tuple_is_its_own_immutable_form(self) -> None:
         """An immutable tuple is its own read-only and immutable views. An equatable or a sorted one is
@@ -982,6 +987,7 @@ def _trackingAnswers() -> Iterator[tuple[str, Function[Any], bool, Mutability|No
 
     yield ("List()", lambda: List[int](), True, None)
     yield ("a list builder", lambda: _fill(CreateListBuilder(), (0, 1, 2)), True, None)
+    yield ("a sorted list builder", lambda: _fill(CreateSortedListBuilder(), (0, 1, 2)), True, None)
     yield ("a sized array", lambda: SizedArray[int](3, 0), True, None)
     yield ("MakeSizedList", lambda: MakeSizedList(0, 1, 2), True, None)
     yield ("CreateSizedList over a Python list", lambda: CreateSizedList([0, 1, 2]), False, Mutability.Mutable)
@@ -1102,7 +1108,7 @@ class TestToImmutableCopiesWhatTheCollectionReads(unittest.TestCase):
         self.assertIs(GetEquatableTuple(built), built)
 
         for name, immutable in (("ImmutableTuple", CreateImmutableTuple((0, 1, 2))), ("ImmutableEquatableTuple", equatable), ("ImmutableSortedTuple", _sorted((0, 1, 2))),
-                                ("BuiltTuple", _BuiltTuple([0, 1, 2])), ("BuiltEquatableTuple", built)):
+                                ("BuiltTuple", _BuiltTuple([0, 1, 2])), ("BuiltEquatableTuple", built), ("BuiltSortedTuple", _BuiltSortedTuple([0, 1, 2]))):
             with self.subTest(carrier = name):
                 items: Any = immutable
 
@@ -1331,7 +1337,8 @@ class TestToImmutableCopiesWhatTheCollectionReads(unittest.TestCase):
 
 _BUILDERS: ReadOnlyArray[tuple[str, Function[Any], type[object]]] = (
     ("CreateListBuilder", CreateListBuilder, _BuiltTuple),
-    ("CreateEquatableListBuilder", CreateEquatableListBuilder, _BuiltEquatableTuple))
+    ("CreateEquatableListBuilder", CreateEquatableListBuilder, _BuiltEquatableTuple),
+    ("CreateSortedListBuilder", CreateSortedListBuilder, _BuiltSortedTuple))
 """The factories of the list builders, with the type that each builds."""
 
 _BUILDS: ReadOnlyArray[tuple[str, Selector[Any], bool, bool]] = (
@@ -1341,7 +1348,7 @@ _BUILDS: ReadOnlyArray[tuple[str, Selector[Any], bool, bool]] = (
     ("TryBuild(False)", lambda builder: builder.TryBuild(False), False, False))
 """Each call that builds, whether it revokes the builder, and whether it raises when there is nothing to build."""
 
-_BUILT_ITEMS: ReadOnlyArray[int] = (3, 1, 2)
+_BUILT_ITEMS: ReadOnlyArray[int] = (1, 2, 3)
 
 _BUILDER_READS: dict[str, Selector[Any]] = {
     "GetCount": lambda items: items.GetCount(),
@@ -1352,7 +1359,7 @@ _BUILDER_READS: dict[str, Selector[Any]] = {
     "SliceAt":  lambda items: items.SliceAt(slice(0, 2)),
     "ToString": lambda items: items.ToString(),
     "iter":     lambda items: [*items.AsIterable()],
-    "reversed": lambda items: [*reversed(items.AsMutableSequence())]}
+    "reversed": lambda items: [*reversed(items.AsSequence())]}
 _BUILDER_WRITES: dict[str, Selector[Any]] = {
     "Add":            lambda items: items.Add(9),
     "TryAdd":         lambda items: items.TryAdd(9),
@@ -1370,13 +1377,34 @@ _BUILDER_WRITES: dict[str, Selector[Any]] = {
     "reverse":        lambda items: items.AsMutableSequence().reverse(),
     "a slice by []":  lambda items: items.AsMutableSequence().__setitem__(slice(0, 2), (7, 8, 9)),
     "del []":         lambda items: items.AsMutableSequence().__delitem__(0)}
+_SORTED_WRITES: dict[str, Selector[Any]] = {
+    **{name: _BUILDER_WRITES[name] for name in ("Add", "TryAdd", "AddRange", "RemoveAt", "RemoveRange", "Clear")},
+    "AddLeft":        lambda items: items.AddLeft(9)}
 
-def _builderForms() -> ReadOnlyArray[tuple[str, Selector[Any]]]:
-    """The builder itself, and what can write to it in its place."""
+_SORTING_WRITES: dict[str, Callable[[Any, ReadOnlyArray[int]], object]] = {
+    "AddRange":       lambda items, values: items.AddRange(values),
+    "Add":            lambda items, values: [items.Add(value) for value in values],
+    "AddLeft":        lambda items, values: [items.AddLeft(value) for value in values],
+    "AddRange twice": lambda items, values: [items.AddRange(half) for half in (values[::2], values[1::2])]}
+"""Every way to add the given values to a sorted list, all of them in each."""
 
-    return (("the builder", lambda builder: builder),
-            ("its reversed form", lambda builder: builder.AsReversed()),
-            ("a list over it", lambda builder: CreateList(builder.AsMutableSequence())))
+def _builderForms() -> Iterator[tuple[str, Function[Any], str, Selector[Any], dict[str, Selector[Any]]]]:
+    """Each builder with itself and with each form that can write to it in its place, and the writes that the
+    form takes: a sorted list has no positional write, and is no Python mutable sequence."""
+
+    for name, create, _ in _BUILDERS:
+        writes: dict[str, Selector[Any]] = _SORTED_WRITES if create is CreateSortedListBuilder else _BUILDER_WRITES
+
+        yield (name, create, "the builder", lambda builder: builder, writes)
+        yield (name, create, "its reversed form", lambda builder: builder.AsReversed(), writes)
+
+        if writes is _BUILDER_WRITES: yield (name, create, "a list over it", lambda builder: CreateList(builder.AsMutableSequence()), writes)
+
+def _builderMembers(reads: dict[str, Selector[Any]]) -> Iterator[tuple[str, Function[Any], str, Selector[Any], str, Selector[Any]]]:
+    """Each form of each builder, with the given reads, and with each write that it takes."""
+
+    for name, create, formName, getForm, writes in _builderForms():
+        for member, act in (reads|writes).items(): yield (name, create, formName, getForm, member, act)
 
 def _answerOf(act: Function[Any]) -> Any:
     """What a call answers, or the exact type of what it raises."""
@@ -1426,7 +1454,7 @@ class TestAListBuilderGivesItsItemsToAnImmutableTuple(unittest.TestCase):
             with self.subTest(builder = name, call = call, state = state):
                 builder: Any = self.__create(create, state)
                 view: Any = builder.AsImmutable()
-                iterators: ReadOnlyArray[Iterator[int]] = (iter(builder.AsIterable()), reversed(builder.AsMutableSequence()), builder.TryGetResumableEnumerator().AsIterator()) if state == "items" else ()
+                iterators: ReadOnlyArray[Iterator[int]] = (iter(builder.AsIterable()), reversed(builder.AsSequence()), builder.TryGetResumableEnumerator().AsIterator()) if state == "items" else ()
 
                 for iterator in iterators: next(iterator)
 
@@ -1450,7 +1478,7 @@ class TestAListBuilderGivesItsItemsToAnImmutableTuple(unittest.TestCase):
         """The forms are taken before the tuple is built, so that they would write to its list if the builder
         had kept it."""
 
-        for (name, create, _), (formName, getForm), (write, act) in product(_BUILDERS, _builderForms(), _BUILDER_WRITES.items()):
+        for name, create, formName, getForm, write, act in _builderMembers({}):
             with self.subTest(builder = name, form = formName, write = write):
                 builder: Any = self.__create(create, "items")
                 form: Any = getForm(builder)
@@ -1464,7 +1492,7 @@ class TestAListBuilderGivesItsItemsToAnImmutableTuple(unittest.TestCase):
                 self.assertEqual(CreatePyTuple(built), _BUILT_ITEMS)
 
     def test_a_revoked_builder_refuses_every_read_and_every_write(self) -> None:
-        for (name, create, _), (formName, getForm), (member, act) in product(_BUILDERS, _builderForms(), (_BUILDER_READS|_BUILDER_WRITES).items()):
+        for name, create, formName, getForm, member, act in _builderMembers(_BUILDER_READS):
             with self.subTest(builder = name, form = formName, member = member):
                 builder: Any = self.__create(create, "items")
                 form: Any = getForm(builder)
@@ -1495,6 +1523,31 @@ class TestAListBuilderGivesItsItemsToAnImmutableTuple(unittest.TestCase):
                 self.assertIsNone(builder.TryBuild())
                 self.assertIs(_answerOf(builder.ToImmutable), InvalidOperationError)
 
+    def test_a_sorted_builder_builds_a_sorted_tuple_whatever_wrote_to_it(self) -> None:
+        """Nothing checks the order of a tuple that is built: it holds because the sorted list alone writes to
+        its storage, through its reversed form as well, and after a first tuple was built."""
+
+        contents: ReadOnlyArray[ReadOnlyArray[int]] = ((3, 1, 2), (2, 2, 1, 2), (5, 4, 3, 2, 1), (1,))
+
+        for (name, create, formName, getForm, _), items, (write, act) in product(_builderForms(), contents, _SORTING_WRITES.items()):
+            if create is not CreateSortedListBuilder: continue
+
+            builder: Any = create()
+            form: Any = getForm(builder)
+            expected: ReadOnlyArray[int] = CreatePyTuple(sorted(items))
+
+            for step in ("first", "second"):
+                with self.subTest(builder = name, form = formName, items = items, write = write, tuple = step):
+                    act(form, items)
+
+                    built: Any = builder.Build(False)
+
+                    self.assertEqual(CreatePyTuple(built), expected)
+                    self.assertEqual(CreatePyTuple(built.AsReversed()), expected[::-1])
+
+                    _assertBisects(self, "the built tuple", built, expected, False)
+                    _assertBisects(self, "its reversed form", built.AsReversed(), expected[::-1], True)
+
 _INDEXED: ReadOnlyArray[int] = (1, 2, 1, 3)
 
 def _indexables() -> Iterator[tuple[str, Any]]:
@@ -1511,6 +1564,7 @@ def _indexables() -> Iterator[tuple[str, Any]]:
         ("List", lambda: CreateList(CreatePyList(_INDEXED))),
         ("ListBuilder", lambda: _fill(CreateListBuilder(), _INDEXED)),
         ("SortedList", lambda: CreateSortedList((1, 1, 2, 3))),
+        ("SortedListBuilder", lambda: _fill(CreateSortedListBuilder(), (1, 1, 2, 3))),
         ("ImmutableTuple", lambda: CreateImmutableTuple(_INDEXED)),
         ("ObservableCollection", lambda: ObservableCollection[int](CreateList(CreatePyList(_INDEXED)))),
         ("SelectionList", lambda: SelectionList[int, int](CreateList(CreatePyList(_INDEXED)), Converters[int, int](int, int))),
@@ -2103,6 +2157,18 @@ class TestTheseBenchesCanFail(unittest.TestCase):
         storage has nothing to build."""
 
         self.__assertBuilderFalls(("test_each_call_answers_and_leaves_the_builder_as_the_contract_says",), mock.patch.object(AbstractionCollection, "_GetListSource", AbstractionSource.GetListSource))
+
+        # A sorted list sorts a copy of what it does not recognize, such as the list alone.
+        self.__assertBuilderFalls(("test_each_call_answers_and_leaves_the_builder_as_the_contract_says",), mock.patch.object(AbstractionCollection, "_BuilderSortedListSource", getattr(BuilderStorage, "GetItems")))
+
+    def test_the_builder_benches_fall_when_the_sorted_list_does_not_keep_its_order(self) -> None:
+        """An Add that appends, which no check would stop."""
+
+        def appends(self: Any, item: int) -> None:
+            self._InvalidateViews()
+            self._GetContainer().append(item)
+
+        self.__assertBuilderFalls(("test_a_sorted_builder_builds_a_sorted_tuple_whatever_wrote_to_it",), mock.patch.object(SortedList, "Add", appends))
 
     def test_the_builder_benches_fall_when_a_build_is_not_a_write(self) -> None:
         """A build that invalidates nothing, then one that invalidates even when it changes nothing."""

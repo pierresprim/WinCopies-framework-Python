@@ -48,7 +48,7 @@ from WinCopies.Collections.Abstract.Collection import (Tuple as ConvertingTuple,
 from WinCopies.Collections.Abstraction.Collection import (Tuple, EquatableTuple, HashableTuple,
                                                           Array, ArrayList, ArrayCollection, SizedArray,
                                                           List, SortedList,
-                                                          CreateListBuilder, MakeList, TryCreateSizedList)
+                                                          CreateListBuilder, CreateSortedListBuilder, MakeList, TryCreateSizedList)
 from WinCopies.Collections.Abstraction.Collection import _ArrayCollection #pyright: ignore[reportPrivateUsage]
 from WinCopies.Collections.Abstraction.Mapping import CreateSet, CreateDictionary
 from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateOrderedSet
@@ -62,8 +62,8 @@ from WinCopies.Collections.Enumeration import IterationResult
 from WinCopies.Collections.Enumeration.Core import IEnumerator, AsIterator
 from WinCopies.Collections.Extensions.Core import (ITupleBase,
                                                    ITuple as _ITuple, ISortedTuple, IEquatableTuple, IHashableTuple,
-                                                   IList as _IList, ISizedList, IListBuilder,
-                                                   ImmutableTuple,
+                                                   IList as _IList, ISizedList, IListBuilder, ISortedListBuilder,
+                                                   ImmutableTuple, ImmutableSortedTuple,
                                                    ICollectionMonitors,
                                                    CreateImmutableTuple,
                                                    _GetCollectionMonitors) #pyright: ignore[reportPrivateUsage]
@@ -100,6 +100,13 @@ def _listBuilder() -> IListBuilder[int, ImmutableTuple[int]]:
     """A builder receives no item when it is created, so they are added afterwards."""
 
     items: IListBuilder[int, ImmutableTuple[int]] = CreateListBuilder()
+
+    items.AddRange(_createTuple())
+
+    return items
+
+def _sortedListBuilder() -> ISortedListBuilder[int, ImmutableSortedTuple[int]]:
+    items: ISortedListBuilder[int, ImmutableSortedTuple[int]] = CreateSortedListBuilder()
 
     items.AddRange(_createTuple())
 
@@ -289,6 +296,7 @@ _MUTABLE: ReadOnlyArray[_MutableCaseBase] = (
     _MutableCase("List",       _source,       lambda o: o.Add(9),      _resizable),
     _MutableCase("ListBuilder", _listBuilder, lambda o: o.Add(9),      _resizable),
     _MutableCase("SortedList", lambda: SortedList[int]([3, 1, 2]), lambda o: o.Add(9),      _resizable),
+    _MutableCase("SortedListBuilder", _sortedListBuilder, lambda o: o.Add(9), _resizable),
     _MutableCase("SizedList",  _sizedList,                         lambda o: o.SetAt(0, 9), _resizable),
     _MutableCase("Array",      lambda: Array[int]([1, 2, 3]),      lambda o: o.SetAt(0, 9), _fixed),
     _MutableCase("ArrayList",  _arrayList,                         lambda o: o.SetAt(0, 9), _fixed),
@@ -2002,14 +2010,14 @@ class TestSliceIndependence(unittest.TestCase):
     def test_one_type_alone_slices_without_a_write_surface(self) -> None:
         """The counterpart of the subset above, and what allows it to stay implicit.
 
-        SortedList is the one, on structural grounds rather than by defect: a sorted list
-        cannot take an arbitrary positional write and stay sorted. A type that gains or loses
-        a writable slice turns this red, so the subset cannot quietly widen.
+        SortedList is the one, whose builder derives from it, on structural grounds rather than
+        by defect: a sorted list cannot take an arbitrary positional write and stay sorted. A type
+        that gains or loses a writable slice turns this red, so the subset cannot quietly widen.
         """
 
         written: ReadOnlyArray[str] = tuple(case.GetName() for case in _writableSlices())
 
-        self.assertEqual(tuple(case.GetName() for case in _MUTABLE if case.GetName() not in written), ("SortedList",))
+        self.assertEqual(tuple(case.GetName() for case in _MUTABLE if case.GetName() not in written), ("SortedList", "SortedListBuilder"))
 
 # The keys the conformance benches sweep, grouped by what each one reaches. A key set chosen
 # for coverage is the substance of an index-translation bench, not its decoration: the
@@ -2134,7 +2142,7 @@ class TestSliceConformance(unittest.TestCase):
 
         sorted_: ReadOnlyArray[str] = tuple(case.GetName() for case in _ALL if isinstance(case.Create().SliceAt(slice(0, 2)), ISortedTuple))
 
-        self.assertEqual(sorted_, ("SortedList",))
+        self.assertEqual(sorted_, ("SortedList", "SortedListBuilder"))
 
         for case in _ALL:
             if case.GetName() in sorted_:
@@ -3490,15 +3498,15 @@ class TestASpanIsValidatedBeforeItIsWritten(unittest.TestCase):
     def test_the_types_left_out_are_left_out_by_their_lattice_position(self) -> None:
         """The complement of the computed subset, asserted rather than trusted, per 5.30: a
         subset by measurement says something only if what it excludes is excluded for a
-        stated reason. The sorted list stops at IListBase, which has no positional insertion
-        and so no span to replace; the four arrays stop at IArray, whose length is fixed.
+        stated reason. The sorted list and its builder stop at IListBase, which has no positional
+        insertion and so no span to replace; the four arrays stop at IArray, whose length is fixed.
 
-        Measured on both faces: the five excluded are neither Extensions.IList nor Core.IList,
+        Measured on both faces: the six excluded are neither Extensions.IList nor Core.IList,
         so moving the filter to the first leaves the complement where it was."""
 
         excluded: ReadOnlyArray[str] = tuple(case.GetName() for case in _MUTABLE if case not in _spanSubjects())
 
-        self.assertEqual(excluded, ("SortedList", "Array", "ArrayList", "ArrayCollection", "SizedArray"),
+        self.assertEqual(excluded, ("SortedList", "SortedListBuilder", "Array", "ArrayList", "ArrayCollection", "SizedArray"),
                          "the family moved: a type entered or left Extensions.IList")
 
         for case in _MUTABLE:
