@@ -92,53 +92,58 @@ def Iterate[T](items: Iterable[T]|None, action: Method[Iterable[T]], firstAction
     return None if items is None else iterate(items)
 
 class IExceptionGroupBuilderProvider(IInterface):
-    """
-    Lets the caller of a safe loop choose how the exceptions caught during the iteration are collected and raised, and what is done once the iteration is over.
+    """Creates the builder that collects the exceptions of a process, and finalizes that process."""
 
-    The loop creates a builder for each iteration and pushes into it each Exception it catches. Once the iteration is over, it calls Finalize, then lets the builder raise the exceptions.
-    """
     def __init__(self) -> None: super().__init__()
 
     @abstractmethod
     def CreateExceptionGroupBuilder(self) -> IExceptionGroupBuilder:
         """
-        Creates the builder that collects the exceptions caught during one iteration.
+        Creates a builder that collects exceptions, and decides how they are raised.
 
         Returns:
-            A new builder, whose TryThrow raises the collected exceptions, if any, once the iteration is over."""
+            A new builder, which is empty."""
         ...
 
     @abstractmethod
     def Finalize(self, errored: bool) -> None:
         """
-        Ends an iteration, before the collected exceptions are raised.
-
-        It is called once the iteration is over, and also, with True, when an exception that is not caught interrupts the iteration.
+        Finalizes a process.
 
         Args:
-            errored: Whether an exception was caught during the iteration, or interrupted it."""
+            errored: Whether an exception occurred during the process, be it collected or not."""
         ...
 
 def __ProcessSafe(func: NullablePredicate[Method[Exception]], finalizer: IExceptionGroupBuilderProvider|Method[bool]|None) -> bool|None:
-    def process(exceptions: IExceptionGroupBuilder, finalizer: Method[bool]|None) -> bool|None:
-        try: result: bool|None = func(exceptions.Push)
+    def process(createBuilder: Function[IExceptionGroupBuilder], finalizer: Method[bool]|None) -> bool|None:
+        exceptions: IExceptionGroupBuilder|None = None
+
+        def tryThrow() -> None:
+            if exceptions is not None: exceptions.TryThrow()
+
+        def push(exception: Exception) -> None:
+            nonlocal exceptions
+
+            (exceptions := createBuilder() if exceptions is None else exceptions).Push(exception)
+
+        try: result: bool|None = func(push)
         
         except BaseException as e:
             try:
                 if finalizer is not None: finalizer(True)
             finally: raise e
         
-        if finalizer is not None: finalizer(exceptions.HasItems())
+        if finalizer is not None: finalizer(exceptions is not None and exceptions.HasItems())
 
-        exceptions.TryThrow()
+        tryThrow()
 
         return result
 
     match finalizer:
-        case None: return process(ExceptionGroupBuilder(), None)
-        case IExceptionGroupBuilderProvider(): return process(finalizer.CreateExceptionGroupBuilder(), finalizer.Finalize)
+        case None: return process(ExceptionGroupBuilder, None)
+        case IExceptionGroupBuilderProvider(): return process(finalizer.CreateExceptionGroupBuilder, finalizer.Finalize)
 
-        case _: return process(ExceptionGroupBuilder(), finalizer)
+        case _: return process(ExceptionGroupBuilder, finalizer)
 def __IterateSafe(func: Predicate[Method[Exception]], finalizer: IExceptionGroupBuilderProvider|Method[bool]|None) -> bool:
     return IsTrue(__ProcessSafe(func, finalizer))
 
