@@ -254,12 +254,15 @@ class TestTheSafeModesOfTheLoops(_LoopBench):
                     self.assertEqual(items, (0, 1) if case == "an interruption" else _ITEMS)
 
 class TestAProviderChoosesTheBuilderAndTheEnd(_LoopBench):
-    """An IExceptionGroupBuilderProvider (47ca786e): the loop creates one builder for the iteration,
-    pushes into it each Exception it catches, calls Finalize once the iteration is over, then lets the
-    builder raise. On an interruption, Finalize is called with True, and the interruption propagates as
-    it is: the builder is not asked to raise."""
+    """An IExceptionGroupBuilderProvider (47ca786e): the loop creates one builder for the iteration, when it
+    catches the first Exception, pushes into it each Exception it catches, calls Finalize once the iteration
+    is over, then lets the builder raise. On an interruption, Finalize is called with True, and the
+    interruption propagates as it is: the builder, if there is one, is not asked to raise."""
 
-    def test_without_failure_the_builder_raises_nothing(self) -> None:
+    def test_without_failure_the_provider_only_finalizes(self) -> None:
+        """A builder that would collect nothing is not created: most iterations catch no exception, and creating
+        the builder was a third of the cost of a safe loop over one item."""
+
         for name, loop in _LOOPS:
             with self.subTest(loop = name):
                 provider: _Provider = _Provider()
@@ -267,7 +270,7 @@ class TestAProviderChoosesTheBuilderAndTheEnd(_LoopBench):
 
                 self.assertEqual(outcome[0], "returned")
                 self.assertEqual(items, _ITEMS)
-                self.assertEqual(provider.steps, [("CreateExceptionGroupBuilder", None), ("Finalize", False), ("TryThrow", ())])
+                self.assertEqual(provider.steps, [("Finalize", False)])
 
     def test_the_failures_go_to_the_builder_which_raises_them_after_the_end(self) -> None:
         for name, loop in _LOOPS:
@@ -291,6 +294,17 @@ class TestAProviderChoosesTheBuilderAndTheEnd(_LoopBench):
 
                 self._assertRaised(outcome, interruption)
                 self.assertEqual(items, (0, 1))
+                self.assertEqual(provider.steps, [("Finalize", True)])
+
+    def test_an_interruption_after_a_failure_propagates_without_it(self) -> None:
+        for name, loop in _LOOPS:
+            with self.subTest(loop = name):
+                provider: _Provider = _Provider()
+                interruption: _Interruption = _Interruption()
+                outcome, items = self._run(loop, {0: ValueError(0), 1: interruption}, provider)
+
+                self._assertRaised(outcome, interruption)
+                self.assertEqual(items, (0, 1))
                 self.assertEqual(provider.steps, [("CreateExceptionGroupBuilder", None), ("Finalize", True)])
 
 def _runBench(bench: type[unittest.TestCase], name: str) -> unittest.TestResult:
@@ -300,18 +314,25 @@ def _runBench(bench: type[unittest.TestCase], name: str) -> unittest.TestResult:
 
     return result
 
-def _rebuilt(stopsAtTheFirstFailure: bool = False, endsOnAnInterruption: bool = True, usesTheProvider: bool = True, raisesBeforeTheEnd: bool = False) -> Callable[[Any, Any], Any]:
+def _rebuilt(stopsAtTheFirstFailure: bool = False, endsOnAnInterruption: bool = True, usesTheProvider: bool = True, raisesBeforeTheEnd: bool = False, createsAtOnce: bool = False, createsAtEachFailure: bool = False) -> Callable[[Any, Any], Any]:
     """A __ProcessSafe with one of its guarantees taken away."""
 
     def processSafe(func: Any, finalizer: Any) -> Any:
         provider: bool = isinstance(finalizer, IExceptionGroupBuilderProvider)
-        exceptions: Any = finalizer.CreateExceptionGroupBuilder() if provider and usesTheProvider else ExceptionGroupBuilder()
+        create: Any = finalizer.CreateExceptionGroupBuilder if provider and usesTheProvider else ExceptionGroupBuilder
+        exceptions: Any = create() if createsAtOnce else None
         end: Any = finalizer.Finalize if provider else finalizer
 
         def onError(exception: Exception) -> None:
+            nonlocal exceptions
+
             if stopsAtTheFirstFailure: raise exception
 
+            if exceptions is None or createsAtEachFailure: exceptions = create()
+
             exceptions.Push(exception)
+        def throw() -> None:
+            if exceptions is not None: exceptions.TryThrow()
 
         try: result: Any = func(onError)
         except BaseException:
@@ -319,11 +340,11 @@ def _rebuilt(stopsAtTheFirstFailure: bool = False, endsOnAnInterruption: bool = 
 
             raise
 
-        if raisesBeforeTheEnd: exceptions.TryThrow()
+        if raisesBeforeTheEnd: throw()
 
-        if end is not None: end(exceptions.HasItems())
+        if end is not None: end(exceptions is not None and exceptions.HasItems())
 
-        exceptions.TryThrow()
+        throw()
 
         return result
 
@@ -359,12 +380,25 @@ class TestTheLoopBenchesCanFail(unittest.TestCase):
         """As before the review of 92d6099d (Enumeration 9.2 §3.3)."""
 
         for bench, name in ((TestTheSafeModesOfTheLoops, "test_a_method_is_called_once_with_whether_an_exception_was_caught"),
-                            (TestAProviderChoosesTheBuilderAndTheEnd, "test_an_interruption_ends_the_iteration_and_propagates")):
+                            (TestAProviderChoosesTheBuilderAndTheEnd, "test_an_interruption_ends_the_iteration_and_propagates"),
+                            (TestAProviderChoosesTheBuilderAndTheEnd, "test_an_interruption_after_a_failure_propagates_without_it")):
             with self.subTest(bench = name): self.__assertFalls(bench, name, _rebuilt(endsOnAnInterruption = False))
 
     def test_the_provider_benches_fall_when_the_builder_of_the_provider_is_ignored(self) -> None:
-        for name in ("test_without_failure_the_builder_raises_nothing", "test_the_failures_go_to_the_builder_which_raises_them_after_the_end"):
-            with self.subTest(bench = name): self.__assertFalls(TestAProviderChoosesTheBuilderAndTheEnd, name, _rebuilt(usesTheProvider = False))
+        self.__assertFalls(TestAProviderChoosesTheBuilderAndTheEnd, "test_the_failures_go_to_the_builder_which_raises_them_after_the_end", _rebuilt(usesTheProvider = False))
+
+    def test_the_provider_benches_fall_when_the_builder_is_created_at_once(self) -> None:
+        """As until 9619b0eb."""
+
+        for name in ("test_without_failure_the_provider_only_finalizes", "test_an_interruption_ends_the_iteration_and_propagates"):
+            with self.subTest(bench = name): self.__assertFalls(TestAProviderChoosesTheBuilderAndTheEnd, name, _rebuilt(createsAtOnce = True))
+
+    def test_the_benches_of_several_failures_fall_when_each_failure_creates_a_builder(self) -> None:
+        """What __ProcessSafe would do if the loop received its first delegate, rather than reading the current one."""
+
+        for bench, name in ((TestTheSafeModesOfTheLoops, "test_true_goes_on_and_raises_several_failures_in_an_exception_group"),
+                            (TestAProviderChoosesTheBuilderAndTheEnd, "test_the_failures_go_to_the_builder_which_raises_them_after_the_end")):
+            with self.subTest(bench = name): self.__assertFalls(bench, name, _rebuilt(createsAtEachFailure = True))
 
     def test_the_provider_bench_falls_when_the_builder_raises_before_the_end(self) -> None:
         self.__assertFalls(TestAProviderChoosesTheBuilderAndTheEnd, "test_the_failures_go_to_the_builder_which_raises_them_after_the_end", _rebuilt(raisesBeforeTheEnd = True))
