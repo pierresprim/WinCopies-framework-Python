@@ -203,17 +203,17 @@ class ImmutableEquatableTuple[TItem: EquatableProtocol, TCollection, TTuple](Imm
     @final
     def AsSequence(self) -> _Sequence[TItem]: return self._GetItems()
 
-class ImmutableSortedTuple[TItem: SupportsEqualityAndRichComparison, TCollection, TTuple](ImmutableTupleBase[TItem, TCollection], ISortedTupleCollectionBase[TItem]):
+class ImmutableSortedTupleCollection[TItem: SupportsEqualityAndRichComparison, TCollection, TTuple](ImmutableTupleBase[TItem, TCollection], ISortedTupleCollectionBase[TItem]):
     """
     An immutable tuple whose items stand in ascending order, and which is searched by bisection. Its plain form, of type TTuple, is created when it is first asked for, then kept.
 
     Args:
-        items: The items, already in ascending order, which is not checked. They are shared if they are a Python tuple, and copied otherwise.
+        items: The container of the items, already in ascending order, which is not checked.
     """
-    def __init__(self, items: ReadOnlyArray[TItem]|_Sequence[TItem]|Iterable[TItem]) -> None:
+    def __init__(self, items: _Sequence[TItem]) -> None:
         def update(func: IFunction[TTuple]) -> None: self.__immutable = func
 
-        super().__init__(CreateTuple(items))
+        super().__init__(items)
 
         self.__immutable: IFunction[TTuple] = _ImmutableTupleUpdater(lambda: self._CreateTuple(self._GetItems()), update) # type: ignore[no-redef]
 
@@ -235,12 +235,20 @@ class ImmutableSortedTuple[TItem: SupportsEqualityAndRichComparison, TCollection
     def FindLastIndex(self, item: TItem, predicate: EqualityComparison[TItem]|None = None) -> int: return self._FindIndex(self.TryBisect(item, True), True) if predicate is None else self._FindLastIndex(item, predicate)
 
     @final
-    def AsSequence(self) -> _Sequence[TItem]: return self._GetItems()
-
-    @final
     def TryBisect(self, item: TItem, right: bool = False) -> DualValueBool[int]: return self._Bisect(TryBisect(self._GetItems(), item, right))
     @final
     def TryBisectWithKey[U: SupportsEqualityAndRichComparison](self, item: U, converter: Converter[TItem, U], right: bool = False) -> DualValueBool[int]: return self._Bisect(TryBisectWithKey(self._GetItems(), item, converter, right))
     
     @final
     def _ToImmutable(self) -> TTuple: return self.__immutable.GetValue()
+class ImmutableSortedTuple[TItem: SupportsEqualityAndRichComparison, TCollection, TTuple](ImmutableSortedTupleCollection[TItem, TCollection, TTuple]):
+    """
+    An immutable sorted tuple that holds its items in a Python tuple.
+
+    Args:
+        items: The items, already in ascending order, which is not checked. They are shared if they are a Python tuple, and copied otherwise.
+    """
+    def __init__(self, items: ReadOnlyArray[TItem]|_Sequence[TItem]|Iterable[TItem]) -> None: super().__init__(CreateTuple(items))
+
+    @final
+    def AsSequence(self) -> _Sequence[TItem]: return self._GetItems()

@@ -21,7 +21,7 @@ from WinCopies.Collections.Extensions.Collection import (IManagedCollection,
                                                          List as _List, SortedList as _SortedList)
 from WinCopies.Collections.Extensions.Core import (ITuple, IEquatableTuple, IHashableTuple,
                                                    IArray,
-                                                   IList, ISortedList, ISizedList, IListBuilder,
+                                                   IList, ISortedList, ISizedList, IListBuilder, ISortedListBuilder,
                                                    ImmutableTuple, ImmutableEquatableTuple, ImmutableSortedTuple,
                                                    CreateImmutableTuple, CreateImmutableEquatableTuple,
                                                    CreateTupleBuilderStorage, CreateEquatableTupleBuilderStorage)
@@ -56,16 +56,19 @@ class _IOwnedListSource[T](MutableIterableTrackedCollectionSource[T]):
     """A tracked source that holds a list that nothing else holds, so that the collection of this module that receives it owns it."""
 
     def __init__(self) -> None: super().__init__()
+class _IOwnedSortedListSource[T](_IOwnedListSource[T]):
+    """An owned list source whose list is sorted, so that the sorted list of this module that receives it keeps it as it is."""
+
+    def __init__(self) -> None: super().__init__()
 
 class _OwnedListSource[T](MutableCollectionSource[T], _IOwnedListSource[T]):
     """An owned list source that holds, without copying it, the list that it receives."""
 
     def __init__(self, items: _MutableSequence[T]) -> None: super().__init__(items)
-class _OwnedSortedListSource[T](_OwnedListSource[T]):
-    """An owned list source whose list is sorted, so that the sorted list of this module that receives it keeps it as it is."""
+class _OwnedSortedListSource[T](_OwnedListSource[T], _IOwnedSortedListSource[T]):
+    """An owned sorted list source that holds, without copying it, the list that it receives, which must be sorted."""
 
     def __init__(self, items: _MutableSequence[T]) -> None: super().__init__(items)
-@final
 class _BuilderListSource[T](CollectionSourceAbstract[T, _MutableSequence[T]], _IOwnedListSource[T]):
     """An owned list source that reads the list of the storage of a builder."""
 
@@ -74,9 +77,16 @@ class _BuilderListSource[T](CollectionSourceAbstract[T, _MutableSequence[T]], _I
 
         self.__storage: BuilderStorage[T, object] = storage
 
+    @final
     def GetItems(self) -> _MutableSequence[T]: return self.__storage.GetItems()
 
+    @final
     def ToImmutable(self) -> ImmutableTuple[T]: return CreateImmutableTuple(self._GetItems())
+@final
+class _BuilderSortedListSource[T](_BuilderListSource[T], _IOwnedSortedListSource[T]):
+    """An owned sorted list source that reads the list of the storage of a builder, which must be sorted."""
+
+    def __init__(self, storage: BuilderStorage[T, object]) -> None: super().__init__(storage)
 
 def _GetSequenceSlice[T](items: _Sequence[T], key: slice) -> _Sequence[T]:
     """
@@ -883,10 +893,10 @@ class ArrayList[T](_ArrayCollection[T]):
 
 class SortedList[T: SupportsEqualityAndRichComparison](ListAbstractBase[T, ISortedList[T]], _Sequence[T], _SortedList[T], IImmutableSortedProjectionsProvider[T], IGenericSpecializedConstraintImplementation[_Sequence[T], _MutableSequence[T]]):
     def __init__(self, items: Iterable[T]|None = None) -> None:
-        def getItems() -> _OwnedSortedListSource[T]|None:
+        def getItems() -> _IOwnedSortedListSource[T]|None:
             match items:
                 case None: return None
-                case _OwnedSortedListSource(): return items
+                case _IOwnedSortedListSource(): return items
                 
                 case _: return _OwnedSortedListSource(sorted(items))
         
@@ -978,6 +988,19 @@ class SortedList[T: SupportsEqualityAndRichComparison](ListAbstractBase[T, ISort
     @final
     def __getitem__(self, index: SupportsIndex|slice) -> T|_Sequence[T]: return self._GetInnerContainer()[index if isinstance(index, slice) else _index(index)]
 
+@final
+class _SortedListBuilder[T: SupportsEqualityAndRichComparison](SortedList[T], ImmutableBuilderBase[T, ImmutableSortedTuple[T]], ISortedListBuilder[T, ImmutableSortedTuple[T]]):
+    """A sorted list that gathers its items in a storage, which builds the immutable sorted tuple from them."""
+
+    def __init__(self) -> None:
+        storage: BuilderStorage[T, ImmutableSortedTuple[T]] = self._CreateSortedTupleBuilderStorage()
+
+        super().__init__(_BuilderSortedListSource(storage))
+
+        self.__storage: BuilderStorage[T, ImmutableSortedTuple[T]] = storage
+
+    def _GetStorage(self) -> BuilderStorage[T, ImmutableSortedTuple[T]]: return self.__storage
+
 type ValueArray[T] = _ArrayCollection[T]
 
 def CreateTuple[T](items: _Sequence[T]|Iterable[T]) -> ITuple[T]:
@@ -1029,6 +1052,14 @@ def CreateEquatableListBuilder[T: EquatableProtocol]() -> IListBuilder[T, Immuta
         An empty list.
     """
     return _ListBuilder(CreateEquatableTupleBuilderStorage())
+def CreateSortedListBuilder[T: SupportsEqualityAndRichComparison]() -> ISortedListBuilder[T, ImmutableSortedTuple[T]]:
+    """
+    Creates a sorted list that builds an immutable sorted tuple from its items.
+
+    Returns:
+        An empty list.
+    """
+    return _SortedListBuilder()
 
 def CreateArrayCollection[T](items: Iterable[T]) -> IArray[T]:
     return ArrayCollection(items)

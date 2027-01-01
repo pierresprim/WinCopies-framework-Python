@@ -10,7 +10,7 @@ from WinCopies.Collections.Core.Enumeration import TupleEnumerator, ResumableTup
 from WinCopies.Collections.Enumeration.Core import IInvalidatableEnumerator
 from WinCopies.Collections.Enumeration.Resumable import IInvalidatableResumableEnumerator
 from WinCopies.Collections.Extensions import Sequence, MutableSequence
-from WinCopies.Collections.Extensions.Immutable import ImmutableTupleCollection, ImmutableTuple as _ImmutableTupleBase, ImmutableEquatableTupleCollection, ImmutableEquatableTuple as _ImmutableEquatableTupleBase, ImmutableSortedTuple as _ImmutableSortedTupleBase
+from WinCopies.Collections.Extensions.Immutable import ImmutableTupleCollection, ImmutableTuple as _ImmutableTupleBase, ImmutableEquatableTupleCollection, ImmutableEquatableTuple as _ImmutableEquatableTupleBase, ImmutableSortedTupleCollection, ImmutableSortedTuple as _ImmutableSortedTupleBase
 from WinCopies.Collections.Extensions.Immutable.Builder import IImmutableBuilder, BuilderStorage
 from WinCopies.Collections.Extensions.Immutable.Reversed import ReversedImmutableTuple, ReversedImmutableEquatableTuple
 from WinCopies.Collections.Extensions.Kernel import (ITupleBase as _ITupleBase, ITuple as _ITuple, IEquatableTuple as _IEquatableTuple, IHashableTuple as _IHashableTuple, ISortedTuple as _ISortedTuple,
@@ -272,6 +272,17 @@ class IImmutableSortedTupleProvider[T: SupportsEqualityAndRichComparison](_IImmu
     def _CreateImmutableSortedTuple(self) -> ImmutableSortedTuple[T]:
         return _ImmutableSortedTuple(CreateTuple(self._GetInnerSequence()))
 
+    @staticmethod
+    @final
+    def _CreateSortedTupleBuilderStorage() -> BuilderStorage[T, ImmutableSortedTuple[T]]:
+        """
+        Creates a storage that builds an immutable sorted tuple.
+
+        Returns:
+            An empty storage, whose items must stand in ascending order when it builds, which is not checked.
+        """
+        return BuilderStorage(_BuiltSortedTuple)
+
 class ISortedTupleCollection[T: SupportsEqualityAndRichComparison](ISortedTuple[T], _ISortedTupleCollection[T, "ImmutableSortedTuple[T]"], IImmutableSortedTupleProvider[T]):
     def __init__(self) -> None: super().__init__()
 class ISortedListCollection[T: SupportsEqualityAndRichComparison](ISortedList[T], _ISortedListCollection[T, "ImmutableSortedTuple[T]"], ISortedTupleCollection[T], IImmutableSortedTupleProvider[T]):
@@ -280,6 +291,11 @@ class ISortedListCollection[T: SupportsEqualityAndRichComparison](ISortedList[T]
     @abstractmethod
     def AsImmutable(self) -> ISortedTuple[T]:
         ...
+
+class ISortedListBuilder[TItem: SupportsEqualityAndRichComparison, TImmutable](ISortedList[TItem], IImmutableBuilder[TImmutable]):
+    """A sorted list that builds from its items an immutable collection of type TImmutable."""
+
+    def __init__(self) -> None: super().__init__()
 
 class _DefaultMonitor(Abstract, IResumableEnumeratorMonitor, IRevocableViewMonitor, IRemovable):
     """The monitor of a collection that cannot change. It registers and invalidates nothing, gives a collection as its own view, and creates enumerators that it does not register."""
@@ -335,6 +351,22 @@ def _GetCollectionMonitors() -> ICollectionMonitors:
 
     return __collectionMonitors
 
+def _CreateImmutableSortedSlice[T: SupportsEqualityAndRichComparison](items: _Sequence[T], key: slice) -> ImmutableSortedTuple[T]:
+    """
+    Creates the slice of an immutable sorted tuple.
+
+    Args:
+        items: The items of the tuple, in ascending order.
+        key: The slice.
+
+    Returns:
+        - An immutable sorted tuple of the items selected.
+        - Its reversed view, if the step of key is negative, since the items of an immutable sorted tuple stand in ascending order.
+    """
+    items = items[key]
+
+    return _ImmutableSortedTuple(items[::-1]).AsReversed() if key.step is not None and key.step < 0 else _ImmutableSortedTuple(items)
+
 @final
 class _ImmutableTuple[T](_ImmutableTupleBase[T, "ImmutableTuple[T]"], ITuple[T]):
     def __init__(self, items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T]) -> None: super().__init__(items)
@@ -382,11 +414,7 @@ class _ImmutableSortedTuple[T: SupportsEqualityAndRichComparison](_ImmutableSort
 
     def GetCollectionMonitors(self) -> ICollectionMonitors: return _GetCollectionMonitors()
 
-    # The items of an immutable sorted tuple stand in ascending order, so that a descending selection is the reversed view of the ascending one.
-    def SliceAt(self, key: slice) -> ImmutableSortedTuple[T]:
-        items: _Sequence[T] = self._GetItems()[key]
-
-        return _ImmutableSortedTuple(items[::-1]).AsReversed() if key.step is not None and key.step < 0 else _ImmutableSortedTuple(items)
+    def SliceAt(self, key: slice) -> ImmutableSortedTuple[T]: return _CreateImmutableSortedSlice(self._GetItems(), key)
 
     def AsReversed(self) -> ImmutableSortedTuple[T]: return self._AsReversed()
 
@@ -448,6 +476,32 @@ class _BuiltEquatableTuple[T: EquatableProtocol](ImmutableEquatableTupleCollecti
     def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self
 
 @final
+class _BuiltSortedTuple[T: SupportsEqualityAndRichComparison](ImmutableSortedTupleCollection[T, "ImmutableSortedTuple[T]", "ImmutableTuple[T]"], ISortedTuple[T]):
+    """
+    An immutable sorted tuple that takes over the container in which its items were gathered, and copies nothing. Its plain form holds the same container.
+
+    Args:
+        items: The container, already in ascending order, which is not checked, and which nothing may change any more.
+    """
+    def __init__(self, items: _Sequence[T]) -> None: super().__init__(items)
+
+    def _CreateTuple(self, items: _Sequence[T]) -> ImmutableTuple[T]: return _BuiltTuple(items)
+    def _CreateReversedView(self) -> ImmutableSortedTuple[T]: return _ReversedImmutableSortedTuple(self)
+
+    def GetCollectionMonitors(self) -> ICollectionMonitors: return _GetCollectionMonitors()
+
+    def SliceAt(self, key: slice) -> ImmutableSortedTuple[T]: return _CreateImmutableSortedSlice(self._GetItems(), key)
+
+    def AsReversed(self) -> ImmutableSortedTuple[T]: return self._AsReversed()
+
+    def AsReadOnly(self) -> ImmutableSortedTuple[T]: return self
+
+    def AsImmutable(self) -> ImmutableSortedTuple[T]: return self
+
+    def ToImmutable(self) -> ImmutableTuple[T]: return self._ToImmutable()
+    def ToImmutableSorted(self) -> ImmutableSortedTuple[T]: return self
+
+@final
 class _ReversedImmutableTuple[T](ReversedImmutableTuple[T, "ImmutableTuple[T]"], ITuple[T], IGenericConstraintImplementation[_ITuple[T]]):
     def __init__(self, items: ImmutableTuple[T]) -> None: super().__init__(items)
 
@@ -500,7 +554,7 @@ class _ReversedImmutableSortedTuple[T: SupportsEqualityAndRichComparison](Revers
 type ImmutableTuple[T] = _ImmutableTuple[T]|_BuiltTuple[T]|_ReversedImmutableTuple[T]
 type ImmutableEquatableTuple[T: EquatableProtocol] = _ImmutableEquatableTuple[T]|_BuiltEquatableTuple[T]|_ReversedImmutableEquatableTuple[T]
 
-type ImmutableSortedTuple[T: SupportsEqualityAndRichComparison] = _ImmutableSortedTuple[T]|_ReversedImmutableSortedTuple[T]
+type ImmutableSortedTuple[T: SupportsEqualityAndRichComparison] = _ImmutableSortedTuple[T]|_BuiltSortedTuple[T]|_ReversedImmutableSortedTuple[T]
 
 def CreateImmutableTuple[T](items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T]) -> ImmutableTuple[T]:
     return _ImmutableTuple(items)
