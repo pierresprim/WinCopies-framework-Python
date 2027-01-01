@@ -11,6 +11,7 @@ from WinCopies.Collections.Enumeration.Core import IInvalidatableEnumerator
 from WinCopies.Collections.Enumeration.Resumable import IInvalidatableResumableEnumerator
 from WinCopies.Collections.Extensions import Sequence, MutableSequence
 from WinCopies.Collections.Extensions.Immutable import ImmutableTupleCollection, ImmutableTuple as _ImmutableTupleBase, ImmutableEquatableTupleCollection, ImmutableEquatableTuple as _ImmutableEquatableTupleBase, ImmutableSortedTuple as _ImmutableSortedTupleBase
+from WinCopies.Collections.Extensions.Immutable.Builder import IImmutableBuilder, BuilderStorage
 from WinCopies.Collections.Extensions.Immutable.Reversed import ReversedImmutableTuple, ReversedImmutableEquatableTuple
 from WinCopies.Collections.Extensions.Kernel import (ITupleBase as _ITupleBase, ITuple as _ITuple, IEquatableTuple as _IEquatableTuple, IHashableTuple as _IHashableTuple, ISortedTuple as _ISortedTuple,
                                                      IArray as _IArray, IListBase as _IListBase, IList as _IList, ISortedList as _ISortedList, ISizedList as _ISizedList,
@@ -237,6 +238,11 @@ class ISizedList[T](IList[T], _ISizedList[T]):
     @abstractmethod
     def ValidateLength(self, count: int) -> bool:
         ...
+
+class IListBuilder[TItem, TImmutable](IList[TItem], IImmutableBuilder[TImmutable]):
+    """A list that builds from its items an immutable collection of type TImmutable."""
+
+    def __init__(self) -> None: super().__init__()
 
 class _SequenceAbstract[T](SequenceAbstractBase[T], ITuple[T]):
     def __init__(self) -> None: super().__init__()
@@ -500,3 +506,20 @@ def CreateImmutableTuple[T](items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T]) ->
     return _ImmutableTuple(items)
 def CreateImmutableEquatableTuple[T: EquatableProtocol](items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T]) -> ImmutableEquatableTuple[T]:
     return _ImmutableEquatableTuple(items)
+
+def CreateTupleBuilderStorage[T]() -> BuilderStorage[T, ImmutableTuple[T]]:
+    """
+    Creates a storage that builds an immutable tuple.
+
+    Returns:
+        An empty storage.
+    """
+    return BuilderStorage(_BuiltTuple)
+def CreateEquatableTupleBuilderStorage[T: EquatableProtocol]() -> BuilderStorage[T, ImmutableEquatableTuple[T]]:
+    """
+    Creates a storage that builds an immutable tuple that compares by its items.
+
+    Returns:
+        An empty storage.
+    """
+    return BuilderStorage(_BuiltEquatableTuple)

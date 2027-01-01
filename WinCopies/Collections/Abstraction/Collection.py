@@ -7,7 +7,7 @@ from operator import index as _index
 from typing import cast, overload, final, SupportsIndex, Type
 
 from WinCopies import IInterface, IStringable, Abstract
-from WinCopies.Collections.Abstraction.Source import IterableCollectionSource, MutableIterableCollectionSource, MutableCollectionSource, MutableIterableTrackedCollectionSource, GetTupleSource, GetListSource
+from WinCopies.Collections.Abstraction.Source import IterableCollectionSource, MutableIterableCollectionSource, CollectionSourceAbstract, MutableCollectionSource, MutableIterableTrackedCollectionSource, GetTupleSource, GetListSource
 from WinCopies.Collections.Core import Mutability
 from WinCopies.Collections.Core.Buffering import IReadOnlyLinkedCursorProvider
 from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumerator
@@ -21,9 +21,11 @@ from WinCopies.Collections.Extensions.Collection import (IManagedCollection,
                                                          List as _List, SortedList as _SortedList)
 from WinCopies.Collections.Extensions.Core import (ITuple, IEquatableTuple, IHashableTuple,
                                                    IArray,
-                                                   IList, ISortedList, ISizedList,
+                                                   IList, ISortedList, ISizedList, IListBuilder,
                                                    ImmutableTuple, ImmutableEquatableTuple, ImmutableSortedTuple,
-                                                   CreateImmutableTuple, CreateImmutableEquatableTuple)
+                                                   CreateImmutableTuple, CreateImmutableEquatableTuple,
+                                                   CreateTupleBuilderStorage, CreateEquatableTupleBuilderStorage)
+from WinCopies.Collections.Extensions.Immutable.Builder import BuilderStorage, ImmutableBuilderBase
 from WinCopies.Collections.Extensions.Immutable.Projection import IImmutableProjectionProvider, IImmutableEquatableProjectionProvider, IImmutableSortedProjectionsProvider, IImmutableProjection, IImmutableEquatableProjection, IImmutableSortedProjections
 from WinCopies.Collections.Extensions.Kernel import AreTuplesEqual, GetTupleString
 from WinCopies.Collections.Extensions.Util import CountIterable
@@ -50,14 +52,31 @@ from WinCopies.Typing.Pairing import DualValueBool
 from WinCopies.Typing.Protocols import SupportsEqualityAndRichComparison
 from WinCopies.Typing.Reflection import AreSameClass
 
-class _OwnedListSource[T](MutableCollectionSource[T], MutableIterableTrackedCollectionSource[T]):
-    """A tracked source that holds, without copying it, a list that nothing else holds, so that the collection of this module that receives it owns it."""
+class _IOwnedListSource[T](MutableIterableTrackedCollectionSource[T]):
+    """A tracked source that holds a list that nothing else holds, so that the collection of this module that receives it owns it."""
+
+    def __init__(self) -> None: super().__init__()
+
+class _OwnedListSource[T](MutableCollectionSource[T], _IOwnedListSource[T]):
+    """An owned list source that holds, without copying it, the list that it receives."""
 
     def __init__(self, items: _MutableSequence[T]) -> None: super().__init__(items)
 class _OwnedSortedListSource[T](_OwnedListSource[T]):
     """An owned list source whose list is sorted, so that the sorted list of this module that receives it keeps it as it is."""
 
     def __init__(self, items: _MutableSequence[T]) -> None: super().__init__(items)
+@final
+class _BuilderListSource[T](CollectionSourceAbstract[T, _MutableSequence[T]], _IOwnedListSource[T]):
+    """An owned list source that reads the list of the storage of a builder."""
+
+    def __init__(self, storage: BuilderStorage[T, object]) -> None:
+        super().__init__()
+
+        self.__storage: BuilderStorage[T, object] = storage
+
+    def GetItems(self) -> _MutableSequence[T]: return self.__storage.GetItems()
+
+    def ToImmutable(self) -> ImmutableTuple[T]: return CreateImmutableTuple(self._GetItems())
 
 def _GetSequenceSlice[T](items: _Sequence[T], key: slice) -> _Sequence[T]:
     """
@@ -86,7 +105,7 @@ def _GetListSource[T](items: _MutableSequence[T]|Iterable[T]|None) -> MutableIte
         - items, if they are an owned list source.
         - Otherwise, the source that GetListSource returns for them.
     """
-    return items if isinstance(items, _OwnedListSource) else GetListSource(items)
+    return items if isinstance(items, _IOwnedListSource) else GetListSource(items)
 
 def _GetListSlice[T](items: _MutableSequence[T], key: slice) -> _MutableSequence[T]|_OwnedListSource[T]:
     """
@@ -576,6 +595,17 @@ class List[T](ListBase[T]):
     # being no default to inherit -- see Extensions.IList.CanSetRange for why there is none.
     def CanSetRange(self, indices: ICountableEnumerable[int], items: ICountableEnumerable[T], throwOnError: bool = False) -> bool: return True
 
+@final
+class _ListBuilder[TItem, TImmutable](List[TItem], ImmutableBuilderBase[TItem, TImmutable], IListBuilder[TItem, TImmutable]):
+    """A list that gathers its items in the given storage, which builds the immutable collection from them."""
+
+    def __init__(self, storage: BuilderStorage[TItem, TImmutable]) -> None:
+        super().__init__(_BuilderListSource(storage))
+
+        self.__storage: BuilderStorage[TItem, TImmutable] = storage
+
+    def _GetStorage(self) -> BuilderStorage[TItem, TImmutable]: return self.__storage
+
 class _ISizedListInitializer[T](IInterface):
     def __init__(self) -> None:
         super().__init__()
@@ -982,6 +1012,23 @@ def TryCreateSizedList[T](length: int, items: _MutableSequence[T]|_Sequence[T]|N
 
 def MakeSizedList[T](*items: T) -> ISizedList[T]:
     return CreateSizedList(items)
+
+def CreateListBuilder[T]() -> IListBuilder[T, ImmutableTuple[T]]:
+    """
+    Creates a list that builds an immutable tuple from its items.
+
+    Returns:
+        An empty list.
+    """
+    return _ListBuilder(CreateTupleBuilderStorage())
+def CreateEquatableListBuilder[T: EquatableProtocol]() -> IListBuilder[T, ImmutableEquatableTuple[T]]:
+    """
+    Creates a list that builds from its items an immutable tuple that compares by them.
+
+    Returns:
+        An empty list.
+    """
+    return _ListBuilder(CreateEquatableTupleBuilderStorage())
 
 def CreateArrayCollection[T](items: Iterable[T]) -> IArray[T]:
     return ArrayCollection(items)
