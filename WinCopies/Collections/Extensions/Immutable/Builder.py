@@ -27,9 +27,6 @@ class IImmutableBuilder[T](IInterface):
         Raises:
             EmptyException: If this builder has no items.
             InvalidOperationError: If this builder was already revoked.
-
-        Remarks:
-            As any write does, this method revokes the immutable views of this builder and invalidates its enumerators, unless this builder is empty and revoke is False, since nothing changes then.
         """
         ...
     @abstractmethod
@@ -43,9 +40,6 @@ class IImmutableBuilder[T](IInterface):
         Returns:
             - The immutable collection built.
             - None, if this builder has no items, or was already revoked.
-
-        Remarks:
-            As any write does, this method revokes the immutable views of this builder and invalidates its enumerators, unless this builder is empty and revoke is False, since nothing changes then.
         """
         ...
 
@@ -58,9 +52,6 @@ class BuilderStorage[TItem, TImmutable](Abstract):
 
     Args:
         creator: Creates the immutable collection, which takes over the list that it receives.
-
-    Remarks:
-        A storage gives access to its list publicly, for the builder that holds it. That builder must keep it private or protected, so that its consumer cannot reach the list.
     """
     def __init__(self, creator: Converter[Sequence[TItem], TImmutable]) -> None:
         super().__init__()
@@ -120,7 +111,7 @@ class BuilderStorage[TItem, TImmutable](Abstract):
         return self.__creator(items) if len(items) > 0 else None
 
 class ImmutableBuilderBase[TItem, TImmutable](IImmutableBuilder[TImmutable], IViewProvider):
-    """A builder that gathers its items in a BuilderStorage."""
+    """A builder that gathers its items in a BuilderStorage. Building invalidates its views, as any write does, unless it has no items and is not revoked, since nothing changes then."""
 
     def __init__(self) -> None: super().__init__()
 
