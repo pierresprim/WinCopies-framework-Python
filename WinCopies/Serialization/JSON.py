@@ -4,7 +4,7 @@ from abc import abstractmethod
 from typing import final, Callable
 
 from WinCopies import IDisposable, Abstract
-from WinCopies.Collections.Abstraction.Collection import Tuple
+from WinCopies.Collections.Abstraction.Collection import CreateTuple
 from WinCopies.Collections.Abstraction.Mapping import Dictionary
 from WinCopies.Collections.Enumeration import GetIterationInactiveError
 from WinCopies.Collections.Enumeration.Abstraction import AbstractionEnumerator
@@ -235,7 +235,7 @@ class _Tuple(_Handler[_ArrayBuffer]):
     def Append(self, key: str, value: DualResult[object, ValueType]) -> None: self.__items.Push(value)
     
     @final
-    def Flush(self) -> None: self._GetBuffer().Initialize(Tuple(self.__items.AsGenerator()))
+    def Flush(self) -> None: self._GetBuffer().Initialize(CreateTuple(self.__items.AsGenerator()))
 class _Dictionary(_Handler[_DictionaryBuffer]):
     def __init__(self) -> None:
         super().__init__()

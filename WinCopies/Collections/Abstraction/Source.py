@@ -1,6 +1,6 @@
 from abc import abstractmethod
 from collections.abc import Iterable, Iterator, Sequence as _Sequence, MutableSequence as _MutableSequence
-from typing import final, Literal
+from typing import final, Literal, TypeGuard
 
 from WinCopies import Abstract
 from WinCopies.Collections.Core import Mutability
@@ -314,6 +314,19 @@ def CreateMutableForwardingSource[T](collection: IList[T]) -> MutableForwardingS
     """
     return MutableForwardingSource(collection)
 
+def IsReadInPlace[T](items: _Sequence[T]|Iterable[T]) -> TypeGuard[_Sequence[T]]:
+    """
+    Returns whether a source reads the given items where they are, and so sees their changes, rather than a tuple of them.
+
+    Args:
+        items: The items to read.
+
+    Returns:
+        True if items are an ITuple, or a sequence that is not a tuple, and False otherwise.
+    """
+    # A sequence does not tell whether it can change, so that only a tuple, which cannot, is not read in place.
+    return isinstance(items, ITuple) or (isinstance(items, _Sequence) and not isinstance(items, tuple))
+
 def GetTupleSource[T](items: _Sequence[T]|Iterable[T], copyIfNotTuple: bool = False) -> IterableCollectionSource[T]:
     """
     Gets a source that reads the given items as a sequence.
@@ -329,7 +342,7 @@ def GetTupleSource[T](items: _Sequence[T]|Iterable[T], copyIfNotTuple: bool = Fa
         - Otherwise, an untracked source that holds items, if they are a sequence.
         - Otherwise, a tracked source that copies items into a tuple.
     """
-    return CreateTupleSource(items) if copyIfNotTuple else (CreateForwardingSource(items) if isinstance(items, ITuple) else ((CreateTupleSource(items) if isinstance(items, tuple) else CreateUntrackedSequenceSource(items)) if isinstance(items, _Sequence) else CreateTupleSource(items)))
+    return CreateTupleSource(items) if copyIfNotTuple or not IsReadInPlace(items) else (CreateForwardingSource(items) if isinstance(items, ITuple) else CreateUntrackedSequenceSource(items))
 def GetListSource[T](items: _MutableSequence[T]|Iterable[T]|None = None) -> MutableIterableCollectionSource[T]:
     """
     Gets a source that reads the given items as a mutable sequence.

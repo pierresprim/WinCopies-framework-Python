@@ -7,7 +7,7 @@ from operator import index as _index
 from typing import cast, overload, final, Any, SupportsIndex, Type
 
 from WinCopies import IInterface, IStringable, Abstract
-from WinCopies.Collections.Abstraction.Source import IterableCollectionSource, MutableIterableCollectionSource, CollectionSourceAbstract, MutableCollectionSource, MutableIterableTrackedCollectionSource, GetTupleSource, GetListSource
+from WinCopies.Collections.Abstraction.Source import IterableCollectionSource, MutableIterableCollectionSource, CollectionSourceAbstract, MutableCollectionSource, MutableIterableTrackedCollectionSource, IsReadInPlace, GetTupleSource, GetListSource
 from WinCopies.Collections.Core import Mutability
 from WinCopies.Collections.Core.Buffering import IReadOnlyLinkedCursorProvider
 from WinCopies.Collections.Enumeration.Core import ICountableEnumerable, IEnumerator
@@ -231,7 +231,7 @@ class Tuple[T](PolymorphTuple[T], _Tuple[T], _IStringableTuple[T]):
     def __init__(self, items: _Sequence[T]|Iterable[T]) -> None: super().__init__(items)
     
     @final
-    def SliceAt(self, key: slice) -> ITuple[T]: return Tuple(_GetSequenceSlice(self._GetInnerContainer(), key))
+    def SliceAt(self, key: slice) -> ITuple[T]: return CreateTuple(_GetSequenceSlice(self._GetInnerContainer(), key))
 class EquatableTuple[T: EquatableProtocol](PolymorphTuple[T], _EquatableTuple[T], ISequenceEquatableTuple[T], _IStringableTuple[T], IImmutableEquatableProjectionProvider[T]):
     def __init__(self, items: _Sequence[T]|Iterable[T], copyIfNotTuple: bool = False) -> None:
         super().__init__(items, copyIfNotTuple)
@@ -249,7 +249,7 @@ class EquatableTuple[T: EquatableProtocol](PolymorphTuple[T], _EquatableTuple[T]
     def _GetItems(self) -> _Sequence[T]: return self._GetInnerContainer()
     
     @final
-    def SliceAt(self, key: slice) -> IEquatableTuple[T]: return EquatableTuple(_GetSequenceSlice(self._GetInnerContainer(), key))
+    def SliceAt(self, key: slice) -> IEquatableTuple[T]: return CreateEquatableTuple(_GetSequenceSlice(self._GetInnerContainer(), key))
 
     # Kept strongly over a source that cannot change, as ToImmutable is. Otherwise, kept by this tuple if it is tracked, and
     # copied at each call if not.
@@ -991,12 +991,33 @@ class _SortedListBuilder[T: SupportsEqualityAndRichComparison](SortedList[T], Im
 type ValueArray[T] = _ArrayCollection[T]
 
 def CreateTuple[T](items: _Sequence[T]|Iterable[T]) -> ITuple[T]:
-    return Tuple(items)
+    """
+    Creates a tuple of the given items.
+
+    Args:
+        items: The items to read.
+
+    Returns:
+        - A tuple that reads items where they are, and so sees their changes, if they are an ITuple, or a sequence that is not a Python tuple.
+        - Otherwise, the immutable tuple that CreateImmutableTuple returns for items.
+    """
+    return Tuple(items) if IsReadInPlace(items) else CreateImmutableTuple(items)
 def MakeTuple[T](*items: T) -> ITuple[T]:
     return CreateTuple(items)
 
 def CreateEquatableTuple[T: EquatableProtocol](items: _Sequence[T]|Iterable[T], copyIfNotTuple: bool = False) -> IEquatableTuple[T]:
-    return EquatableTuple(items, copyIfNotTuple)
+    """
+    Creates a tuple that compares by the given items.
+
+    Args:
+        items: The items to read.
+        copyIfNotTuple: Whether to copy items into a tuple whatever they are, unless they are a tuple already, so that the tuple returned is immutable.
+
+    Returns:
+        - A tuple that reads items where they are, and so sees their changes, if copyIfNotTuple is False, and if items are an ITuple, or a sequence that is not a Python tuple.
+        - Otherwise, the immutable equatable tuple that CreateImmutableEquatableTuple returns for items.
+    """
+    return EquatableTuple(items) if not copyIfNotTuple and IsReadInPlace(items) else CreateImmutableEquatableTuple(items)
 def MakeEquatableTuple[T: EquatableProtocol](*items: T) -> IEquatableTuple[T]:
     return CreateEquatableTuple(items)
 
