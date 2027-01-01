@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from collections.abc import Iterable, Sequence as _Sequence, MutableSequence as _MutableSequence
-from typing import overload, final, SupportsIndex
+from typing import overload, final, Any, SupportsIndex
 
 from WinCopies import IInterface, Abstract
 from WinCopies.Collections.Core import ITuple as _ITupleCore
@@ -270,7 +270,7 @@ class IImmutableSortedTupleProvider[T: SupportsEqualityAndRichComparison](_IImmu
 
     @final
     def _CreateImmutableSortedTuple(self) -> ImmutableSortedTuple[T]:
-        return _ImmutableSortedTuple(CreateTuple(self._GetInnerSequence()))
+        return _CreateImmutableSortedTuple(self._GetInnerSequence())
 
     @staticmethod
     @final
@@ -351,6 +351,18 @@ def _GetCollectionMonitors() -> ICollectionMonitors:
 
     return __collectionMonitors
 
+def _CreateImmutableSortedTuple[T: SupportsEqualityAndRichComparison](items: _Sequence[T]) -> ImmutableSortedTuple[T]:
+    """
+    Creates an immutable sorted tuple of the given items.
+
+    Args:
+        items: The items, in ascending order, which is not checked.
+
+    Returns:
+        - The tuple that GetEmptyImmutableSortedTuple returns, if there is no item.
+        - Otherwise, a new immutable sorted tuple of items.
+    """
+    return _ImmutableSortedTuple(items) if len(items) > 0 else GetEmptyImmutableSortedTuple()
 def _CreateImmutableSortedSlice[T: SupportsEqualityAndRichComparison](items: _Sequence[T], key: slice) -> ImmutableSortedTuple[T]:
     """
     Creates the slice of an immutable sorted tuple.
@@ -365,14 +377,14 @@ def _CreateImmutableSortedSlice[T: SupportsEqualityAndRichComparison](items: _Se
     """
     items = items[key]
 
-    return _ImmutableSortedTuple(items[::-1]).AsReversed() if key.step is not None and key.step < 0 else _ImmutableSortedTuple(items)
+    return _CreateImmutableSortedTuple(items[::-1]).AsReversed() if key.step is not None and key.step < 0 else _CreateImmutableSortedTuple(items)
 
 @final
 class _ImmutableTuple[T](_ImmutableTupleBase[T, "ImmutableTuple[T]"], ITuple[T]):
     def __init__(self, items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T]) -> None: super().__init__(items)
 
-    def _CreateImmutableTuple(self, items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T]) -> ImmutableTuple[T]: return _ImmutableTuple(items)
-    def _CreateReversedView(self) -> ImmutableTuple[T]: return _ReversedImmutableTuple(self)
+    def _CreateImmutableTuple(self, items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T]) -> ImmutableTuple[T]: return CreateImmutableTuple(items)
+    def _CreateReversedView(self) -> ImmutableTuple[T]: return _ReversedImmutableTuple(self) if self.HasItems() else self
 
     def GetCollectionMonitors(self) -> ICollectionMonitors: return _GetCollectionMonitors()
 
@@ -388,9 +400,9 @@ class _ImmutableTuple[T](_ImmutableTupleBase[T, "ImmutableTuple[T]"], ITuple[T])
 class _ImmutableEquatableTuple[T: EquatableProtocol](_ImmutableEquatableTupleBase[T, "ImmutableEquatableTuple[T]", "ImmutableTuple[T]"], IEquatableTuple[T]):
     def __init__(self, items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T]) -> None: super().__init__(items)
 
-    def _CreateTuple(self, items: _Sequence[T]) -> ImmutableTuple[T]: return _ImmutableTuple(items)
-    def _CreateImmutableTuple(self, items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T]) -> ImmutableEquatableTuple[T]: return _ImmutableEquatableTuple(items)
-    def _CreateReversedView(self) -> ImmutableEquatableTuple[T]: return _ReversedImmutableEquatableTuple(self)
+    def _CreateTuple(self, items: _Sequence[T]) -> ImmutableTuple[T]: return CreateImmutableTuple(items)
+    def _CreateImmutableTuple(self, items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T]) -> ImmutableEquatableTuple[T]: return CreateImmutableEquatableTuple(items)
+    def _CreateReversedView(self) -> ImmutableEquatableTuple[T]: return _ReversedImmutableEquatableTuple(self) if self.HasItems() else self
 
     def GetCollectionMonitors(self) -> ICollectionMonitors: return _GetCollectionMonitors()
 
@@ -409,8 +421,8 @@ class _ImmutableEquatableTuple[T: EquatableProtocol](_ImmutableEquatableTupleBas
 class _ImmutableSortedTuple[T: SupportsEqualityAndRichComparison](_ImmutableSortedTupleBase[T, "ImmutableSortedTuple[T]", "ImmutableTuple[T]"], ISortedTuple[T]):
     def __init__(self, items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T]) -> None: super().__init__(items)
 
-    def _CreateTuple(self, items: _Sequence[T]) -> ImmutableTuple[T]: return _ImmutableTuple(items)
-    def _CreateReversedView(self) -> ImmutableSortedTuple[T]: return _ReversedImmutableSortedTuple(self)
+    def _CreateTuple(self, items: _Sequence[T]) -> ImmutableTuple[T]: return CreateImmutableTuple(items)
+    def _CreateReversedView(self) -> ImmutableSortedTuple[T]: return _ReversedImmutableSortedTuple(self) if self.HasItems() else self
 
     def GetCollectionMonitors(self) -> ICollectionMonitors: return _GetCollectionMonitors()
 
@@ -435,7 +447,7 @@ class _BuiltTuple[T](ImmutableTupleCollection[T, "ImmutableTuple[T]"], ITuple[T]
     """
     def __init__(self, items: _Sequence[T]) -> None: super().__init__(items)
 
-    def _CreateImmutableTuple(self, items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T]) -> ImmutableTuple[T]: return _ImmutableTuple(items)
+    def _CreateImmutableTuple(self, items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T]) -> ImmutableTuple[T]: return CreateImmutableTuple(items)
     def _CreateReversedView(self) -> ImmutableTuple[T]: return _ReversedImmutableTuple(self)
 
     def GetCollectionMonitors(self) -> ICollectionMonitors: return _GetCollectionMonitors()
@@ -459,7 +471,7 @@ class _BuiltEquatableTuple[T: EquatableProtocol](ImmutableEquatableTupleCollecti
     def __init__(self, items: _Sequence[T]) -> None: super().__init__(items)
 
     def _CreateTuple(self, items: _Sequence[T]) -> ImmutableTuple[T]: return _BuiltTuple(items)
-    def _CreateImmutableTuple(self, items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T]) -> ImmutableEquatableTuple[T]: return _ImmutableEquatableTuple(items)
+    def _CreateImmutableTuple(self, items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T]) -> ImmutableEquatableTuple[T]: return CreateImmutableEquatableTuple(items)
     def _CreateReversedView(self) -> ImmutableEquatableTuple[T]: return _ReversedImmutableEquatableTuple(self)
 
     def GetCollectionMonitors(self) -> ICollectionMonitors: return _GetCollectionMonitors()
@@ -556,10 +568,63 @@ type ImmutableEquatableTuple[T: EquatableProtocol] = _ImmutableEquatableTuple[T]
 
 type ImmutableSortedTuple[T: SupportsEqualityAndRichComparison] = _ImmutableSortedTuple[T]|_BuiltSortedTuple[T]|_ReversedImmutableSortedTuple[T]
 
+__emptyTuple: ImmutableTuple[Any] = _ImmutableTuple(())
+__emptyEquatableTuple: ImmutableEquatableTuple[Any] = _ImmutableEquatableTuple(())
+__emptySortedTuple: ImmutableSortedTuple[Any] = _ImmutableSortedTuple(())
+
+def GetEmptyImmutableTuple[T]() -> ImmutableTuple[T]:
+    """
+    Gets the immutable tuple that has no items.
+
+    Returns:
+        The empty immutable tuple, which is the same object at each call.
+    """
+    return __emptyTuple
+def GetEmptyImmutableEquatableTuple[T: EquatableProtocol]() -> ImmutableEquatableTuple[T]:
+    """
+    Gets the immutable tuple that compares by its items and has none.
+
+    Returns:
+        The empty immutable equatable tuple, which is the same object at each call.
+    """
+    return __emptyEquatableTuple
+def GetEmptyImmutableSortedTuple[T: SupportsEqualityAndRichComparison]() -> ImmutableSortedTuple[T]:
+    """
+    Gets the immutable sorted tuple that has no items.
+
+    Returns:
+        The empty immutable sorted tuple, which is the same object at each call.
+    """
+    return __emptySortedTuple
+
 def CreateImmutableTuple[T](items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T]) -> ImmutableTuple[T]:
-    return _ImmutableTuple(items)
+    """
+    Creates an immutable tuple of the given items.
+
+    Args:
+        items: The items, shared if they are a Python tuple, and copied otherwise.
+
+    Returns:
+        - The tuple that GetEmptyImmutableTuple returns, if there is no item.
+        - Otherwise, a new immutable tuple of items.
+    """
+    values: ReadOnlyArray[T] = CreateTuple(items)
+
+    return _ImmutableTuple(values) if len(values) > 0 else GetEmptyImmutableTuple()
 def CreateImmutableEquatableTuple[T: EquatableProtocol](items: ReadOnlyArray[T]|_Sequence[T]|Iterable[T]) -> ImmutableEquatableTuple[T]:
-    return _ImmutableEquatableTuple(items)
+    """
+    Creates an immutable tuple that compares by the given items.
+
+    Args:
+        items: The items, shared if they are a Python tuple, and copied otherwise.
+
+    Returns:
+        - The tuple that GetEmptyImmutableEquatableTuple returns, if there is no item.
+        - Otherwise, a new immutable equatable tuple of items.
+    """
+    values: ReadOnlyArray[T] = CreateTuple(items)
+
+    return _ImmutableEquatableTuple(values) if len(values) > 0 else GetEmptyImmutableEquatableTuple()
 
 def CreateTupleBuilderStorage[T]() -> BuilderStorage[T, ImmutableTuple[T]]:
     """

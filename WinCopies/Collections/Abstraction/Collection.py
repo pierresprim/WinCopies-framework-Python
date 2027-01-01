@@ -4,7 +4,7 @@ from abc import abstractmethod
 from collections.abc import Iterable, Iterator, Sequence as _Sequence, MutableSequence as _MutableSequence
 from heapq import merge
 from operator import index as _index
-from typing import cast, overload, final, SupportsIndex, Type
+from typing import cast, overload, final, Any, SupportsIndex, Type
 
 from WinCopies import IInterface, IStringable, Abstract
 from WinCopies.Collections.Abstraction.Source import IterableCollectionSource, MutableIterableCollectionSource, CollectionSourceAbstract, MutableCollectionSource, MutableIterableTrackedCollectionSource, GetTupleSource, GetListSource
@@ -296,7 +296,7 @@ class HashableTuple[T: HashableProtocol](TupleBase[T, ReadOnlyArray[T]], _Hashab
     def TryGetSourceMutability(self) -> None: return None
     
     @final
-    def SliceAt(self, key: slice) -> IHashableTuple[T]: return HashableTuple(self._GetContainer()[key])
+    def SliceAt(self, key: slice) -> IHashableTuple[T]: return CreateHashableTuple(self._GetContainer()[key])
 
     # The immutable tuples share the tuple that this one holds, which cannot change, and are kept as views would be.
     @final
@@ -1014,8 +1014,31 @@ def CreateEquatableTuple[T: EquatableProtocol](items: _Sequence[T]|Iterable[T], 
 def MakeEquatableTuple[T: EquatableProtocol](*items: T) -> IEquatableTuple[T]:
     return CreateEquatableTuple(items)
 
+__emptyHashableTuple: IHashableTuple[Any] = HashableTuple(())
+
+def GetEmptyHashableTuple[T: HashableProtocol]() -> IHashableTuple[T]: # pyright: ignore[reportInvalidTypeVarUse]
+    """
+    Gets the hashable tuple that has no items.
+
+    Returns:
+        The empty hashable tuple, which is the same object at each call.
+    """
+    return __emptyHashableTuple
+
 def CreateHashableTuple[T: HashableProtocol](items: _Sequence[T]|Iterable[T]) -> IHashableTuple[T]:
-    return HashableTuple(items)
+    """
+    Creates a hashable tuple of the given items.
+
+    Args:
+        items: The items, shared if they are a Python tuple, and copied otherwise.
+
+    Returns:
+        - The tuple that GetEmptyHashableTuple returns, if there is no item.
+        - Otherwise, a new hashable tuple of items.
+    """
+    values: ReadOnlyArray[T] = CreateImmutableSequence(items)
+
+    return HashableTuple(values) if len(values) > 0 else GetEmptyHashableTuple()
 def MakeHashableTuple[T: HashableProtocol](*items: T) -> IHashableTuple[T]:
     return CreateHashableTuple(items)
 

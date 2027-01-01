@@ -193,7 +193,7 @@ class _ReversedHashableTupleUpdater[T: HashableProtocol](ValueFunctionUpdater[IH
 
         self.__array: IHashableTuple[T] = array
     
-    def _GetValue(self) -> IHashableTuple[T]: return _ReversedHashableTuple(self.__array)
+    def _GetValue(self) -> IHashableTuple[T]: return _ReversedHashableTuple(self.__array) if self.__array.HasItems() else self.__array
 
 class IReversableTuple[TItem, TCollection](ITuple[TItem]):
     def __init__(self) -> None: super().__init__()
