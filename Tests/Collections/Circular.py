@@ -590,7 +590,7 @@ def _divergeSlices(items: Any) -> ReadOnlyArray[str]:
     it reads."""
 
     def read(key: slice) -> list[int]|str:
-        try: return list(items.SliceAt(key).AsIterable())
+        try: return list(items.ToSlice(key).AsIterable())
         except Exception as exception: return repr(exception)
 
     content: list[int] = list(items.AsIterable())
@@ -635,7 +635,7 @@ class TestACircularSliceReadsLikePython(unittest.TestCase):
                                ("array", CircularArray[int](SelectionArray[int, int](CreateArray([0, 1, 2, 3]), _refusing()), 2))):
             for key in (slice(0, 2), slice(1, 3), slice(None), slice(None, None, -1)):
                 with self.subTest(carrier = name, key = key):
-                    taken: Any = circular.SliceAt(key)
+                    taken: Any = circular.ToSlice(key)
 
                     self.assertRaises(ValueError, lambda: taken.SetAt(0, 5))
 
@@ -658,7 +658,7 @@ class TestACircularSliceReadsLikePython(unittest.TestCase):
 
         converted.clear()
 
-        taken: Any = circular.SliceAt(slice(1, 3))
+        taken: Any = circular.ToSlice(slice(1, 3))
 
         self.assertEqual(converted, [])
         self.assertEqual((list(taken.AsIterable()), converted), ([3, 0], [3, 0]))
@@ -670,9 +670,9 @@ class TestACircularSliceReadsLikePython(unittest.TestCase):
 
         circular: CircularArray[int] = CircularArray[int](CreateArray([0, 1, 2]), 1)
 
-        self.assertEqual(circular.SliceAt(slice(0, 2)).GetMutability(), Mutability.FixedSize)
+        self.assertEqual(circular.ToSlice(slice(0, 2)).GetMutability(), Mutability.FixedSize)
 
-        with mock.patch.object(Array, "GetMutability", return_value = Mutability.Mutable): self.assertRaises(NotSupportedError, lambda: circular.SliceAt(slice(0, 2)))
+        with mock.patch.object(Array, "GetMutability", return_value = Mutability.Mutable): self.assertRaises(NotSupportedError, lambda: circular.ToSlice(slice(0, 2)))
 
 class TestTheFifthGridCanFail(unittest.TestCase):
     """The benches of the slices are run against circular collections that take them as they did before
@@ -700,28 +700,28 @@ class TestTheFifthGridCanFail(unittest.TestCase):
             count: int = self.GetCount()
             first, last, step = key.indices(count)
 
-            return self._GetContainer().SliceAt(slice(getIndex(first), getIndex(last), step))
+            return self._GetContainer().ToSlice(slice(getIndex(first), getIndex(last), step))
 
-        self.__assertFalls("test_every_slice_agrees_with_python", mock.patch.object(CircularTuple, "SliceAt", translated))
+        self.__assertFalls("test_every_slice_agrees_with_python", mock.patch.object(CircularTuple, "ToSlice", translated))
 
     def test_the_grid_falls_when_an_inner_start_is_forgotten(self) -> None:
         """A circular collection that reads another one is handed a start, which adds to its own."""
 
-        def forgetful(self: Any, key: slice, start: int = 0) -> Any: return self._GetContainer().SliceAt(key, self.GetStart())
+        def forgetful(self: Any, key: slice, start: int = 0) -> Any: return self._GetContainer().ToSlice(key, self.GetStart())
 
-        self.__assertFalls("test_every_slice_agrees_with_python", mock.patch.object(CircularList, "SliceAt", forgetful))
+        self.__assertFalls("test_every_slice_agrees_with_python", mock.patch.object(CircularList, "ToSlice", forgetful))
 
     def test_the_selection_benches_fall_when_the_items_are_read_one_by_one(self) -> None:
         """The form that was tried first: it reads the right items, but the slice of a selection is then a
         plain collection of converted items."""
 
         def readOneByOne(create: Converter[Any, Any]) -> Any:
-            def sliceAt(self: Any, key: slice, start: int = 0) -> Any: return create([self.GetAt(index) for index in range(*key.indices(self.GetCount()))])
+            def toSlice(self: Any, key: slice, start: int = 0) -> Any: return create([self.GetAt(index) for index in range(*key.indices(self.GetCount()))])
 
-            return sliceAt
+            return toSlice
 
-        self.__assertFalls("test_the_slice_of_a_selection_keeps_its_converters", mock.patch.object(CircularList, "SliceAt", readOneByOne(CreateList)), mock.patch.object(CircularArray, "SliceAt", readOneByOne(CreateArray)))
-        self.__assertFalls("test_the_slice_of_a_selection_converts_nothing", mock.patch.object(CircularTuple, "SliceAt", readOneByOne(CreateTuple)))
+        self.__assertFalls("test_the_slice_of_a_selection_keeps_its_converters", mock.patch.object(CircularList, "ToSlice", readOneByOne(CreateList)), mock.patch.object(CircularArray, "ToSlice", readOneByOne(CreateArray)))
+        self.__assertFalls("test_the_slice_of_a_selection_converts_nothing", mock.patch.object(CircularTuple, "ToSlice", readOneByOne(CreateTuple)))
 
 _REVOKING: ReadOnlyArray[tuple[str, Operator[Any]]] = (
     ("c.Add(9)",                lambda c, s: c.Add(9)),

@@ -447,7 +447,7 @@ def _slices(tuples: Iterable[_Immutable]) -> Iterator[_Immutable]:
 
     for name, items, expected, descending in tuples:
         for key in _KEYS:
-            yield (f"{name}{_format(key)}", items.SliceAt(key), expected[key], None if descending is None else descending != (key.step is not None and key.step < 0))
+            yield (f"{name}{_format(key)}", items.ToSlice(key), expected[key], None if descending is None else descending != (key.step is not None and key.step < 0))
 
 def _everyImmutableTuple() -> Iterator[_Immutable]:
     return chain(_immutableTuples(), _slices(_immutableTuples()))
@@ -577,7 +577,7 @@ class TestAnImmutableTupleReadsLikeAPythonTuple(unittest.TestCase):
     def test_a_slice_is_a_tuple_of_the_same_type(self) -> None:
         for name, items, _, _ in _immutableTuples():
             for key in _KEYS:
-                with self.subTest(carrier = name, key = _format(key)): self.assertIs(_family(items.SliceAt(key)), _family(items))
+                with self.subTest(carrier = name, key = _format(key)): self.assertIs(_family(items.ToSlice(key)), _family(items))
 
     def test_the_reversed_form_reads_backwards_and_has_this_tuple_for_its_own(self) -> None:
         for name, items, expected, _ in _everyImmutableTuple():
@@ -672,7 +672,7 @@ class TestAnImmutableTupleReadsLikeAPythonTuple(unittest.TestCase):
 
                     isDescending: bool = kind is _BuiltSortedTuple and key.step is not None and key.step < 0 and len(items[key]) > 0
 
-                    self.assertIs(_kind(built.SliceAt(key)), _ReversedImmutableSortedTuple if isDescending else _BUILT[kind], _format(key))
+                    self.assertIs(_kind(built.ToSlice(key)), _ReversedImmutableSortedTuple if isDescending else _BUILT[kind], _format(key))
 
     def test_every_immutable_tuple_without_items_is_the_empty_one(self) -> None:
         """Nothing can tell two immutable tuples without items apart, so that each form has one, which the
@@ -696,8 +696,8 @@ class TestAnImmutableTupleReadsLikeAPythonTuple(unittest.TestCase):
             ("the copy of a tuple", Tuple[int](tuple[int]()).ToImmutable(), plain),
             ("the tuple of ()", CreateTuple(tuple[int]()), plain),
             ("that of a generator", CreateTuple(item for item in tuple[int]()), plain),
-            ("a slice of a tuple over a tuple", Tuple[int]((1, 2)).SliceAt(nothing), plain),
-            ("a slice of a tuple over a list", CreateTuple([1, 2]).SliceAt(nothing), plain),
+            ("a slice of a tuple over a tuple", Tuple[int]((1, 2)).ToSlice(nothing), plain),
+            ("a slice of a tuple over a list", CreateTuple([1, 2]).ToSlice(nothing), plain),
             ("the copy of a list builder", create(CreateListBuilder).ToImmutable(), plain),
             ("the copy of a sorted list", CreateSortedList(tuple[int]()).ToImmutable(), plain),
             ("the reversed form of the plain one", plain.AsReversed(), plain),
@@ -709,8 +709,8 @@ class TestAnImmutableTupleReadsLikeAPythonTuple(unittest.TestCase):
             ("the equatable copy of an equatable tuple", EquatableTuple[int](tuple[int]()).ToImmutableEquatable(), equatable),
             ("the equatable tuple of ()", CreateEquatableTuple(tuple[int]()), equatable),
             ("that of a list that it copies", CreateEquatableTuple(list[int](), True), equatable),
-            ("a slice of an equatable tuple over a tuple", EquatableTuple[int]((1, 2)).SliceAt(nothing), equatable),
-            ("a slice of an equatable tuple over a list", CreateEquatableTuple([1, 2]).SliceAt(nothing), equatable),
+            ("a slice of an equatable tuple over a tuple", EquatableTuple[int]((1, 2)).ToSlice(nothing), equatable),
+            ("a slice of an equatable tuple over a list", CreateEquatableTuple([1, 2]).ToSlice(nothing), equatable),
             ("the reversed form of the equatable one", equatable.AsReversed(), equatable),
             ("the equatable form of the hashable one", hashable.ToImmutableEquatable(), equatable),
 
@@ -719,10 +719,10 @@ class TestAnImmutableTupleReadsLikeAPythonTuple(unittest.TestCase):
 
             ("the hashable tuple of ()", CreateHashableTuple(tuple[int]()), hashable),
             ("the reversed form of the hashable one", hashable.AsReversed(), hashable),
-            ("a slice of a hashable tuple", hashableTuple.SliceAt(nothing), hashable),
-            ("a slice of the reversed form of a hashable tuple", hashableTuple.AsReversed().SliceAt(nothing), hashable),
+            ("a slice of a hashable tuple", hashableTuple.ToSlice(nothing), hashable),
+            ("a slice of the reversed form of a hashable tuple", hashableTuple.AsReversed().ToSlice(nothing), hashable),
 
-            *((f"the slice of {name} by {_format(key)}", items.SliceAt(key), empty) for name, items, empty in (
+            *((f"the slice of {name} by {_format(key)}", items.ToSlice(key), empty) for name, items, empty in (
                 ("ImmutableTuple", CreateImmutableTuple((1, 2)), plain), ("BuiltTuple", _BuiltTuple([1, 2]), plain),
                 ("ImmutableEquatableTuple", CreateImmutableEquatableTuple((1, 2)), equatable), ("BuiltEquatableTuple", _BuiltEquatableTuple([1, 2]), equatable),
                 ("ImmutableSortedTuple", _sorted((1, 2)), sortedTuple), ("BuiltSortedTuple", _BuiltSortedTuple([1, 2]), sortedTuple),
@@ -809,9 +809,9 @@ def _keptWeakly() -> Iterator[_Kept]:
     yield ("a sized list", sized, "ToImmutable", _then(sized, lambda items: items.SetAt(0, 9)))
     yield ("a sized list over a tuple", sizedOverATuple, "ToImmutable", _then(sizedOverATuple, lambda items: items.SetAt(0, 9)))
 
-    listSlice: Any = MakeList(0, 1, 2, 3).SliceAt(slice(1, 4))
-    arraySlice: Any = MakeArray(0, 1, 2, 3).SliceAt(slice(1, 4))
-    pythonListSlice: Any = CreateList([0, 1, 2, 3]).SliceAt(slice(1, 4))
+    listSlice: Any = MakeList(0, 1, 2, 3).ToSlice(slice(1, 4))
+    arraySlice: Any = MakeArray(0, 1, 2, 3).ToSlice(slice(1, 4))
+    pythonListSlice: Any = CreateList([0, 1, 2, 3]).ToSlice(slice(1, 4))
     sizedArray: Any = SizedArray[int](3, 7)
 
     yield ("the slice of a list", listSlice, "ToImmutable", _then(listSlice, lambda items: items.SetAt(0, 9)))
@@ -823,7 +823,7 @@ def _keptWeakly() -> Iterator[_Kept]:
 
     for method in ("ToImmutable", "ToImmutableSorted"):
         sortedList: Any = CreateSortedList([2, 0, 1])
-        descendingSlice: Any = CreateSortedList([2, 0, 1, 3]).SliceAt(slice(None, None, -1))
+        descendingSlice: Any = CreateSortedList([2, 0, 1, 3]).ToSlice(slice(None, None, -1))
 
         yield ("a sorted list", sortedList, method, _then(sortedList, lambda items: items.Add(3)))
         yield ("the slice of a sorted list by a negative step", descendingSlice, method, _then(descendingSlice, lambda items: items.Add(4)))
@@ -902,11 +902,11 @@ def _keptStrongly() -> Iterator[tuple[str, Any, str]]:
     for method in ("ToImmutable", "ToImmutableEquatable"):
         yield ("an equatable tuple over a tuple", EquatableTuple[int]((0, 1, 2)), method)
         yield ("a hashable tuple", CreateHashableTuple((0, 1, 2)), method)
-        yield ("the slice of an equatable tuple over a list", CreateEquatableTuple([0, 1, 2, 3]).SliceAt(slice(1, 4)), method)
+        yield ("the slice of an equatable tuple over a list", CreateEquatableTuple([0, 1, 2, 3]).ToSlice(slice(1, 4)), method)
         yield ("an equatable tuple over a named tuple", EquatableTuple[int](_Point(0, 1, 2)), method)
 
     yield ("a tuple over a tuple", Tuple[int]((0, 1, 2)), "ToImmutable")
-    yield ("the slice of a tuple over a list", CreateTuple([0, 1, 2, 3]).SliceAt(slice(1, 4)), "ToImmutable")
+    yield ("the slice of a tuple over a list", CreateTuple([0, 1, 2, 3]).ToSlice(slice(1, 4)), "ToImmutable")
     yield ("a tuple over a named tuple", Tuple[int](_Point(0, 1, 2)), "ToImmutable")
 
 def _readersOfAnAbstractor() -> Iterator[tuple[str, Function[Any], str, list[int]]]:
@@ -1084,9 +1084,9 @@ def _trackingAnswers() -> Iterator[tuple[str, Function[Any], bool, Mutability|No
     yield ("MakeSizedList", lambda: MakeSizedList(0, 1, 2), True, None)
     yield ("CreateSizedList over a Python list", lambda: CreateSizedList([0, 1, 2]), False, Mutability.Mutable)
     yield ("a sorted list", lambda: CreateSortedList([2, 0, 1]), True, None)
-    yield ("the slice of a list", lambda: MakeList(0, 1, 2).SliceAt(slice(1, 3)), True, None)
-    yield ("the slice of a tuple over a Python list", lambda: Tuple[int]([0, 1, 2]).SliceAt(slice(1, 3)), True, None)
-    yield ("the slice of a sorted list by a negative step", lambda: CreateSortedList([2, 0, 1]).SliceAt(slice(None, None, -1)), True, Mutability.Mutable)
+    yield ("the slice of a list", lambda: MakeList(0, 1, 2).ToSlice(slice(1, 3)), True, None)
+    yield ("the slice of a tuple over a Python list", lambda: Tuple[int]([0, 1, 2]).ToSlice(slice(1, 3)), True, None)
+    yield ("the slice of a sorted list by a negative step", lambda: CreateSortedList([2, 0, 1]).ToSlice(slice(None, None, -1)), True, Mutability.Mutable)
 
 class _Copying(ActivatableMonitor):
     """A monitor of a collection, always active, that takes an immutable copy of the collection when it is
@@ -1220,7 +1220,7 @@ class TestToImmutableCopiesWhatTheCollectionReads(unittest.TestCase):
 
                 self.assertEqual(CreatePyTuple(follower), (3,))
 
-            with self.subTest(factory = create.__name__, source = "the slice of a tuple over a list"): self.assertIs(_kind(create([0, 1, 2]).SliceAt(slice(1, 3))), immutable)
+            with self.subTest(factory = create.__name__, source = "the slice of a tuple over a list"): self.assertIs(_kind(create([0, 1, 2]).ToSlice(slice(1, 3))), immutable)
 
         for name, getSource in chain(fixed, readInPlace):
             with self.subTest(factory = "CreateEquatableTuple, which copies", source = name): self.assertIs(_kind(CreateEquatableTuple(getSource(), True)), _ImmutableEquatableTuple)
@@ -1364,7 +1364,7 @@ class TestToImmutableCopiesWhatTheCollectionReads(unittest.TestCase):
         for name, create in slicers:
             with self.subTest(collection = name):
                 storage: list[int] = [0, 1, 2, 3]
-                taken: Any = create(_Window(storage)).SliceAt(slice(1, 3))
+                taken: Any = create(_Window(storage)).ToSlice(slice(1, 3))
                 before: Any = taken.ToImmutable()
 
                 storage[1] = 9
@@ -1486,7 +1486,7 @@ _BUILDER_READS: dict[str, Selector[Any]] = {
     "GetAt":    lambda items: items.GetAt(0),
     "TryGetAt": lambda items: items.TryGetAt(0, None),
     "Contains": lambda items: items.Contains(1),
-    "SliceAt":  lambda items: items.SliceAt(slice(0, 2)),
+    "ToSlice":  lambda items: items.ToSlice(slice(0, 2)),
     "ToString": lambda items: items.ToString(),
     "iter":     lambda items: [*items.AsIterable()],
     "reversed": lambda items: [*reversed(items.AsSequence())]}
@@ -1927,7 +1927,7 @@ class TestTheseBenchesCanFail(unittest.TestCase):
                             "test_the_string_is_that_of_the_python_tuple", "test_a_search_answers_the_index_that_GetAt_reads",
                             "test_a_sorted_tuple_bisects_in_its_own_order", "test_an_equatable_tuple_equals_the_same_items_in_the_same_order",
                             "test_an_immutable_tuple_is_its_own_immutable_form"),
-                           *(mock.patch.object(view, name, answersItsSource(name)) for view in views for name in ("_GetItem", "ToString", "FindFirstIndex", "FindLastIndex", "SliceAt")),
+                           *(mock.patch.object(view, name, answersItsSource(name)) for view in views for name in ("_GetItem", "ToString", "FindFirstIndex", "FindLastIndex", "ToSlice")),
                            *(mock.patch.object(view, "ToImmutable", answersItsSource("ToImmutable")) for view in views[1:]),
                            mock.patch.object(_ReversedImmutableEquatableTuple, "Equals", answersItsSource("Equals")),
                            mock.patch.object(_ReversedImmutableSortedTuple, "TryBisect", answersItsSource("TryBisect")))
@@ -1988,14 +1988,14 @@ class TestTheseBenchesCanFail(unittest.TestCase):
         """D-150, as at ca6b78c8: the slice of an ImmutableTuple took the reversed form of its parent for
         its own."""
 
-        def sliceAt(self: Any, key: slice, start: int = 0) -> Any:
+        def toSlice(self: Any, key: slice, start: int = 0) -> Any:
             result: Any = _ImmutableTuple(self.AsSequence()[key])
 
             setattr(result, "_ImmutableTupleBase__reversed", ValueFunction[Any](self.AsReversed()))
 
             return result
 
-        self.__assertFalls(TestAnImmutableTupleReadsLikeAPythonTuple, ("test_the_reversed_form_reads_backwards_and_has_this_tuple_for_its_own",), mock.patch.object(_ImmutableTuple, "SliceAt", sliceAt))
+        self.__assertFalls(TestAnImmutableTupleReadsLikeAPythonTuple, ("test_the_reversed_form_reads_backwards_and_has_this_tuple_for_its_own",), mock.patch.object(_ImmutableTuple, "ToSlice", toSlice))
 
     def test_the_benches_fall_when_a_descending_tuple_bisects_as_though_it_ascended(self) -> None:
         """The reversed form of a sorted tuple bisects the items that it reads, which descend. Its searches go
@@ -2042,10 +2042,10 @@ class TestTheseBenchesCanFail(unittest.TestCase):
         """An immutable sorted tuple reads its items in ascending order, so that a descending selection must be
         the reversed form of one, and not a tuple of its own."""
 
-        def sliceAt(self: Any, key: slice, start: int = 0) -> Any: return _ImmutableSortedTuple(self.AsSequence()[key])
+        def toSlice(self: Any, key: slice, start: int = 0) -> Any: return _ImmutableSortedTuple(self.AsSequence()[key])
 
         self.__assertFalls(TestAnImmutableTupleReadsLikeAPythonTuple, ("test_a_search_answers_the_index_that_GetAt_reads", "test_a_sorted_tuple_bisects_in_its_own_order"),
-                           mock.patch.object(_ImmutableSortedTuple, "SliceAt", sliceAt))
+                           mock.patch.object(_ImmutableSortedTuple, "ToSlice", toSlice))
 
     def test_the_benches_fall_when_FindLastIndex_answers_the_index_in_the_reversed_order(self) -> None:
         """D-152 in the immutable tuples: the index found from the end, not brought back to the start."""

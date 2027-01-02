@@ -204,7 +204,7 @@ class _CircularTuple[T](_CircularTupleBase[T, IRotatableTuple[T]], IGenericConst
 
         self.__reversed: ITuple[T] = createReversed()
 
-    def SliceAt(self, key: slice, start: int = 0) -> ITuple[T]: return self._GetContainer().SliceAt(key, start)
+    def ToSlice(self, key: slice, start: int = 0) -> ITuple[T]: return self._GetContainer().ToSlice(key, start)
 
     def AsReversed(self) -> ITuple[T]: return self.__reversed
 
@@ -232,7 +232,7 @@ class _CircularEquatableTuple[T](_CircularTupleBase[T, IRotatableEquatableTuple[
 
     def Equals(self, item: Self|object) -> bool: return self._GetContainer().Equals(item)
 
-    def SliceAt(self, key: slice, start: int = 0) -> IEquatableTuple[T]: return self._GetContainer().SliceAt(key, start)
+    def ToSlice(self, key: slice, start: int = 0) -> IEquatableTuple[T]: return self._GetContainer().ToSlice(key, start)
 
     def AsReversed(self) -> IEquatableTuple[T]: return self.__reversed
 
@@ -269,7 +269,7 @@ class _CircularArray[T](_CircularArrayAbstractBase[T, IRotatableArray[T]], _ICir
         self.__reversed: IArray[T] = createReversed()
         self.__readOnly: IFunction[ITuple[T]] = self._CreateReadOnlyView(updateReadOnly) # type: ignore[no-redef]
 
-    def SliceAt(self, key: slice, start: int = 0) -> IArray[T]: return self._GetContainer().SliceAt(key, start)
+    def ToSlice(self, key: slice, start: int = 0) -> IArray[T]: return self._GetContainer().ToSlice(key, start)
 
     def AsReversed(self) -> IArray[T]: return self.__reversed
 
@@ -315,7 +315,7 @@ class _CircularList[T](_CircularTupleAbstract[T, IRotatableList[T]], MutableSequ
 
     def Clear(self) -> None: self._GetContainer().Clear()
 
-    def SliceAt(self, key: slice, start: int = 0) -> IList[T]: return self._GetContainer().SliceAt(key, start)
+    def ToSlice(self, key: slice, start: int = 0) -> IList[T]: return self._GetContainer().ToSlice(key, start)
 
     def AsReversed(self) -> IList[T]: return self.__reversed
 
@@ -487,7 +487,7 @@ class CircularTuple[T](CircularBase[T, ITuple[T]], Tuple[T], IImmutableProjectio
     def GetMutability(self) -> Mutability: return Mutability.ReadOnly
     
     @final
-    def SliceAt(self, key: slice, start: int = 0) -> ITuple[T]: return self._GetContainer().SliceAt(key, self.GetStart() + start).AsReadOnly()
+    def ToSlice(self, key: slice, start: int = 0) -> ITuple[T]: return self._GetContainer().ToSlice(key, self.GetStart() + start).AsReadOnly()
 
     # The copy is kept only if this tuple is tracked. Otherwise, what it reads can be written outside the framework, as a
     # Python sequence that an abstractor encapsulates, and a kept copy could then be outdated.
@@ -510,7 +510,7 @@ class RotatableTuple[T](RotatableBase[T, ITuple[T]], MutableTupleBase[T], IImmut
     def GetMutability(self) -> Mutability: return Mutability.FixedSize
     
     @final
-    def SliceAt(self, key: slice, start: int = 0) -> ITuple[T]: return self._GetContainer().SliceAt(key, self.GetStart() + start).AsReadOnly()
+    def ToSlice(self, key: slice, start: int = 0) -> ITuple[T]: return self._GetContainer().ToSlice(key, self.GetStart() + start).AsReadOnly()
 
     @final
     def AsReadOnly(self) -> ICircularTuple[T]: return self.AsCircular()
@@ -538,7 +538,7 @@ class CircularEquatableTuple[T: EquatableProtocol](CircularBase[T, IEquatableTup
     def GetMutability(self) -> Mutability: return Mutability.ReadOnly
     
     @final
-    def SliceAt(self, key: slice, start: int = 0) -> IEquatableTuple[T]: return self._GetContainer().SliceAt(key, self.GetStart() + start).AsReadOnly()
+    def ToSlice(self, key: slice, start: int = 0) -> IEquatableTuple[T]: return self._GetContainer().ToSlice(key, self.GetStart() + start).AsReadOnly()
     
     def Equals(self, item: object) -> bool: return AreTuplesEqual(self, item)
 
@@ -564,7 +564,7 @@ class RotatableEquatableTuple[T: EquatableProtocol](RotatableBase[T, IEquatableT
     def GetMutability(self) -> Mutability: return Mutability.FixedSize
     
     @final
-    def SliceAt(self, key: slice, start: int = 0) -> IEquatableTuple[T]: return self._GetContainer().SliceAt(key, self.GetStart() + start).AsReadOnly()
+    def ToSlice(self, key: slice, start: int = 0) -> IEquatableTuple[T]: return self._GetContainer().ToSlice(key, self.GetStart() + start).AsReadOnly()
     
     def Equals(self, item: object) -> bool: return AreTuplesEqual(self, item)
 
@@ -593,7 +593,7 @@ class CircularHashableTuple[T: HashableProtocol](_ReadOnlyCircularBase[T, IHasha
     def _SetImmutableProjection(self, projection: IImmutableEquatableProjections[T]) -> None: self.__immutableProjections = projection
 
     @final
-    def SliceAt(self, key: slice, start: int = 0) -> IHashableTuple[T]: return self._GetContainer().SliceAt(key, self.GetStart() + start)
+    def ToSlice(self, key: slice, start: int = 0) -> IHashableTuple[T]: return self._GetContainer().ToSlice(key, self.GetStart() + start)
     
     def Equals(self, item: object) -> bool: return AreTuplesEqual(self, item)
     def Hash(self) -> int: return GetTupleHash(self)
@@ -669,7 +669,7 @@ class CircularArray[T](CircularArrayBase[T, IArray[T]], Array[T], IReversedArray
     def GetMutability(self) -> Mutability: return Mutability.FixedSize
     
     @final
-    def SliceAt(self, key: slice, start: int = 0) -> IArray[T]: return _GetFixedSizeArray(self._GetContainer().SliceAt(key, self.GetStart() + start))
+    def ToSlice(self, key: slice, start: int = 0) -> IArray[T]: return _GetFixedSizeArray(self._GetContainer().ToSlice(key, self.GetStart() + start))
 class RotatableArray[T](RotatableArrayBase[T, IArray[T]], Array[T], IReversedArrayViewProvider[T], IGenericSpecializedConstraintImplementation[ITuple[T], IArray[T]]):
     def __init__(self, items: IArray[T], start: int) -> None:
         def updateReversed(func: IFunction[IArray[T]]) -> None: self.__reversed = func
@@ -698,7 +698,7 @@ class RotatableArray[T](RotatableArrayBase[T, IArray[T]], Array[T], IReversedArr
     def GetMutability(self) -> Mutability: return Mutability.FixedSize
     
     @final
-    def SliceAt(self, key: slice, start: int = 0) -> IArray[T]: return _GetFixedSizeArray(self._GetContainer().SliceAt(key, self.GetStart() + start))
+    def ToSlice(self, key: slice, start: int = 0) -> IArray[T]: return _GetFixedSizeArray(self._GetContainer().ToSlice(key, self.GetStart() + start))
 
     @final
     def AsCircular(self) -> ICircularArray[T]: return self.__circular
@@ -795,7 +795,7 @@ class _CircularListBase[T](List[T], MutableSequence[T], ICircularList[T], IImmut
         return self._GetContainer().CanSetRange(CreateCountableEnumerable(indices, self.GetCircularIndex), items, throwOnError)
     
     @final
-    def SliceAt(self, key: slice, start: int = 0) -> IList[T]: return self._GetContainer().SliceAt(key, self.GetStart() + start)
+    def ToSlice(self, key: slice, start: int = 0) -> IList[T]: return self._GetContainer().ToSlice(key, self.GetStart() + start)
     
     @final
     def TryRemoveAt(self, index: int) -> bool|None:

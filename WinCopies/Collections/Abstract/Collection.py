@@ -340,7 +340,7 @@ class TupleAbstract[TIn, TOut, TSequence: IStringable](TupleCollectionAbstractBa
     def __getitem__(self, index: SupportsIndex|slice) -> TOut|SequenceBase[TOut]: ...
     
     @final
-    def __getitem__(self, index: SupportsIndex|slice) -> TOut|SequenceBase[TOut]: return self.SliceAt(index).AsSequence() if isinstance(index, slice) else self._Convert(self._GetInnerContainer().GetAt(GetSequenceIndex(index, self.GetCount())))
+    def __getitem__(self, index: SupportsIndex|slice) -> TOut|SequenceBase[TOut]: return self.ToSlice(index).AsSequence() if isinstance(index, slice) else self._Convert(self._GetInnerContainer().GetAt(GetSequenceIndex(index, self.GetCount())))
 class TupleBase[TIn, TOut, TSequence: IStringable](TupleAbstract[TIn, TOut, TSequence], ITupleBase[TOut]):
     def __init__(self) -> None: super().__init__()
 
@@ -420,7 +420,7 @@ class Tuple[TIn, TOut](TupleCollectionBase[TOut], TupleBase[TIn, TOut, ITuple[TI
     def AsReadOnly(self) -> ITuple[TOut]: return self
     
     @final
-    def SliceAt(self, key: slice, start: int = 0) -> ITuple[TOut]: return self._Clone(self._GetContainer().SliceAt(key, start))
+    def ToSlice(self, key: slice, start: int = 0) -> ITuple[TOut]: return self._Clone(self._GetContainer().ToSlice(key, start))
 
     # The copy is kept only if this tuple is tracked. Otherwise, what it reads can be written outside the framework, as a
     # Python sequence that an abstractor encapsulates, and a kept copy could then be outdated.
@@ -463,7 +463,7 @@ class EquatableTuple[TIn: EquatableProtocol, TOut: EquatableProtocol](EquatableT
     def Equals(self, item: object) -> bool: return AreTuplesEqual(self, item)
     
     @final
-    def SliceAt(self, key: slice, start: int = 0) -> IEquatableTuple[TOut]: return self._Clone(self._GetContainer().SliceAt(key, start))
+    def ToSlice(self, key: slice, start: int = 0) -> IEquatableTuple[TOut]: return self._Clone(self._GetContainer().ToSlice(key, start))
 
     @final
     def AsImmutable(self) -> IEquatableTuple[TOut]: return GetImmutableView(self, self._GetCollectionViewMonitor())
@@ -508,7 +508,7 @@ class HashableTuple[TIn: HashableProtocol, TOut: HashableProtocol](HashableTuple
     def Hash(self) -> int: return GetTupleHash(self)
     
     @final
-    def SliceAt(self, key: slice, start: int = 0) -> IHashableTuple[TOut]: return self._Clone(self._GetContainer().SliceAt(key, start))
+    def ToSlice(self, key: slice, start: int = 0) -> IHashableTuple[TOut]: return self._Clone(self._GetContainer().ToSlice(key, start))
     
     @final
     def ToImmutable(self) -> ImmutableTuple[TOut]: return self._GetImmutableProjection().GetImmutable(self)
@@ -603,7 +603,7 @@ class Array[TIn, TOut](ArrayBase[TIn, TOut, IArray[TIn]], ArrayList[TOut], _IRea
     def TryGetSourceMutability(self) -> Mutability: return self.__items.GetSourceMutability()
     
     @final
-    def SliceAt(self, key: slice, start: int = 0) -> IArray[TOut]: return self._Clone(self._GetContainer().SliceAt(key, start))
+    def ToSlice(self, key: slice, start: int = 0) -> IArray[TOut]: return self._Clone(self._GetContainer().ToSlice(key, start))
 
 class List[TIn, TOut](ArrayAbstract[TIn, TOut, IList[TIn]], CollectionBase[TOut], MutableSequence[TOut], _ICursorProvider[TIn, TOut], IReversedListViewProvider[TOut], IGenericSpecializedConstraintImplementation[ITuple[TIn], IList[TIn]]):
     def __init__(self, items: IList[TIn]|MutableSequence[TIn]|Iterable[TIn]) -> None:
@@ -657,7 +657,7 @@ class List[TIn, TOut](ArrayAbstract[TIn, TOut, IList[TIn]], CollectionBase[TOut]
     def TryGetSourceMutability(self) -> Mutability: return self.__items.GetSourceMutability()
     
     @final
-    def SliceAt(self, key: slice, start: int = 0) -> IList[TOut]: return self._Clone(self._GetContainer().SliceAt(key, start))
+    def ToSlice(self, key: slice, start: int = 0) -> IList[TOut]: return self._Clone(self._GetContainer().ToSlice(key, start))
     
     @final
     def _TryInsert(self, index: int, value: TOut) -> bool: return self._GetContainer().TryInsert(index, self._ConvertBack(value))
@@ -704,7 +704,7 @@ class List[TIn, TOut](ArrayAbstract[TIn, TOut, IList[TIn]], CollectionBase[TOut]
     def __getitem__(self, index: SupportsIndex|slice) -> TOut|MutableSequenceBase[TOut]: ...
     
     @final
-    def __getitem__(self, index: SupportsIndex|slice) -> TOut|MutableSequenceBase[TOut]: return self.SliceAt(index).AsMutableSequence() if isinstance(index, slice) else self._Convert(self._GetInnerContainer().GetAt(GetSequenceIndex(index, self.GetCount())))
+    def __getitem__(self, index: SupportsIndex|slice) -> TOut|MutableSequenceBase[TOut]: return self.ToSlice(index).AsMutableSequence() if isinstance(index, slice) else self._Convert(self._GetInnerContainer().GetAt(GetSequenceIndex(index, self.GetCount())))
     
     @overload
     def __setitem__(self, index: SupportsIndex, value: TOut) -> None: ...

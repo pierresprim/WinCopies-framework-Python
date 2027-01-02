@@ -347,7 +347,7 @@ class RevocableViewBase[T](RevocableViewAbstract[T, ITuple[T]], IGenericConstrai
     def __init__(self) -> None: super().__init__()
     
     @final
-    def SliceAt(self, key: slice, start: int = 0) -> ITuple[T]: return self._GetSource().SliceAt(key, start).AsReadOnly()
+    def ToSlice(self, key: slice, start: int = 0) -> ITuple[T]: return self._GetSource().ToSlice(key, start).AsReadOnly()
 
     @final
     def AsReversed(self) -> ITuple[T]: return self._AsReversed()
@@ -360,7 +360,7 @@ class EquatableRevocableViewBase[T](RevocableViewAbstract[T, IEquatableTuple[T]]
     def __init__(self) -> None: super().__init__()
     
     @final
-    def SliceAt(self, key: slice, start: int = 0) -> IEquatableTuple[T]: return self._GetSource().SliceAt(key, start).AsReadOnly()
+    def ToSlice(self, key: slice, start: int = 0) -> IEquatableTuple[T]: return self._GetSource().ToSlice(key, start).AsReadOnly()
 
     @final
     def AsReversed(self) -> IEquatableTuple[T]: return self._AsReversed()
@@ -374,12 +374,12 @@ class SortedRevocableViewBase[T: SupportsEqualityAndRichComparison](RevocableVie
     def __init__(self) -> None: super().__init__()
     
     @overload
-    def SliceAt(self, key: slice) -> ISortedTuple[T]: ...
+    def ToSlice(self, key: slice) -> ISortedTuple[T]: ...
     @overload
-    def SliceAt(self, key: slice, start: int = 0) -> ITuple[T]: ...
+    def ToSlice(self, key: slice, start: int = 0) -> ITuple[T]: ...
     
     @final
-    def SliceAt(self, key: slice, start: int = 0) -> ITuple[T]: return self._GetSource().SliceAt(key, start).AsReadOnly()
+    def ToSlice(self, key: slice, start: int = 0) -> ITuple[T]: return self._GetSource().ToSlice(key, start).AsReadOnly()
 
     @final
     def AsReversed(self) -> ISortedTuple[T]: return self._AsReversed()

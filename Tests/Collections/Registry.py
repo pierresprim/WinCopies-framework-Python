@@ -378,7 +378,7 @@ def _writableSlices() -> ReadOnlyArray[_MutableCaseBase]:
     that gains or loses one is picked up here without anything to edit. The complement is
     asserted by TestSliceIndependence.test_one_type_alone_slices_without_a_write_surface."""
 
-    return tuple(case for case in _MUTABLE if isinstance(case.Create().SliceAt(slice(0, 2)), IArray))
+    return tuple(case for case in _MUTABLE if isinstance(case.Create().ToSlice(slice(0, 2)), IArray))
 
 # The equatable and hashable subjects, enumerated by family. AsImmutable() promises a
 # narrowed return type per family, and the unit of that promise is the family and not one
@@ -1690,7 +1690,7 @@ class TestDerivedTransitivity(unittest.TestCase):
             
             case.Mutate(items)
 
-            self.assertRaises(DiscardedError, lambda: view.SliceAt(slice(0, 2)))
+            self.assertRaises(DiscardedError, lambda: view.ToSlice(slice(0, 2)))
 
         _subTests(self, subTest)
 
@@ -1708,7 +1708,7 @@ class TestDerivedTransitivity(unittest.TestCase):
             key: slice = slice(0, 2)
             expected: ReadOnlyArray[int] = _snapshot(items)[key]
             view: ITuple[int] = items.AsImmutable()
-            taken = view.SliceAt(key)
+            taken = view.ToSlice(key)
 
             case.Mutate(items)
 
@@ -2020,7 +2020,7 @@ class TestSliceIndependence(unittest.TestCase):
 
     One direction is covered upstream. TestDerivedTransitivity asserts, over the seven types,
     that writing to the source leaves a slice taken beforehand alone — and it does reach each
-    type's own SliceAt, the revocable view it slices through delegating straight to it. What
+    type's own ToSlice, the revocable view it slices through delegating straight to it. What
     that road cannot reach is the other direction: a view is read-only, so the slice it hands
     back has no write surface at all.
 
@@ -2038,7 +2038,7 @@ class TestSliceIndependence(unittest.TestCase):
         TestDerivedTransitivity.test_a_slice_taken_before_revocation_is_a_snapshot."""
 
         def subTest(case: _MutableCaseBase, items: IList[int]) -> None:
-            taken: IArray[int] = items.SliceAt(slice(0, 2))
+            taken: IArray[int] = items.ToSlice(slice(0, 2))
             untouched: ReadOnlyArray[int] = _snapshot(items)
 
             taken.SetAt(1, 77)
@@ -2059,7 +2059,7 @@ class TestSliceIndependence(unittest.TestCase):
         for name, items in _slicedForms():
             for start in (0, 1):
                 with self.subTest(carrier = name, start = start):
-                    taken: Any = items.SliceAt(slice(0, 2), start) if start > 0 else items.SliceAt(slice(0, 2))
+                    taken: Any = items.ToSlice(slice(0, 2), start) if start > 0 else items.ToSlice(slice(0, 2))
 
                     self.assertLessEqual(taken.GetMutability(), items.GetMutability())
                     self.assertTrue(_is(items, IListBase) or not _is(taken, IListBase), f"gives a {type(taken).__name__}, which is a list")
@@ -2116,10 +2116,10 @@ class _Keyed:
 def _labels(items: _IKernelTuple[_Keyed]) -> ReadOnlyArray[str]: return tuple(item.GetLabel() for item in items.AsIterable())
 
 class TestSliceConformance(unittest.TestCase):
-    """SliceAt translates indices, and the reference for that translation is Python itself.
+    """ToSlice translates indices, and the reference for that translation is Python itself.
 
     Written for D-38, fixed in f035e0d: ReverseKey mirrored a slice's bounds and kept its
-    step, which makes a descending slice with a positive step — empty. SliceAt on a
+    step, which makes a descending slice with a positive step — empty. ToSlice on a
     reversed form returned nothing, on every type; assigning through a reversed slice raised
     IndexError; deleting through one silently removed nothing. None of it was covered. The
     slice benches above read the direct forms only, and the one type whose reversed slice
@@ -2140,7 +2140,7 @@ class TestSliceConformance(unittest.TestCase):
 
                 for key in _SLICE_KEYS:
                     with self.subTest(key = f"{key.start}:{key.stop}:{key.step}"):
-                        self.assertEqual(_snapshot(items.SliceAt(key)), content[key])
+                        self.assertEqual(_snapshot(items.ToSlice(key)), content[key])
 
     def test_a_slice_agrees_with_python(self) -> None:
         """The direct forms. Green before f035e0d as well — which is the point of having it:
@@ -2170,7 +2170,7 @@ class TestSliceConformance(unittest.TestCase):
                 rotated: ReadOnlyArray[Any] = content[rotation:] + content[:rotation]
 
                 with self.subTest(carrier = name, start = start):
-                    wrong: list[str] = [f"[{key.start}:{key.stop}:{key.step}]" for key in _SLICE_KEYS if _snapshot(items.SliceAt(key, start)) != rotated[key]]
+                    wrong: list[str] = [f"[{key.start}:{key.stop}:{key.step}]" for key in _SLICE_KEYS if _snapshot(items.ToSlice(key, start)) != rotated[key]]
 
                     self.assertEqual(wrong, [])
 
@@ -2182,9 +2182,9 @@ class TestSliceConformance(unittest.TestCase):
         for name, items in _slicedForms():
             if _is(items, ISortedTuple):
                 with self.subTest(carrier = name):
-                    self.assertIsInstance(items.SliceAt(slice(0, 2)), ISortedTuple)
+                    self.assertIsInstance(items.ToSlice(slice(0, 2)), ISortedTuple)
 
-                    for key in _SLICE_KEYS: self.assertNotIsInstance(items.SliceAt(key, 1), ISortedTuple)
+                    for key in _SLICE_KEYS: self.assertNotIsInstance(items.ToSlice(key, 1), ISortedTuple)
 
     def test_the_key_translation_agrees_with_python_over_its_domain(self) -> None:
         """The eleven keys above hold the *effects* of the translation on three elements;
@@ -2212,7 +2212,7 @@ class TestSliceConformance(unittest.TestCase):
                 reversed_: _ITuple[int] = items.AsReversed()
                 content: ReadOnlyArray[int] = _snapshot(reversed_)
                 wrong: list[str] = [f"[{key.start}:{key.stop}:{key.step}]"
-                                    for key in keys if _snapshot(reversed_.SliceAt(key)) != content[key]]
+                                    for key in keys if _snapshot(reversed_.ToSlice(key)) != content[key]]
 
                 # The count and a sample, not the list: a failing sweep otherwise prints thousands of
                 # keys and assertEqual truncates the message that names the scale.
@@ -2228,7 +2228,7 @@ class TestSliceConformance(unittest.TestCase):
         this red, and the type and the content of a descending slice. Falls on 845a864c.
         """
 
-        sorted_: ReadOnlyArray[str] = tuple(case.GetName() for case in _ALL if isinstance(case.Create().SliceAt(slice(0, 2)), ISortedTuple))
+        sorted_: ReadOnlyArray[str] = tuple(case.GetName() for case in _ALL if isinstance(case.Create().ToSlice(slice(0, 2)), ISortedTuple))
 
         self.assertEqual(sorted_, ("SortedList", "SortedListBuilder"))
 
@@ -2236,7 +2236,7 @@ class TestSliceConformance(unittest.TestCase):
             if case.GetName() in sorted_:
                 with self.subTest(type = case.GetName()):
                     items: _ITuple[Any] = case.Create()
-                    taken: _ITuple[Any] = items.SliceAt(slice(None, None, -1))
+                    taken: _ITuple[Any] = items.ToSlice(slice(None, None, -1))
 
                     self.assertIsInstance(taken, ISortedTuple)
                     self.assertEqual(_snapshot(taken), _snapshot(items)[::-1])
@@ -2259,10 +2259,10 @@ class TestSliceConformance(unittest.TestCase):
 
         for key in (slice(None, None, -1), slice(3, 0, -1), slice(None, None, -2), slice(1, 4), slice(None, None, 2)):
             with self.subTest(key = f"{key.start}:{key.stop}:{key.step}"):
-                taken: _ITuple[_Keyed] = items.SliceAt(key)
+                taken: _ITuple[_Keyed] = items.ToSlice(key)
 
                 self.assertEqual(_labels(taken), source[key])
-                self.assertEqual(_labels(taken), _labels(items.ToImmutableSorted().SliceAt(key)))
+                self.assertEqual(_labels(taken), _labels(items.ToImmutableSorted().ToSlice(key)))
 
 def _assertIsNotNone[T](case: unittest.TestCase, value: T|None) -> T:
     case.assertIsNotNone(value)
@@ -2287,9 +2287,9 @@ class TestTheSliceBenchesCanFail(unittest.TestCase):
         """The mirror of the start is its opposite. Handed over unmirrored, it reads the source from another
         item, except where twice the start is a multiple of the count."""
 
-        def unmirrored(self: Any, key: slice, start: int) -> Any: return self._SliceAt(self.ReverseKey(key), start)
+        def unmirrored(self: Any, key: slice, start: int) -> Any: return self._ToSlice(self.ReverseKey(key), start)
 
-        self.__assertFalls(TestSliceConformance, "test_a_slice_from_a_start_agrees_with_python", next(cls for cls in type(Array[int]([1]).AsReversed()).__mro__ if "_ToSlicedAt" in vars(cls)), {"_ToSlicedAt": unmirrored})
+        self.__assertFalls(TestSliceConformance, "test_a_slice_from_a_start_agrees_with_python", next(cls for cls in type(Array[int]([1]).AsReversed()).__mro__ if "_ToReversedSlice" in vars(cls)), {"_ToReversedSlice": unmirrored})
 
     def test_the_start_bench_falls_when_a_sequence_is_read_to_its_end_alone(self) -> None:
         """A selection that goes past the end of a Python sequence goes on from its beginning."""
@@ -2301,17 +2301,17 @@ class TestTheSliceBenchesCanFail(unittest.TestCase):
     def test_the_sorted_bench_falls_when_a_sorted_list_forgets_the_start(self) -> None:
         def sorted_(self: Any, key: slice, start: int = 0) -> Any: return SortedList[int](self.AsSequence()[key])
 
-        self.__assertFalls(TestSliceConformance, "test_a_sorted_slice_from_a_start_is_no_sorted_collection", SortedList, {"SliceAt": sorted_})
+        self.__assertFalls(TestSliceConformance, "test_a_sorted_slice_from_a_start_is_no_sorted_collection", SortedList, {"ToSlice": sorted_})
 
     def test_the_mutability_bench_falls_when_a_view_gives_the_slice_of_its_source(self) -> None:
         """As until 9b920e52, in each of the three ways in which a view gives a slice."""
 
-        def ofItsSource(self: Any, key: slice, start: int = 0) -> Any: return self._GetContainer().SliceAt(key, start)
-        def ofItsRevocableSource(self: Any, key: slice, start: int = 0) -> Any: return self._GetSource().SliceAt(key, start)
+        def ofItsSource(self: Any, key: slice, start: int = 0) -> Any: return self._GetContainer().ToSlice(key, start)
+        def ofItsRevocableSource(self: Any, key: slice, start: int = 0) -> Any: return self._GetSource().ToSlice(key, start)
 
-        for form, view, sliceAt in (("AsReadOnly", _source().AsReadOnly(), ofItsSource), ("AsFixedSize", _source().AsFixedSize(), ofItsSource), ("AsImmutable", _source().AsImmutable(), ofItsRevocableSource)):
+        for form, view, toSlice in (("AsReadOnly", _source().AsReadOnly(), ofItsSource), ("AsFixedSize", _source().AsFixedSize(), ofItsSource), ("AsImmutable", _source().AsImmutable(), ofItsRevocableSource)):
             with self.subTest(form = form):
-                self.__assertFalls(TestSliceIndependence, "test_a_slice_can_be_changed_no_more_than_what_it_comes_from", next(cls for cls in type(view).__mro__ if "SliceAt" in vars(cls)), {"SliceAt": sliceAt})
+                self.__assertFalls(TestSliceIndependence, "test_a_slice_can_be_changed_no_more_than_what_it_comes_from", next(cls for cls in type(view).__mro__ if "ToSlice" in vars(cls)), {"ToSlice": toSlice})
 
 class TestACollectionOfAFixedSizeTakesNoItem(unittest.TestCase):
     """A collection of a fixed size has the same indices at any time, so that it takes no item and gives none

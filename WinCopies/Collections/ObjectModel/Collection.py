@@ -39,7 +39,7 @@ class CollectionAbstractor[T](MutableSequence[T], KeyableBase[int, T], IList[T])
     def __getitem__(self, index: SupportsIndex|slice) -> T|MutableSequenceBase[T]: ...
     
     @final
-    def __getitem__(self, index: SupportsIndex|slice) -> T|MutableSequenceBase[T]: return self.SliceAt(index).AsMutableSequence() if isinstance(index, slice) else self.GetAt(GetSequenceIndex(index, self.GetCount()))
+    def __getitem__(self, index: SupportsIndex|slice) -> T|MutableSequenceBase[T]: return self.ToSlice(index).AsMutableSequence() if isinstance(index, slice) else self.GetAt(GetSequenceIndex(index, self.GetCount()))
 
 class CollectionBase[TItem, TList](CollectionAbstractor[TItem], ICursorProvider[TItem], GenericConstraint[TList, IList[TItem]]):
     def __init__(self, items: TList) -> None:
@@ -157,7 +157,7 @@ class CollectionBase[TItem, TList](CollectionAbstractor[TItem], ICursorProvider[
     def _RemoveRange(self, index: int, count: int) -> None: self._TryRemoveItemsAt(index, count)
     
     @final
-    def SliceAt(self, key: slice, start: int = 0) -> IList[TItem]: return self._GetInnerContainer().SliceAt(key, start)
+    def ToSlice(self, key: slice, start: int = 0) -> IList[TItem]: return self._GetInnerContainer().ToSlice(key, start)
     
     @final
     def _TryInsert(self, index: int, value: TItem) -> bool: return self._InsertItem(index if index < self.GetCount() else None, value)
@@ -452,7 +452,7 @@ class _ReadOnlyObservableCollection[T](_ReadOnlyObservableCollectionBase[T, IFix
     
     def GetMutability(self) -> Mutability: return Mutability.ReadOnly
     
-    def SliceAt(self, key: slice, start: int = 0) -> ITuple[T]: return self._GetContainer().SliceAt(key, start).AsReadOnly()
+    def ToSlice(self, key: slice, start: int = 0) -> ITuple[T]: return self._GetContainer().ToSlice(key, start).AsReadOnly()
     
     def AsReversed(self) -> ITuple[T]: return self._GetContainer().AsReversed().AsReadOnly()
     def AsReadOnly(self) -> ITuple[T]: return self
@@ -467,7 +467,7 @@ class _FixedSizeObservableCollection[T](_ReadOnlyObservableCollectionBase[T, IOb
     def _Move(self, x: int, y: int) -> None: self._GetContainer().Move(x, y)
     def _Swap(self, x: int, y: int) -> None: self._GetContainer().Swap(x, y)
     
-    def SliceAt(self, key: slice, start: int = 0) -> IArray[T]: return self._GetContainer().SliceAt(key, start).AsFixedSize()
+    def ToSlice(self, key: slice, start: int = 0) -> IArray[T]: return self._GetContainer().ToSlice(key, start).AsFixedSize()
     
     def AsReversed(self) -> IArray[T]: return self._GetContainer().AsReversed().AsFixedSize()
     def AsReadOnly(self) -> ITuple[T]: return self._GetContainer().AsReadOnly()

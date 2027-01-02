@@ -141,7 +141,7 @@ class ImmutableTupleCollection[TItem, TCollection](ImmutableTupleBase[TItem, TCo
         ...
     
     @final
-    def _SliceAt(self, key: slice, start: int) -> TCollection: return self._CreateImmutableTuple(GetSlice(self._GetItems(), key, start))
+    def _ToSlice(self, key: slice, start: int) -> TCollection: return self._CreateImmutableTuple(GetSlice(self._GetItems(), key, start))
 
     @final
     def FindFirstIndex(self, item: TItem, predicate: EqualityComparison[TItem]|None = None) -> int: return self._FindFirstIndex(item, predicate)

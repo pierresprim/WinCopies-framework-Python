@@ -103,7 +103,7 @@ _CARRIERS: ReadOnlyArray[tuple[str, _Factory, tuple[Any, Any], tuple[bool, bool,
     ("converting tuple, int to str",       lambda: _ConvertingTuple(CreateTuple([0, 1, 2])),                                   ("7", "9"), (False, False, False)),
     ("CreateTuple",                        lambda: CreateTuple([0, 1, 2]),                                                     (7, 9),     (False, False, False)),
     ("CreateSortedList",                   lambda: CreateSortedList([0, 1, 2]),                                                (7, 9),     (False, False, False)),
-    ("SizedList.SliceAt(0:3)",             lambda: _sizedList(5).SliceAt(slice(0, 3)),                                         (7, 9),     (False, False, False)))
+    ("SizedList.ToSlice(0:3)",             lambda: _sizedList(5).ToSlice(slice(0, 3)),                                         (7, 9),     (False, False, False)))
 """Every carrier of the Python path at hand, reading (0, 1, 2) unless empty, with the value it writes
 and the one it inserts, and what its Python path offers: item assignment, removal (del and pop),
 insertion. A full SizedList removes but cannot insert; an array, read-only views and tuples offer

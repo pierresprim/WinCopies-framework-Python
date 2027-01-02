@@ -18,7 +18,7 @@ def GetValues[T](l: IList[T], index: slice) -> MutableSequence[T]: ...
 def GetValues[T](l: ITuple[T], index: slice) -> Sequence[T]: ...
 
 def GetValues[T](l: ITuple[T]|IList[T], index: slice) -> Sequence[T]|MutableSequence[T]:
-    return l.SliceAt(index).AsSequence()
+    return l.ToSlice(index).AsSequence()
 
 @overload
 def GetItems[T](l: IList[T], index: SupportsIndex|slice) -> T|MutableSequence[T]: ...
@@ -34,7 +34,7 @@ def GetItemsAt[T](l: IList[T], index: SupportsIndex|slice) -> T|IList[T]: ...
 def GetItemsAt[T](l: ITuple[T], index: SupportsIndex|slice) -> T|ITuple[T]: ...
 
 def GetItemsAt[T](l: ITuple[T]|IList[T], index: SupportsIndex|slice) -> T|ITuple[T]|IList[T]:
-    return l.SliceAt(index) if isinstance(index, slice) else GetAt(l, index)
+    return l.ToSlice(index) if isinstance(index, slice) else GetAt(l, index)
 
 def __Normalize(index: int, count: int) -> int: return count + index
 

@@ -126,7 +126,7 @@ class ITuple[T](ITupleBase[T], ISequence[T], IReversableCountableEnumerable[T], 
         ...
     
     @abstractmethod
-    def SliceAt(self, key: slice, start: int = 0) -> ITuple[T]:
+    def ToSlice(self, key: slice, start: int = 0) -> ITuple[T]:
         ...
 
 class IEquatableTuple[T: EquatableProtocol](IEquatableTupleBase[T], IEquatableEnumerable[T], ITuple[T]):
@@ -145,7 +145,7 @@ class IEquatableTuple[T: EquatableProtocol](IEquatableTupleBase[T], IEquatableEn
         ...
 
     @abstractmethod
-    def SliceAt(self, key: slice, start: int = 0) -> IEquatableTuple[T]:
+    def ToSlice(self, key: slice, start: int = 0) -> IEquatableTuple[T]:
         ...
 class IHashableTuple[T: HashableProtocol](IHashableTupleBase[T], IEquatableTuple[T], IHashableEnumerable[T], IItem):
     def __init__(self) -> None: super().__init__()
@@ -163,7 +163,7 @@ class IHashableTuple[T: HashableProtocol](IHashableTupleBase[T], IEquatableTuple
         ...
     
     @abstractmethod
-    def SliceAt(self, key: slice, start: int = 0) -> IHashableTuple[T]:
+    def ToSlice(self, key: slice, start: int = 0) -> IHashableTuple[T]:
         ...
 
 class ISequenceEquatableTuple[T: EquatableProtocol](IEquatableTuple[T]):
@@ -190,14 +190,14 @@ class IArray[T](ITuple[T], IArrayAbstract[T]):
         ...
     
     @abstractmethod
-    def SliceAt(self, key: slice, start: int = 0) -> IArray[T]:
+    def ToSlice(self, key: slice, start: int = 0) -> IArray[T]:
         ...
 
 class IListBase[T](ITuple[T], IListAbstractBase[T]):
     def __init__(self) -> None: super().__init__()
     
     @abstractmethod
-    def SliceAt(self, key: slice, start: int = 0) -> IListBase[T]:
+    def ToSlice(self, key: slice, start: int = 0) -> IListBase[T]:
         ...
 
     @abstractmethod
@@ -242,19 +242,19 @@ class IList[T](_IList[T], IArray[T], IListBase[T], IMutableSequence[T], ILinkedC
         ...
     
     @abstractmethod
-    def SliceAt(self, key: slice, start: int = 0) -> IList[T]:
+    def ToSlice(self, key: slice, start: int = 0) -> IList[T]:
         ...
 
 class ISortedTuple[T: SupportsEqualityAndRichComparison](ITuple[T], ISortedTupleBase[T]):
     def __init__(self) -> None: super().__init__()
     
     @overload
-    def SliceAt(self, key: slice) -> ISortedTuple[T]: ...
+    def ToSlice(self, key: slice) -> ISortedTuple[T]: ...
     @overload
-    def SliceAt(self, key: slice, start: int = 0) -> ITuple[T]: ...
+    def ToSlice(self, key: slice, start: int = 0) -> ITuple[T]: ...
     
     @abstractmethod
-    def SliceAt(self, key: slice, start: int = 0) -> ITuple[T]:
+    def ToSlice(self, key: slice, start: int = 0) -> ITuple[T]:
         """
         Returns a sorted tuple of the items that the given slice selects, in the order of the selection, or a plain tuple of them if they are read from another position than the first one.
 
@@ -285,12 +285,12 @@ class ISortedList[T: SupportsEqualityAndRichComparison](IListBase[T], ISortedTup
     def __init__(self) -> None: super().__init__()
     
     @overload
-    def SliceAt(self, key: slice) -> ISortedList[T]: ...
+    def ToSlice(self, key: slice) -> ISortedList[T]: ...
     @overload
-    def SliceAt(self, key: slice, start: int = 0) -> IListBase[T]: ...
+    def ToSlice(self, key: slice, start: int = 0) -> IListBase[T]: ...
     
     @abstractmethod
-    def SliceAt(self, key: slice, start: int = 0) -> IListBase[T]:
+    def ToSlice(self, key: slice, start: int = 0) -> IListBase[T]:
         ...
     
     @abstractmethod

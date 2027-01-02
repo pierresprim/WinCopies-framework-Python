@@ -41,23 +41,23 @@ class ReadOnlyCollection[T](ReadOnlyCollectionBase[T, ITuple[T]], IGenericConstr
     def __init__(self, items: ITuple[T]) -> None: super().__init__(items)
     
     @final
-    def SliceAt(self, key: slice, start: int = 0) -> ITuple[T]: return self._GetContainer().SliceAt(key, start).AsReadOnly()
+    def ToSlice(self, key: slice, start: int = 0) -> ITuple[T]: return self._GetContainer().ToSlice(key, start).AsReadOnly()
 class ReadOnlyEquatableCollection[T](ReadOnlyCollectionBase[T, IEquatableTuple[T]], IGenericConstraintImplementation[IEquatableTuple[T]]):
     def __init__(self, items: IEquatableTuple[T]) -> None: super().__init__(items)
     
     @final
-    def SliceAt(self, key: slice, start: int = 0) -> IEquatableTuple[T]: return self._GetContainer().SliceAt(key, start).AsReadOnly()
+    def ToSlice(self, key: slice, start: int = 0) -> IEquatableTuple[T]: return self._GetContainer().ToSlice(key, start).AsReadOnly()
 
 class SortedCollection[T: SupportsEqualityAndRichComparison](ReadOnlyCollectionBase[T, ISortedTuple[T]], ISortedTuple[T], IGenericConstraintImplementation[ISortedTuple[T]]):
     def __init__(self, items: ISortedTuple[T]) -> None: super().__init__(items)
     
     @overload
-    def SliceAt(self, key: slice) -> ISortedTuple[T]: ...
+    def ToSlice(self, key: slice) -> ISortedTuple[T]: ...
     @overload
-    def SliceAt(self, key: slice, start: int = 0) -> ITuple[T]: ...
+    def ToSlice(self, key: slice, start: int = 0) -> ITuple[T]: ...
     
     @final
-    def SliceAt(self, key: slice, start: int = 0) -> ITuple[T]: return self._GetContainer().SliceAt(key, start).AsReadOnly()
+    def ToSlice(self, key: slice, start: int = 0) -> ITuple[T]: return self._GetContainer().ToSlice(key, start).AsReadOnly()
 class FixedSizeCollection[T](ReadOnlyCollectionBase[T, IList[T]], IAbstractionWriteOnlyIndexable[T], IGenericConstraintImplementation[IList[T]]):
     def __init__(self, items: IList[T]) -> None: super().__init__(items)
     
@@ -68,7 +68,7 @@ class FixedSizeCollection[T](ReadOnlyCollectionBase[T, IList[T]], IAbstractionWr
     def _TrySetAt(self, key: int, value: T, throwOnError: bool) -> bool|None: return self._TrySetItemAt(self._GetContainer(), key, value, throwOnError)
     
     @final
-    def SliceAt(self, key: slice, start: int = 0) -> IArray[T]: return self._GetContainer().SliceAt(key, start).AsFixedSize()
+    def ToSlice(self, key: slice, start: int = 0) -> IArray[T]: return self._GetContainer().ToSlice(key, start).AsFixedSize()
     
     @final
     def AsReadOnly(self) -> ITuple[T]: return self._GetContainer().AsReadOnly()
