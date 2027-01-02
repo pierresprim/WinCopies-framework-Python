@@ -452,7 +452,7 @@ class _ReadOnlyObservableCollection[T](_ReadOnlyObservableCollectionBase[T, IFix
     
     def GetMutability(self) -> Mutability: return Mutability.ReadOnly
     
-    def SliceAt(self, key: slice, start: int = 0) -> ITuple[T]: return self._GetContainer().SliceAt(key, start)
+    def SliceAt(self, key: slice, start: int = 0) -> ITuple[T]: return self._GetContainer().SliceAt(key, start).AsReadOnly()
     
     def AsReversed(self) -> ITuple[T]: return self._GetContainer().AsReversed().AsReadOnly()
     def AsReadOnly(self) -> ITuple[T]: return self
@@ -467,7 +467,7 @@ class _FixedSizeObservableCollection[T](_ReadOnlyObservableCollectionBase[T, IOb
     def _Move(self, x: int, y: int) -> None: self._GetContainer().Move(x, y)
     def _Swap(self, x: int, y: int) -> None: self._GetContainer().Swap(x, y)
     
-    def SliceAt(self, key: slice, start: int = 0) -> IArray[T]: return self._GetContainer().SliceAt(key, start)
+    def SliceAt(self, key: slice, start: int = 0) -> IArray[T]: return self._GetContainer().SliceAt(key, start).AsFixedSize()
     
     def AsReversed(self) -> IArray[T]: return self._GetContainer().AsReversed().AsFixedSize()
     def AsReadOnly(self) -> ITuple[T]: return self._GetContainer().AsReadOnly()

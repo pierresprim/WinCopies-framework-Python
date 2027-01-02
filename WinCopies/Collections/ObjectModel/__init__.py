@@ -1,7 +1,7 @@
 from typing import overload, final
 
 from WinCopies.Collections.Core import IAbstractionWriteOnlyIndexable
-from WinCopies.Collections.Extensions.Core import ITuple, IEquatableTuple, ISortedTuple, IArray, SequenceAbstract
+from WinCopies.Collections.Extensions.Core import ITuple, IEquatableTuple, ISortedTuple, IArray, IList, SequenceAbstract
 from WinCopies.Collections.Extensions.Util import GetViewString
 from WinCopies.Typing import INullable
 from WinCopies.Typing.Delegate import EqualityComparison
@@ -41,12 +41,12 @@ class ReadOnlyCollection[T](ReadOnlyCollectionBase[T, ITuple[T]], IGenericConstr
     def __init__(self, items: ITuple[T]) -> None: super().__init__(items)
     
     @final
-    def SliceAt(self, key: slice, start: int = 0) -> ITuple[T]: return self._GetContainer().SliceAt(key, start)
+    def SliceAt(self, key: slice, start: int = 0) -> ITuple[T]: return self._GetContainer().SliceAt(key, start).AsReadOnly()
 class ReadOnlyEquatableCollection[T](ReadOnlyCollectionBase[T, IEquatableTuple[T]], IGenericConstraintImplementation[IEquatableTuple[T]]):
     def __init__(self, items: IEquatableTuple[T]) -> None: super().__init__(items)
     
     @final
-    def SliceAt(self, key: slice, start: int = 0) -> IEquatableTuple[T]: return self._GetContainer().SliceAt(key, start)
+    def SliceAt(self, key: slice, start: int = 0) -> IEquatableTuple[T]: return self._GetContainer().SliceAt(key, start).AsReadOnly()
 
 class SortedCollection[T: SupportsEqualityAndRichComparison](ReadOnlyCollectionBase[T, ISortedTuple[T]], ISortedTuple[T], IGenericConstraintImplementation[ISortedTuple[T]]):
     def __init__(self, items: ISortedTuple[T]) -> None: super().__init__(items)
@@ -57,9 +57,9 @@ class SortedCollection[T: SupportsEqualityAndRichComparison](ReadOnlyCollectionB
     def SliceAt(self, key: slice, start: int = 0) -> ITuple[T]: ...
     
     @final
-    def SliceAt(self, key: slice, start: int = 0) -> ITuple[T]: return self._GetContainer().SliceAt(key, start)
-class FixedSizeCollection[T](ReadOnlyCollectionBase[T, IArray[T]], IAbstractionWriteOnlyIndexable[T], IGenericConstraintImplementation[IArray[T]]):
-    def __init__(self, items: IArray[T]) -> None: super().__init__(items)
+    def SliceAt(self, key: slice, start: int = 0) -> ITuple[T]: return self._GetContainer().SliceAt(key, start).AsReadOnly()
+class FixedSizeCollection[T](ReadOnlyCollectionBase[T, IList[T]], IAbstractionWriteOnlyIndexable[T], IGenericConstraintImplementation[IList[T]]):
+    def __init__(self, items: IList[T]) -> None: super().__init__(items)
     
     @final
     def _Move(self, x: int, y: int) -> None: self._GetContainer().Move(x, y)
@@ -68,7 +68,7 @@ class FixedSizeCollection[T](ReadOnlyCollectionBase[T, IArray[T]], IAbstractionW
     def _TrySetAt(self, key: int, value: T, throwOnError: bool) -> bool|None: return self._TrySetItemAt(self._GetContainer(), key, value, throwOnError)
     
     @final
-    def SliceAt(self, key: slice, start: int = 0) -> IArray[T]: return self._GetContainer().SliceAt(key, start)
+    def SliceAt(self, key: slice, start: int = 0) -> IArray[T]: return self._GetContainer().SliceAt(key, start).AsFixedSize()
     
     @final
     def AsReadOnly(self) -> ITuple[T]: return self._GetContainer().AsReadOnly()

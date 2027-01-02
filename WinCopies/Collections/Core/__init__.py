@@ -518,7 +518,7 @@ class ITuple[T](IMutabilityInfo, IReadOnlyCountableIndexableList[T]):
             start: The position in this tuple from which key counts. The items are read from it to the last one, then from the first one. It is reduced modulo the count of this tuple, and is 0 if this tuple is empty.
 
         Returns:
-            The selected items.
+            The selected items, in a collection that cannot be changed if this one cannot, and whose count cannot be changed if that of this one cannot.
 
         Raises:
             ValueError: If the step of key is 0."""
