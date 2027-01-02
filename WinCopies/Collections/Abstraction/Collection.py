@@ -21,7 +21,7 @@ from WinCopies.Collections.Extensions.Collection import (IManagedCollection,
                                                          List as _List, SortedList as _SortedList)
 from WinCopies.Collections.Extensions.Core import (ITuple, IEquatableTuple, IHashableTuple,
                                                    IArray,
-                                                   IList, ISortedList, ISizedList, IListBuilder, ISortedListBuilder,
+                                                   IListBase, IList, ISortedList, ISizedList, IListBuilder, ISortedListBuilder,
                                                    ImmutableTuple, ImmutableEquatableTuple, ImmutableSortedTuple,
                                                    CreateImmutableTuple, CreateImmutableEquatableTuple,
                                                    CreateTupleBuilderStorage, CreateEquatableTupleBuilderStorage)
@@ -38,7 +38,7 @@ from WinCopies.Collections.Iteration import Select
 from WinCopies.Collections.Iteration.Enumeration import Contains
 from WinCopies.Collections.Range import GetItems, SetItems, RemoveItems
 from WinCopies.Collections.Loop import IterateFromAllItems
-from WinCopies.Collections.Util import (ThrowCapacityError, FindIndex, FindLastIndex, Move, GetSequenceIndex,
+from WinCopies.Collections.Util import (ThrowCapacityError, FindIndex, FindLastIndex, Move, GetSequenceIndex, GetSlice,
                                         CreateTuple as CreateImmutableSequence,
                                         TryBisect, TryBisectWithKey, TryInsert,
                                         ExtendAt)
@@ -88,19 +88,25 @@ class _BuilderSortedListSource[T](_BuilderListSource[T], _IOwnedSortedListSource
 
     def __init__(self, storage: BuilderStorage[T, object]) -> None: super().__init__(storage)
 
-def _GetSequenceSlice[T](items: _Sequence[T], key: slice) -> _Sequence[T]:
+def _GetSequenceSlice[T](items: _Sequence[T], key: slice, start: int) -> _Sequence[T]:
     """
     Gets the slice of the given items to pass to the tuple that a slice creates.
 
     Args:
         items: The sequence that the sliced tuple reads.
         key: The slice.
+        start: The position in items from which key counts.
 
     Returns:
+        - The slice that items give, as a sequence, if they are a collection of the framework.
         - A tuple of the slice, if the class of items is exactly list, so that the tuple that receives it is immutable.
         - Otherwise, the slice of items.
     """
-    result: _Sequence[T] = items[key]
+    def getSlice(items: ITuple[T]) -> _Sequence[T]: return items.SliceAt(key, start).AsSequence()
+
+    if isinstance(items, ITuple): return getSlice(items)
+
+    result: _Sequence[T] = GetSlice(items, key, start)
 
     return CreateImmutableSequence(result) if AreSameClass(type(items), list) else result
 
@@ -117,19 +123,25 @@ def _GetListSource[T](items: _MutableSequence[T]|Iterable[T]|None) -> MutableIte
     """
     return items if isinstance(items, _IOwnedListSource) else GetListSource(items)
 
-def _GetListSlice[T](items: _MutableSequence[T], key: slice) -> _MutableSequence[T]|_OwnedListSource[T]:
+def _GetListSlice[T](items: _MutableSequence[T], key: slice, start: int) -> _MutableSequence[T]|_OwnedListSource[T]:
     """
     Gets the slice of the given items to pass to the array or the list that a slice creates.
 
     Args:
         items: The sequence that the sliced collection reads.
         key: The slice.
+        start: The position in items from which key counts.
 
     Returns:
+        - The slice that items give, as a mutable sequence, if they are a list of the framework.
         - An owned list source that holds the slice, if the class of items is exactly list, whose slices are new lists.
         - Otherwise, the slice of items.
     """
-    result: _MutableSequence[T] = items[key]
+    def getSlice(items: IList[T]) -> _MutableSequence[T]: return items.SliceAt(key, start).AsMutableSequence()
+
+    if isinstance(items, IList): return getSlice(items)
+
+    result: _MutableSequence[T] = GetSlice(items, key, start)
 
     return _OwnedListSource(result) if AreSameClass(type(items), list) else result
 
@@ -231,7 +243,7 @@ class Tuple[T](PolymorphTuple[T], _Tuple[T], _IStringableTuple[T]):
     def __init__(self, items: _Sequence[T]|Iterable[T]) -> None: super().__init__(items)
     
     @final
-    def SliceAt(self, key: slice) -> ITuple[T]: return CreateTuple(_GetSequenceSlice(self._GetInnerContainer(), key))
+    def SliceAt(self, key: slice, start: int = 0) -> ITuple[T]: return CreateTuple(_GetSequenceSlice(self._GetInnerContainer(), key, start))
 class EquatableTuple[T: EquatableProtocol](PolymorphTuple[T], _EquatableTuple[T], ISequenceEquatableTuple[T], _IStringableTuple[T], IImmutableEquatableProjectionProvider[T]):
     def __init__(self, items: _Sequence[T]|Iterable[T], copyIfNotTuple: bool = False) -> None:
         super().__init__(items, copyIfNotTuple)
@@ -249,7 +261,7 @@ class EquatableTuple[T: EquatableProtocol](PolymorphTuple[T], _EquatableTuple[T]
     def _GetItems(self) -> _Sequence[T]: return self._GetInnerContainer()
     
     @final
-    def SliceAt(self, key: slice) -> IEquatableTuple[T]: return CreateEquatableTuple(_GetSequenceSlice(self._GetInnerContainer(), key))
+    def SliceAt(self, key: slice, start: int = 0) -> IEquatableTuple[T]: return CreateEquatableTuple(_GetSequenceSlice(self._GetInnerContainer(), key, start))
 
     # Kept strongly over a source that cannot change, as ToImmutable is. Otherwise, kept by this tuple if it is tracked, and
     # copied at each call if not.
@@ -282,7 +294,7 @@ class HashableTuple[T: HashableProtocol](TupleBase[T, ReadOnlyArray[T]], _Hashab
     def TryGetSourceMutability(self) -> None: return None
     
     @final
-    def SliceAt(self, key: slice) -> IHashableTuple[T]: return CreateHashableTuple(self._GetContainer()[key])
+    def SliceAt(self, key: slice, start: int = 0) -> IHashableTuple[T]: return CreateHashableTuple(GetSlice(self._GetContainer(), key, start))
 
     # The immutable tuples share the tuple that this one holds, which cannot change, and are kept as views would be.
     @final
@@ -380,7 +392,7 @@ class Array[T](ArrayBase[T, _MutableSequence[T]], _Array[T], _IStringableTuple[T
         self._SwapDefault(x, y)
     
     @final
-    def SliceAt(self, key: slice) -> IArray[T]: return CreateArray(_GetListSlice(self._GetContainer(), key))
+    def SliceAt(self, key: slice, start: int = 0) -> IArray[T]: return CreateArray(_GetListSlice(self._GetContainer(), key, start))
 class SizedArray[T](Array[T]):
     def __init__(self, length: int, defaultValue: T) -> None: super().__init__(_OwnedListSource([defaultValue] * length))
 
@@ -524,7 +536,7 @@ class ListBase[T](ListAbstract[T], ArrayBaseAbstract[T, _MutableSequence[T], ILi
         self._SwapDefault(x, y)
     
     @final
-    def SliceAt(self, key: slice) -> IList[T]: return CreateList(_GetListSlice(self._GetContainer(), key))
+    def SliceAt(self, key: slice, start: int = 0) -> IList[T]: return CreateList(_GetListSlice(self._GetContainer(), key, start))
 
     @final
     def __Insert[U](self, index: int, value: U, add: Converter[_MutableSequence[T], Method[U]], insert: Converter[_MutableSequence[T], IndexedValueAction[U]]) -> None:
@@ -845,7 +857,7 @@ class _ArrayCollection[T](Sequence[T], _ArrayCollectionBase[T], IReversedArrayVi
         self._GetItems()._SwapDefault(x, y)
     
     @final
-    def SliceAt(self, key: slice) -> IArray[T]: return _ArrayCollection(_CreateArray(self._GetItems().SliceAt(key).AsIterable(), lambda item: item.Copy()))
+    def SliceAt(self, key: slice, start: int = 0) -> IArray[T]: return _ArrayCollection(_CreateArray(self._GetItems().SliceAt(key, start).AsIterable(), lambda item: item.Copy()))
     
     @final
     def TryGetEnumerator(self) -> IEnumerator[T]: return self._GetEnumeratorMonitor().CreateEnumerator(self)
@@ -947,9 +959,16 @@ class SortedList[T: SupportsEqualityAndRichComparison](ListAbstractBase[T, ISort
         
         return False if items is None else _WriteRange(items, write, self._InvalidateViews)
     
+    @overload
+    def SliceAt(self, key: slice) -> ISortedList[T]: ...
+    @overload
+    def SliceAt(self, key: slice, start: int = 0) -> IListBase[T]: ...
+    
     @final
-    def SliceAt(self, key: slice) -> ISortedList[T]:
+    def SliceAt(self, key: slice, start: int = 0) -> IListBase[T]:
         def createSortedList() -> ISortedList[T]: return CreateSortedList(_OwnedSortedListSource(items))
+
+        if start != 0: return CreateList(_GetListSlice(self._GetContainer(), key, start))
 
         items: _MutableSequence[T] = self._GetContainer()[key]
         step: int|None = key.step

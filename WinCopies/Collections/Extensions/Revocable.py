@@ -347,7 +347,7 @@ class RevocableViewBase[T](RevocableViewAbstract[T, ITuple[T]], IGenericConstrai
     def __init__(self) -> None: super().__init__()
     
     @final
-    def SliceAt(self, key: slice) -> ITuple[T]: return self._GetSource().SliceAt(key) # TODO: The return type should reflect the type of the inner collection (IArray, IList, etc).
+    def SliceAt(self, key: slice, start: int = 0) -> ITuple[T]: return self._GetSource().SliceAt(key, start) # TODO: The return type should reflect the type of the inner collection (IArray, IList, etc).
 
     @final
     def AsReversed(self) -> ITuple[T]: return self._AsReversed()
@@ -360,7 +360,7 @@ class EquatableRevocableViewBase[T](RevocableViewAbstract[T, IEquatableTuple[T]]
     def __init__(self) -> None: super().__init__()
     
     @final
-    def SliceAt(self, key: slice) -> IEquatableTuple[T]: return self._GetSource().SliceAt(key) # TODO: The return type should reflect the type of the inner collection (IArray, IList, etc).
+    def SliceAt(self, key: slice, start: int = 0) -> IEquatableTuple[T]: return self._GetSource().SliceAt(key, start) # TODO: The return type should reflect the type of the inner collection (IArray, IList, etc).
 
     @final
     def AsReversed(self) -> IEquatableTuple[T]: return self._AsReversed()
@@ -373,8 +373,13 @@ class EquatableRevocableViewBase[T](RevocableViewAbstract[T, IEquatableTuple[T]]
 class SortedRevocableViewBase[T: SupportsEqualityAndRichComparison](RevocableViewAbstract[T, ISortedTuple[T]], ISortedTuple[T], IGenericConstraintImplementation[ISortedTuple[T]]):
     def __init__(self) -> None: super().__init__()
     
+    @overload
+    def SliceAt(self, key: slice) -> ISortedTuple[T]: ...
+    @overload
+    def SliceAt(self, key: slice, start: int = 0) -> ITuple[T]: ...
+    
     @final
-    def SliceAt(self, key: slice) -> ISortedTuple[T]: return self._GetSource().SliceAt(key) # TODO: The return type should reflect the type of the inner collection (IArray, IList, etc).
+    def SliceAt(self, key: slice, start: int = 0) -> ITuple[T]: return self._GetSource().SliceAt(key, start) # TODO: The return type should reflect the type of the inner collection (IArray, IList, etc).
 
     @final
     def AsReversed(self) -> ISortedTuple[T]: return self._AsReversed()

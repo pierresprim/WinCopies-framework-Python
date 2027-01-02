@@ -13,7 +13,7 @@ from WinCopies.Collections.Enumeration.Core import IEnumerator
 from WinCopies.Collections.Enumeration.Resumable import IResumableEnumerator
 from WinCopies.Collections.Extensions.Kernel import ICollectionSource, ITuple, ISequenceEquatableTuple, SequenceAbstract, GetTupleString
 from WinCopies.Collections.Extensions.Sorted import ISortedTupleCollectionBase
-from WinCopies.Collections.Util import CreateTuple, FindIndex, FindLastIndex, TryBisect, TryBisectWithKey
+from WinCopies.Collections.Util import GetSlice, CreateTuple, FindIndex, FindLastIndex, TryBisect, TryBisectWithKey
 
 from WinCopies.Typing import INullable, GetNullable, GetNullValue
 from WinCopies.Typing.Collection import ReadOnlyArray
@@ -141,7 +141,7 @@ class ImmutableTupleCollection[TItem, TCollection](ImmutableTupleBase[TItem, TCo
         ...
     
     @final
-    def _SliceAt(self, key: slice) -> TCollection: return self._CreateImmutableTuple(self._GetItems()[key])
+    def _SliceAt(self, key: slice, start: int) -> TCollection: return self._CreateImmutableTuple(GetSlice(self._GetItems(), key, start))
 
     @final
     def FindFirstIndex(self, item: TItem, predicate: EqualityComparison[TItem]|None = None) -> int: return self._FindFirstIndex(item, predicate)

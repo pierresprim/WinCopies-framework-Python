@@ -22,7 +22,7 @@ from WinCopies.Collections.Extensions.Sorted import IImmutableSortedTupleProvide
 from WinCopies.Collections.Generation import IRemovable
 from WinCopies.Collections.Registry import IActivatableMonitor, IActivationObject
 from WinCopies.Collections.Registry.Collection.Indexable import EnumeratorCreationOptions, IResumableEnumeratorMonitor
-from WinCopies.Collections.Util import GetSequenceIndex, CreateTuple
+from WinCopies.Collections.Util import GetSequenceIndex, GetSlice, CreateTuple
 from WinCopies.Enum import HasFlag
 from WinCopies.Typing.Collection import ReadOnlyArray
 from WinCopies.Typing.Comparison import EquatableProtocol, HashableProtocol
@@ -80,7 +80,7 @@ class ITuple[T](ITupleBase[T], _ITuple[T]):
     def __init__(self) -> None: super().__init__()
     
     @abstractmethod
-    def SliceAt(self, key: slice) -> ITuple[T]:
+    def SliceAt(self, key: slice, start: int = 0) -> ITuple[T]:
         ...
     
     @abstractmethod
@@ -99,7 +99,7 @@ class IEquatableTuple[T: EquatableProtocol](_IEquatableTuple[T], ITuple[T]):
     def __init__(self) -> None: super().__init__()
     
     @abstractmethod
-    def SliceAt(self, key: slice) -> IEquatableTuple[T]:
+    def SliceAt(self, key: slice, start: int = 0) -> IEquatableTuple[T]:
         ...
 
     @abstractmethod
@@ -131,7 +131,7 @@ class IHashableTuple[T: HashableProtocol](_IHashableTuple[T], IEquatableTuple[T]
     def __init__(self) -> None: super().__init__()
     
     @abstractmethod
-    def SliceAt(self, key: slice) -> IHashableTuple[T]:
+    def SliceAt(self, key: slice, start: int = 0) -> IHashableTuple[T]:
         ...
 
     @abstractmethod
@@ -149,7 +149,7 @@ class IArray[T](ITuple[T], _IArray[T]):
     def __init__(self) -> None: super().__init__()
     
     @abstractmethod
-    def SliceAt(self, key: slice) -> IArray[T]:
+    def SliceAt(self, key: slice, start: int = 0) -> IArray[T]:
         ...
     
     @abstractmethod
@@ -160,7 +160,7 @@ class IListBase[T](ITuple[T], _IListBase[T]):
     def __init__(self) -> None: super().__init__()
     
     @abstractmethod
-    def SliceAt(self, key: slice) -> IListBase[T]:
+    def SliceAt(self, key: slice, start: int = 0) -> IListBase[T]:
         ...
 
     @abstractmethod
@@ -170,7 +170,7 @@ class IList[T](IArray[T], IListBase[T], _IList[T]):
     def __init__(self) -> None: super().__init__()
     
     @abstractmethod
-    def SliceAt(self, key: slice) -> IList[T]:
+    def SliceAt(self, key: slice, start: int = 0) -> IList[T]:
         ...
     
     @abstractmethod
@@ -184,8 +184,13 @@ class IList[T](IArray[T], IListBase[T], _IList[T]):
 class ISortedTuple[T: SupportsEqualityAndRichComparison](ITuple[T], _ISortedTuple[T]):
     def __init__(self) -> None: super().__init__()
     
+    @overload
+    def SliceAt(self, key: slice) -> ISortedTuple[T]: ...
+    @overload
+    def SliceAt(self, key: slice, start: int = 0) -> ITuple[T]: ...
+    
     @abstractmethod
-    def SliceAt(self, key: slice) -> ISortedTuple[T]:
+    def SliceAt(self, key: slice, start: int = 0) -> ITuple[T]:
         ...
     
     @abstractmethod
@@ -216,8 +221,13 @@ class ISortedTuple[T: SupportsEqualityAndRichComparison](ITuple[T], _ISortedTupl
 class ISortedList[T: SupportsEqualityAndRichComparison](IListBase[T], ISortedTuple[T], _ISortedList[T]):
     def __init__(self) -> None: super().__init__()
     
+    @overload
+    def SliceAt(self, key: slice) -> ISortedList[T]: ...
+    @overload
+    def SliceAt(self, key: slice, start: int = 0) -> IListBase[T]: ...
+    
     @abstractmethod
-    def SliceAt(self, key: slice) -> ISortedList[T]:
+    def SliceAt(self, key: slice, start: int = 0) -> IListBase[T]:
         ...
     
     @abstractmethod
@@ -363,18 +373,21 @@ def _CreateImmutableSortedTuple[T: SupportsEqualityAndRichComparison](items: _Se
         - Otherwise, a new immutable sorted tuple of items.
     """
     return _ImmutableSortedTuple(items) if len(items) > 0 else GetEmptyImmutableSortedTuple()
-def _CreateImmutableSortedSlice[T: SupportsEqualityAndRichComparison](items: _Sequence[T], key: slice) -> ImmutableSortedTuple[T]:
+def _CreateImmutableSortedSlice[T: SupportsEqualityAndRichComparison](items: _Sequence[T], key: slice, start: int) -> ImmutableSortedTuple[T]|ImmutableTuple[T]:
     """
     Creates the slice of an immutable sorted tuple.
 
     Args:
         items: The items of the tuple, in ascending order.
         key: The slice.
+        start: The position in items from which key counts.
 
     Returns:
-        - An immutable sorted tuple of the items selected.
-        - Its reversed view, if the step of key is negative, since the items of an immutable sorted tuple stand in ascending order.
+        - A plain immutable tuple of the items selected, if start is not 0, since they can be out of order.
+        - Otherwise, an immutable sorted tuple of them, or its reversed view if the step of key is negative, since the items of an immutable sorted tuple stand in ascending order.
     """
+    if start != 0: return CreateImmutableTuple(GetSlice(items, key, start))
+
     items = items[key]
 
     return _CreateImmutableSortedTuple(items[::-1]).AsReversed() if key.step is not None and key.step < 0 else _CreateImmutableSortedTuple(items)
@@ -388,7 +401,7 @@ class _ImmutableTuple[T](_ImmutableTupleBase[T, "ImmutableTuple[T]"], ITuple[T])
 
     def GetCollectionMonitors(self) -> ICollectionMonitors: return _GetCollectionMonitors()
 
-    def SliceAt(self, key: slice) -> ImmutableTuple[T]: return self._SliceAt(key)
+    def SliceAt(self, key: slice, start: int = 0) -> ImmutableTuple[T]: return self._SliceAt(key, start)
 
     def AsReversed(self) -> ImmutableTuple[T]: return self._AsReversed()
 
@@ -406,7 +419,7 @@ class _ImmutableEquatableTuple[T: EquatableProtocol](_ImmutableEquatableTupleBas
 
     def GetCollectionMonitors(self) -> ICollectionMonitors: return _GetCollectionMonitors()
 
-    def SliceAt(self, key: slice) -> ImmutableEquatableTuple[T]: return self._SliceAt(key)
+    def SliceAt(self, key: slice, start: int = 0) -> ImmutableEquatableTuple[T]: return self._SliceAt(key, start)
 
     def AsReversed(self) -> ImmutableEquatableTuple[T]: return self._AsReversed()
 
@@ -426,7 +439,12 @@ class _ImmutableSortedTuple[T: SupportsEqualityAndRichComparison](_ImmutableSort
 
     def GetCollectionMonitors(self) -> ICollectionMonitors: return _GetCollectionMonitors()
 
-    def SliceAt(self, key: slice) -> ImmutableSortedTuple[T]: return _CreateImmutableSortedSlice(self._GetItems(), key)
+    @overload
+    def SliceAt(self, key: slice) -> ImmutableSortedTuple[T]: ...
+    @overload
+    def SliceAt(self, key: slice, start: int = 0) -> ImmutableSortedTuple[T]|ImmutableTuple[T]: ...
+    
+    def SliceAt(self, key: slice, start: int = 0) -> ImmutableSortedTuple[T]|ImmutableTuple[T]: return _CreateImmutableSortedSlice(self._GetItems(), key, start)
 
     def AsReversed(self) -> ImmutableSortedTuple[T]: return self._AsReversed()
 
@@ -452,7 +470,7 @@ class _BuiltTuple[T](ImmutableTupleCollection[T, "ImmutableTuple[T]"], ITuple[T]
 
     def GetCollectionMonitors(self) -> ICollectionMonitors: return _GetCollectionMonitors()
 
-    def SliceAt(self, key: slice) -> ImmutableTuple[T]: return self._SliceAt(key)
+    def SliceAt(self, key: slice, start: int = 0) -> ImmutableTuple[T]: return self._SliceAt(key, start)
 
     def AsReversed(self) -> ImmutableTuple[T]: return self._AsReversed()
 
@@ -476,7 +494,7 @@ class _BuiltEquatableTuple[T: EquatableProtocol](ImmutableEquatableTupleCollecti
 
     def GetCollectionMonitors(self) -> ICollectionMonitors: return _GetCollectionMonitors()
 
-    def SliceAt(self, key: slice) -> ImmutableEquatableTuple[T]: return self._SliceAt(key)
+    def SliceAt(self, key: slice, start: int = 0) -> ImmutableEquatableTuple[T]: return self._SliceAt(key, start)
 
     def AsReversed(self) -> ImmutableEquatableTuple[T]: return self._AsReversed()
 
@@ -502,7 +520,12 @@ class _BuiltSortedTuple[T: SupportsEqualityAndRichComparison](ImmutableSortedTup
 
     def GetCollectionMonitors(self) -> ICollectionMonitors: return _GetCollectionMonitors()
 
-    def SliceAt(self, key: slice) -> ImmutableSortedTuple[T]: return _CreateImmutableSortedSlice(self._GetItems(), key)
+    @overload
+    def SliceAt(self, key: slice) -> ImmutableSortedTuple[T]: ...
+    @overload
+    def SliceAt(self, key: slice, start: int = 0) -> ImmutableSortedTuple[T]|ImmutableTuple[T]: ...
+    
+    def SliceAt(self, key: slice, start: int = 0) -> ImmutableSortedTuple[T]|ImmutableTuple[T]: return _CreateImmutableSortedSlice(self._GetItems(), key, start)
 
     def AsReversed(self) -> ImmutableSortedTuple[T]: return self._AsReversed()
 
@@ -519,7 +542,7 @@ class _ReversedImmutableTuple[T](ReversedImmutableTuple[T, "ImmutableTuple[T]"],
 
     def GetCollectionMonitors(self) -> ICollectionMonitors: return _GetCollectionMonitors()
 
-    def SliceAt(self, key: slice) -> ImmutableTuple[T]: return self._GetContainer().SliceAt(self.ReverseKey(key))
+    def SliceAt(self, key: slice, start: int = 0) -> ImmutableTuple[T]: return self._GetContainer().SliceAt(self.ReverseKey(key), -start)
 
     def AsReversed(self) -> ImmutableTuple[T]: return self._GetContainer()
 
@@ -533,7 +556,7 @@ class _ReversedImmutableEquatableTuple[T: EquatableProtocol](ReversedImmutableEq
 
     def GetCollectionMonitors(self) -> ICollectionMonitors: return _GetCollectionMonitors()
 
-    def SliceAt(self, key: slice) -> ImmutableEquatableTuple[T]: return self._GetContainer().SliceAt(self.ReverseKey(key))
+    def SliceAt(self, key: slice, start: int = 0) -> ImmutableEquatableTuple[T]: return self._GetContainer().SliceAt(self.ReverseKey(key), -start)
 
     def AsReversed(self) -> ImmutableEquatableTuple[T]: return self._GetContainer()
 
@@ -552,7 +575,12 @@ class _ReversedImmutableSortedTuple[T: SupportsEqualityAndRichComparison](Revers
 
     def GetCollectionMonitors(self) -> ICollectionMonitors: return _GetCollectionMonitors()
 
-    def SliceAt(self, key: slice) -> ImmutableSortedTuple[T]: return self._GetContainer().SliceAt(self.ReverseKey(key))
+    @overload
+    def SliceAt(self, key: slice) -> ImmutableSortedTuple[T]: ...
+    @overload
+    def SliceAt(self, key: slice, start: int = 0) -> ImmutableSortedTuple[T]|ImmutableTuple[T]: ...
+    
+    def SliceAt(self, key: slice, start: int = 0) -> ImmutableSortedTuple[T]|ImmutableTuple[T]: return self._GetContainer().SliceAt(self.ReverseKey(key), -start)
 
     def AsReversed(self) -> ImmutableSortedTuple[T]: return self._GetContainer()
 

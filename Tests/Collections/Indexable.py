@@ -1988,7 +1988,7 @@ class TestTheseBenchesCanFail(unittest.TestCase):
         """D-150, as at ca6b78c8: the slice of an ImmutableTuple took the reversed form of its parent for
         its own."""
 
-        def sliceAt(self: Any, key: slice) -> Any:
+        def sliceAt(self: Any, key: slice, start: int = 0) -> Any:
             result: Any = _ImmutableTuple(self.AsSequence()[key])
 
             setattr(result, "_ImmutableTupleBase__reversed", ValueFunction[Any](self.AsReversed()))
@@ -2042,7 +2042,7 @@ class TestTheseBenchesCanFail(unittest.TestCase):
         """An immutable sorted tuple reads its items in ascending order, so that a descending selection must be
         the reversed form of one, and not a tuple of its own."""
 
-        def sliceAt(self: Any, key: slice) -> Any: return _ImmutableSortedTuple(self.AsSequence()[key])
+        def sliceAt(self: Any, key: slice, start: int = 0) -> Any: return _ImmutableSortedTuple(self.AsSequence()[key])
 
         self.__assertFalls(TestAnImmutableTupleReadsLikeAPythonTuple, ("test_a_search_answers_the_index_that_GetAt_reads", "test_a_sorted_tuple_bisects_in_its_own_order"),
                            mock.patch.object(_ImmutableSortedTuple, "SliceAt", sliceAt))
@@ -2237,7 +2237,7 @@ class TestTheseBenchesCanFail(unittest.TestCase):
         """Rebuilds a slice handed over as owned whatever the sequence sliced, so that the collection that holds the
         slice of a window is tracked and keeps a copy that a write of the storage outdates."""
 
-        def ownEverySlice(items: MutableSequence[int], key: slice) -> Any: return AbstractionCollection._OwnedListSource[int](items[key]) # pyright: ignore[reportPrivateUsage]
+        def ownEverySlice(items: MutableSequence[int], key: slice, start: int) -> Any: return AbstractionCollection._OwnedListSource[int](items[key]) # pyright: ignore[reportPrivateUsage]
 
         self.__assertFalls(TestToImmutableCopiesWhatTheCollectionReads, ("test_the_slice_of_a_sequence_that_may_share_its_items_is_never_outdated",), mock.patch.object(AbstractionCollection, "_GetListSlice", ownEverySlice))
     def test_the_python_list_bench_falls_when_an_untracked_collection_keeps_its_copy(self) -> None:

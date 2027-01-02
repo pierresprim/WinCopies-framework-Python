@@ -379,12 +379,14 @@ class TestThePythonPathWritesWhereItReads(unittest.TestCase):
                         self.assertIsNone(divergence, f"{size} items, start {start}, {label}: {divergence}")
 
 class TestThePythonPathGridCanFail(unittest.TestCase):
-    """The third grid is run against a circular list that converts the index twice again, through
-    _GetIndexOrKey, which rebuilds D-78: green on the intact tree, red on the rebuilt one."""
+    """The third grid is run against a circular list that converts the index of an item twice again,
+    which rebuilds D-78: green on the intact tree, red on the rebuilt one."""
 
     def test_it_falls_when_the_index_is_converted_twice(self) -> None:
-        def assignTwice(self: Any, index: Any, value: Any) -> None: SetItems(self, self._GetIndexOrKey(index), value)
-        def deleteTwice(self: Any, index: Any) -> None: RemoveItems(self, self._GetIndexOrKey(index))
+        def convert(items: Any, index: Any) -> Any: return items.GetCircularIndex(index) if isinstance(index, int) else index
+
+        def assignTwice(self: Any, index: Any, value: Any) -> None: SetItems(self, convert(self, index), value)
+        def deleteTwice(self: Any, index: Any) -> None: RemoveItems(self, convert(self, index))
 
         bench: unittest.TestCase = TestThePythonPathWritesWhereItReads("test_every_assignment_and_deletion_matches_python")
 

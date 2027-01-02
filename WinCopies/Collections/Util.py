@@ -180,6 +180,55 @@ def GetSequenceInsertionIndex(index: SupportsIndex, length: int) -> int:
 def ReverseRangeStartIndex(index: int, count: int, totalLength: int) -> int:
     return GetIndex(ReverseIndex(index, totalLength), totalLength, -(count - 1))[0]
 
+@overload
+def GetSlice[T](items: MutableSequence[T], key: slice, start: int) -> MutableSequence[T]: ...
+@overload
+def GetSlice[T](items: Sequence[T], key: slice, start: int) -> Sequence[T]: ...
+
+def GetSlice[T](items: Sequence[T], key: slice, start: int) -> Sequence[T]:
+    """
+    Gets the items that the given slice selects in a sequence read from a position to its end, then from its beginning.
+
+    Args:
+        items: The sequence to read.
+        key: The slice that selects the items, counted from start.
+        start: The position in items from which key counts, reduced modulo the length of items.
+
+    Returns:
+        - The slice that items give, if the selection does not go past their end, or start is 0.
+        - Otherwise, a new list of the selected items if items are a mutable sequence, or a tuple of them if not.
+
+    Raises:
+        ValueError: If the step of key is 0.
+    """
+    def getItems(indices: range) -> Sequence[T]:
+        """Gets the slice of items for indices counted from start, which must not go past the end of items."""
+
+        offset: int = start if indices[0] < end else -end
+        stop: int = indices[-1] + offset + indices.step
+
+        # A negative stop would count from the end, where None goes down to the first item.
+        return items[indices[0] + offset:None if stop < 0 else stop:indices.step]
+
+    length: int = len(items)
+
+    if length == 0 or (start := start % length) == 0: return items[key]
+
+    indices: range = range(*key.indices(length))
+
+    if len(indices) == 0: return items[0:0]
+
+    # The first index that is read from the beginning of items.
+    end: int = length - start
+    count: int = len(range(indices.start, end if indices.step > 0 else end - 1, indices.step))
+    x, y = indices[:count], indices[count:]
+
+    if len(x) == 0 or len(y) == 0: return getItems(indices)
+
+    first, second = getItems(x), getItems(y)
+
+    return [*first, *second] if isinstance(items, MutableSequence) else (*first, *second)
+
 def TryGetAt[TValue, TDefault](l: Sequence[TValue], index: int, default: TDefault|None = None) -> TValue|TDefault|None:
     return l[index] if ValidateIndex(index, len(l)) else default
 def TryGetValue[T](l: Sequence[T], index: int) -> INullable[T]:

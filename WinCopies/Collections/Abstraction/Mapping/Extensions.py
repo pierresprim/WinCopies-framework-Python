@@ -148,7 +148,7 @@ class _OrderedSetList[T: HashableProtocol](Abstract, MutableList[T], IDefaultWri
     
     def Clear(self) -> None: self.__items.Clear()
     
-    def SliceAt(self, key: slice) -> IList[T]: return self.__list.SliceAt(key)
+    def SliceAt(self, key: slice, start: int = 0) -> IList[T]: return self.__list.SliceAt(key, start)
     
     def ToString(self) -> str: return self.__items.ToString()
 
@@ -256,7 +256,7 @@ class _ReadOnlyOrderedSetReversedTuple[T: HashableProtocol](_ReadOnlyOrderedSetT
     def TryGetEnumerator(self) -> IEnumerator[T]: return self.GetCollectionMonitors().GetEnumeratorMonitor().CreateEnumerator(self._GetContainer(), EnumeratorCreationOptions.Reversed)
     def TryGetResumableEnumerator(self) -> IResumableEnumerator[T]: return self.GetCollectionMonitors().GetEnumeratorMonitor().CreateResumableEnumerator(self._GetContainer(), EnumeratorCreationOptions.Reversed)
     
-    def SliceAt(self, key: slice) -> IEquatableTuple[T]: return _ReadOnlyOrderedSetTuple(self._GetContainer().SliceAt(self.ReverseKey(key)))
+    def SliceAt(self, key: slice, start: int = 0) -> IEquatableTuple[T]: return _ReadOnlyOrderedSetTuple(self._GetContainer().SliceAt(self.ReverseKey(key), -start))
     
     def AsReversed(self) -> IEquatableTuple[T]: return self._GetContainer()
 @final
@@ -297,7 +297,7 @@ class _ReadOnlyOrderedSetTuple[T: HashableProtocol](_ReadOnlyOrderedSetTupleBase
     def TryGetEnumerator(self) -> IEnumerator[T]|None: return self._GetContainer().TryGetEnumerator()
     def TryGetResumableEnumerator(self) -> IResumableEnumerator[T]|None: return self._GetContainer().TryGetResumableEnumerator()
     
-    def SliceAt(self, key: slice) -> IEquatableTuple[T]: return _ReadOnlyOrderedSetTuple(self._GetContainer().SliceAt(key))
+    def SliceAt(self, key: slice, start: int = 0) -> IEquatableTuple[T]: return _ReadOnlyOrderedSetTuple(self._GetContainer().SliceAt(key, start))
     
     def AsReversed(self) -> IEquatableTuple[T]: return self.__reversed.GetValue()
 @final

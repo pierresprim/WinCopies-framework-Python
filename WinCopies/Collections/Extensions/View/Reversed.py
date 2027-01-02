@@ -41,12 +41,12 @@ class _ReversedAbstract[TItem, TCollectionIn, TCollectionOut](SequenceBase[TItem
     def _GetContainer(self) -> TCollectionIn: return self.__items
     
     @abstractmethod
-    def _SliceAt(self, key: slice) -> TCollectionOut:
+    def _SliceAt(self, key: slice, start: int) -> TCollectionOut:
         ...
 
     @final
-    def _ToSlicedAt(self, key: slice) -> TCollectionOut:
-        return self._SliceAt(self.ReverseKey(key))
+    def _ToSlicedAt(self, key: slice, start: int) -> TCollectionOut:
+        return self._SliceAt(self.ReverseKey(key), -start)
 
     @final
     def _GetInnerTuple(self) -> ITuple[TItem]: return self._GetInnerContainer()
@@ -71,11 +71,8 @@ class _ReversedBase[TItem, TCollectionIn, TCollectionOut](_ReversedAbstract[TIte
     @final
     def TryGetResumableEnumerator(self) -> IResumableEnumerator[TItem]: return GetResumableEnumerator(self._GetInnerContainer(), self._GetEnumeratorMonitor(), EnumeratorCreationOptions.Reversed)
 
-class _Reversed[TItem, TCollection](_ReversedBase[TItem, TCollection, TCollection]):
-    def __init__(self, items: TCollection) -> None: super().__init__(items)
-
-class _ReversedTupleAbstract[TItem, TCollection](_Reversed[TItem, TCollection], IReadOnlyCursorProvider[TItem]):
-    def __init__(self, items: TCollection) -> None:
+class _ReversedTupleAbstract[TItem, TCollectionIn, TCollectionOut](_ReversedBase[TItem, TCollectionIn, TCollectionOut], IReadOnlyCursorProvider[TItem]):
+    def __init__(self, items: TCollectionIn) -> None:
         def update(func: IFunction[IReadOnlyLinkedCursorProvider[TItem]]) -> None: self.__cursorProvider = func
         
         super().__init__(items)
@@ -85,7 +82,7 @@ class _ReversedTupleAbstract[TItem, TCollection](_Reversed[TItem, TCollection], 
     @final
     def _GetCursorProvider(self) -> IFunction[IReadOnlyLinkedCursorProvider[TItem]]: return self.__cursorProvider
 @final
-class _ReversedTuple[T](_ReversedTupleAbstract[T, ITuple[T]], SequenceAbstract[T], IGenericConstraintImplementation[ITuple[T]]):
+class _ReversedTuple[T](_ReversedTupleAbstract[T, ITuple[T], ITuple[T]], SequenceAbstract[T], IGenericConstraintImplementation[ITuple[T]]):
     def __init__(self, items: ITuple[T]) -> None:
         super().__init__(items)
 
@@ -93,8 +90,8 @@ class _ReversedTuple[T](_ReversedTupleAbstract[T, ITuple[T]], SequenceAbstract[T
     
     def GetMutability(self) -> Mutability: return Mutability.ReadOnly
     
-    def _SliceAt(self, key: slice) -> ITuple[T]: return self._GetContainer().SliceAt(key)
-    def SliceAt(self, key: slice) -> ITuple[T]: return self._ToSlicedAt(key)
+    def _SliceAt(self, key: slice, start: int) -> ITuple[T]: return self._GetContainer().SliceAt(key, start)
+    def SliceAt(self, key: slice, start: int = 0) -> ITuple[T]: return self._ToSlicedAt(key, start)
 
     def AsReversed(self) -> ITuple[T]: return self._GetContainer()
 
@@ -112,7 +109,7 @@ class _ReversedTupleUpdater[T](ValueFunctionUpdater[ITuple[T]]):
     def _GetValue(self) -> ITuple[T]: return _ReversedTuple(self.__array)
 
 @final
-class _ReversedSortedTuple[T: SupportsEqualityAndRichComparison](_ReversedTupleAbstract[T, ISortedTuple[T]], SequenceAbstract[T], ISortedTuple[T], IReversedSortedTuple[T], IGenericConstraintImplementation[ISortedTuple[T]]):
+class _ReversedSortedTuple[T: SupportsEqualityAndRichComparison](_ReversedTupleAbstract[T, ISortedTuple[T], ITuple[T]], SequenceAbstract[T], ISortedTuple[T], IReversedSortedTuple[T], IGenericConstraintImplementation[ISortedTuple[T]]):
     def __init__(self, items: ISortedTuple[T]) -> None:
         super().__init__(items)
 
@@ -125,8 +122,14 @@ class _ReversedSortedTuple[T: SupportsEqualityAndRichComparison](_ReversedTupleA
     
     def GetMutability(self) -> Mutability: return Mutability.ReadOnly
     
-    def _SliceAt(self, key: slice) -> ISortedTuple[T]: return self._GetContainer().SliceAt(key)
-    def SliceAt(self, key: slice) -> ISortedTuple[T]: return self._ToSlicedAt(key)
+    def _SliceAt(self, key: slice, start: int) -> ITuple[T]: return self._GetContainer().SliceAt(key, start)
+    
+    @overload
+    def SliceAt(self, key: slice) -> ISortedTuple[T]: ...
+    @overload
+    def SliceAt(self, key: slice, start: int = 0) -> ITuple[T]: ...
+    
+    def SliceAt(self, key: slice, start: int = 0) -> ITuple[T]: return self._ToSlicedAt(key, start)
 
     def AsReversed(self) -> ISortedTuple[T]: return self._GetContainer()
 
@@ -142,7 +145,7 @@ class _ReversedSortedTupleUpdater[T: SupportsEqualityAndRichComparison](ValueFun
     def _GetValue(self) -> ISortedTuple[T]: return _ReversedSortedTuple(self.__array)
 
 @final
-class _ReversedEquatableTuple[T: EquatableProtocol](_ReversedTupleAbstract[T, IEquatableTuple[T]], SequenceAbstract[T], IEquatableTuple[T], INotHashableValue, IGenericConstraintImplementation[IEquatableTuple[T]]):
+class _ReversedEquatableTuple[T: EquatableProtocol](_ReversedTupleAbstract[T, IEquatableTuple[T], IEquatableTuple[T]], SequenceAbstract[T], IEquatableTuple[T], INotHashableValue, IGenericConstraintImplementation[IEquatableTuple[T]]):
     def __init__(self, items: IEquatableTuple[T]) -> None:
         super().__init__(items)
 
@@ -153,8 +156,8 @@ class _ReversedEquatableTuple[T: EquatableProtocol](_ReversedTupleAbstract[T, IE
 
     def GetMutability(self) -> Mutability: return Mutability.ReadOnly
     
-    def _SliceAt(self, key: slice) -> IEquatableTuple[T]: return self._GetContainer().SliceAt(key)
-    def SliceAt(self, key: slice) -> IEquatableTuple[T]: return self._ToSlicedAt(key)
+    def _SliceAt(self, key: slice, start: int) -> IEquatableTuple[T]: return self._GetContainer().SliceAt(key, start)
+    def SliceAt(self, key: slice, start: int = 0) -> IEquatableTuple[T]: return self._ToSlicedAt(key, start)
     
     def Equals(self, item: object) -> bool: return AreTuplesEqual(self, item)
 
@@ -163,14 +166,14 @@ class _ReversedEquatableTuple[T: EquatableProtocol](_ReversedTupleAbstract[T, IE
     def AsImmutable(self) -> IEquatableTuple[T]: return self.__func()
     def AsReadOnly(self) -> IEquatableTuple[T]: return self
 @final
-class _ReversedHashableTuple[T: HashableProtocol](_ReversedTupleAbstract[T, IHashableTuple[T]], SequenceAbstract[T], IHashableTuple[T], IGenericConstraintImplementation[IHashableTuple[T]]):
+class _ReversedHashableTuple[T: HashableProtocol](_ReversedTupleAbstract[T, IHashableTuple[T], IHashableTuple[T]], SequenceAbstract[T], IHashableTuple[T], IGenericConstraintImplementation[IHashableTuple[T]]):
     def __init__(self, items: IHashableTuple[T]) -> None: super().__init__(items)
 
     def ToImmutable(self) -> ImmutableTuple[T]: return self._GetContainer().ToImmutable().AsReversed()
     def ToImmutableEquatable(self) -> ImmutableEquatableTuple[T]: return self._GetContainer().ToImmutableEquatable().AsReversed()
     
-    def _SliceAt(self, key: slice) -> IHashableTuple[T]: return self._GetContainer().SliceAt(key)
-    def SliceAt(self, key: slice) -> IHashableTuple[T]: return self._ToSlicedAt(key)
+    def _SliceAt(self, key: slice, start: int) -> IHashableTuple[T]: return self._GetContainer().SliceAt(key, start)
+    def SliceAt(self, key: slice, start: int = 0) -> IHashableTuple[T]: return self._ToSlicedAt(key, start)
     
     def Equals(self, item: object) -> bool: return AreTuplesEqual(self, item)
     def Hash(self) -> int: return GetTupleHash(self)
@@ -269,8 +272,8 @@ class ReversedArray[T](ReversedArrayCollection[T, IArray[T]], SequenceAbstract[T
     
     def AsReversed(self) -> IArray[T]: return self._GetSpecializedContainer()
     
-    def _SliceAt(self, key: slice) -> IArray[T]: return self._GetSpecializedContainer().SliceAt(key)
-    def SliceAt(self, key: slice) -> IArray[T]: return self._AsSpecialized(self._ToSlicedAt(key))
+    def _SliceAt(self, key: slice, start: int) -> IArray[T]: return self._GetSpecializedContainer().SliceAt(key, start)
+    def SliceAt(self, key: slice, start: int = 0) -> IArray[T]: return self._AsSpecialized(self._ToSlicedAt(key, start))
 
 class _IIndexableCollectionAbstract[T](IIndexableCollectionBase):
     def __init__(self) -> None: super().__init__()
@@ -287,11 +290,11 @@ class _IReversedCollectionAbstract[T](_IIndexableCollectionAbstract[T], ICollect
     @final
     def Clear(self) -> None: self._GetContainerAsList().Clear()
 
-class ReversedCollectionAbstract[TItem, TList, TMonitor](ReversedArrayAbstract[TItem, TList, TList, TMonitor], _IReversedCollectionAbstract[TItem]):
+class ReversedCollectionAbstract[TItem, TList, TMonitor](ReversedArrayAbstract[TItem, TList, IListBase[TItem], TMonitor], _IReversedCollectionAbstract[TItem]):
     def __init__(self, items: TList) -> None: super().__init__(items)
     
     @abstractmethod
-    def SliceAt(self, key: slice) -> IListBase[TItem]:
+    def SliceAt(self, key: slice, start: int = 0) -> IListBase[TItem]:
         ...
 
     def AsReversed(self) -> IListBase[TItem]: return self._GetContainerAsList()
@@ -303,7 +306,7 @@ class ReversedCollectionBase[TItem, TListIn, TListOut](ReversedArrayList[TItem, 
         ...
     
     @abstractmethod
-    def SliceAt(self, key: slice) -> IList[TItem]:
+    def SliceAt(self, key: slice, start: int = 0) -> IList[TItem]:
         ...
 
     def AsReversed(self) -> IList[TItem]: return self._GetContainerAsList()
@@ -395,7 +398,7 @@ class ReversedListBase[TItem, TList](ReversedListAbstract[TItem, TList, TList]):
     def __init__(self, items: TList) -> None: super().__init__(items)
     
     @final
-    def SliceAt(self, key: slice) -> IList[TItem]: return self._GetInnerContainerAsList(self._ToSlicedAt(key))
+    def SliceAt(self, key: slice, start: int = 0) -> IList[TItem]: return self._GetInnerContainerAsList(self._ToSlicedAt(key, start))
 
 class ReversedSortedListAbstract[TItem: SupportsEqualityAndRichComparison, TList](ReversedCollectionAbstract[TItem, TList, ISortedCollectionViewMonitor[TItem]], Sequence[TItem], IReadOnlySortedListViewProvider[TItem]):
     def __init__(self, items: TList) -> None:
@@ -407,9 +410,6 @@ class ReversedSortedListAbstract[TItem: SupportsEqualityAndRichComparison, TList
     
     @abstractmethod
     def _GetInnerContainerAsList(self, container: TList) -> ISortedList[TItem]:
-        ...
-    @abstractmethod
-    def _GetSpecializedContainerAsList(self, container: TList) -> ISortedList[TItem]:
         ...
 
     @final
@@ -433,8 +433,13 @@ class ReversedSortedListAbstract[TItem: SupportsEqualityAndRichComparison, TList
     @final
     def _RemoveRange(self, index: int, count: int) -> None: self._GetContainerAsList().RemoveRange(self.ReverseRangeStartIndex(index, count), count)
     
+    @overload
+    def SliceAt(self, key: slice) -> ISortedList[TItem]: ...
+    @overload
+    def SliceAt(self, key: slice, start: int = 0) -> IListBase[TItem]: ...
+    
     @final
-    def SliceAt(self, key: slice) -> ISortedList[TItem]: return self._GetSpecializedContainerAsList(self._ToSlicedAt(key))
+    def SliceAt(self, key: slice, start: int = 0) -> IListBase[TItem]: return self._ToSlicedAt(key, start)
 
     @final
     def AsReversed(self) -> ISortedList[TItem]: return self._GetContainerAsList()
@@ -454,7 +459,7 @@ class ReversedList[T](ReversedListBase[T, IList[T]], MutableSequenceAbstract[T],
     def _GetSpecializedContainerAsList(self, container: IList[T]) -> IList[T]:
         return container
     
-    def _SliceAt(self, key: slice) -> IList[T]: return self._GetContainerAsList().SliceAt(key)
+    def _SliceAt(self, key: slice, start: int) -> IList[T]: return self._GetContainerAsList().SliceAt(key, start)
 
 class ReversedSortedList[T: SupportsEqualityAndRichComparison](ReversedSortedListAbstract[T, ISortedList[T]], SequenceAbstract[T], IReversedSortedTuple[T], IReadOnlyCursorProvider[T], IGenericSpecializedConstraintImplementation[ITuple[T], ISortedList[T]]):
     def __init__(self, items: ISortedList[T]) -> None:
@@ -472,10 +477,8 @@ class ReversedSortedList[T: SupportsEqualityAndRichComparison](ReversedSortedLis
     
     def _GetInnerContainerAsList(self, container: ISortedList[T]) -> ISortedList[T]:
         return container
-    def _GetSpecializedContainerAsList(self, container: ISortedList[T]) -> ISortedList[T]:
-        return container
     
-    def _SliceAt(self, key: slice) -> ISortedList[T]: return self._GetContainerAsList().SliceAt(key)
+    def _SliceAt(self, key: slice, start: int) -> IListBase[T]: return self._GetContainerAsList().SliceAt(key, start)
 
 class IReversedTupleViewProvider[T](_IReversedTupleViewProvider[T]):
     def __init__(self) -> None: super().__init__()

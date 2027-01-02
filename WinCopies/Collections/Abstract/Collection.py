@@ -420,7 +420,7 @@ class Tuple[TIn, TOut](TupleCollectionBase[TOut], TupleBase[TIn, TOut, ITuple[TI
     def AsReadOnly(self) -> ITuple[TOut]: return self
     
     @final
-    def SliceAt(self, key: slice) -> ITuple[TOut]: return self._Clone(self._GetContainer().SliceAt(key))
+    def SliceAt(self, key: slice, start: int = 0) -> ITuple[TOut]: return self._Clone(self._GetContainer().SliceAt(key, start))
 
     # The copy is kept only if this tuple is tracked. Otherwise, what it reads can be written outside the framework, as a
     # Python sequence that an abstractor encapsulates, and a kept copy could then be outdated.
@@ -463,7 +463,7 @@ class EquatableTuple[TIn: EquatableProtocol, TOut: EquatableProtocol](EquatableT
     def Equals(self, item: object) -> bool: return AreTuplesEqual(self, item)
     
     @final
-    def SliceAt(self, key: slice) -> IEquatableTuple[TOut]: return self._Clone(self._GetContainer().SliceAt(key))
+    def SliceAt(self, key: slice, start: int = 0) -> IEquatableTuple[TOut]: return self._Clone(self._GetContainer().SliceAt(key, start))
 
     @final
     def AsImmutable(self) -> IEquatableTuple[TOut]: return GetImmutableView(self, self._GetCollectionViewMonitor())
@@ -508,7 +508,7 @@ class HashableTuple[TIn: HashableProtocol, TOut: HashableProtocol](HashableTuple
     def Hash(self) -> int: return GetTupleHash(self)
     
     @final
-    def SliceAt(self, key: slice) -> IHashableTuple[TOut]: return self._Clone(self._GetContainer().SliceAt(key))
+    def SliceAt(self, key: slice, start: int = 0) -> IHashableTuple[TOut]: return self._Clone(self._GetContainer().SliceAt(key, start))
     
     @final
     def ToImmutable(self) -> ImmutableTuple[TOut]: return self._GetImmutableProjection().GetImmutable(self)
@@ -603,7 +603,7 @@ class Array[TIn, TOut](ArrayBase[TIn, TOut, IArray[TIn]], ArrayList[TOut], _IRea
     def TryGetSourceMutability(self) -> Mutability: return self.__items.GetSourceMutability()
     
     @final
-    def SliceAt(self, key: slice) -> IArray[TOut]: return self._Clone(self._GetContainer().SliceAt(key))
+    def SliceAt(self, key: slice, start: int = 0) -> IArray[TOut]: return self._Clone(self._GetContainer().SliceAt(key, start))
 
 class List[TIn, TOut](ArrayAbstract[TIn, TOut, IList[TIn]], CollectionBase[TOut], MutableSequence[TOut], _ICursorProvider[TIn, TOut], IReversedListViewProvider[TOut], IGenericSpecializedConstraintImplementation[ITuple[TIn], IList[TIn]]):
     def __init__(self, items: IList[TIn]|MutableSequence[TIn]|Iterable[TIn]) -> None:
@@ -657,7 +657,7 @@ class List[TIn, TOut](ArrayAbstract[TIn, TOut, IList[TIn]], CollectionBase[TOut]
     def TryGetSourceMutability(self) -> Mutability: return self.__items.GetSourceMutability()
     
     @final
-    def SliceAt(self, key: slice) -> IList[TOut]: return self._Clone(self._GetContainer().SliceAt(key))
+    def SliceAt(self, key: slice, start: int = 0) -> IList[TOut]: return self._Clone(self._GetContainer().SliceAt(key, start))
     
     @final
     def _TryInsert(self, index: int, value: TOut) -> bool: return self._GetContainer().TryInsert(index, self._ConvertBack(value))
