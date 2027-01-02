@@ -32,6 +32,7 @@ import unittest
 import weakref
 
 from abc import abstractmethod
+from collections import UserList
 from collections.abc import Iterable, Iterator, Sequence, MutableSequence, Collection, Generator
 from typing import cast, final, Any, Callable
 from unittest import mock
@@ -39,6 +40,7 @@ from unittest import mock
 
 
 import WinCopies.Collections.Abstract.Mapping as AbstractMapping
+import WinCopies.Collections.Abstraction.Collection as AbstractionCollection
 import WinCopies.Collections.Extensions.Kernel as CollectionKernel
 
 from WinCopies import Abstract
@@ -48,16 +50,16 @@ from WinCopies.Collections.Abstract.Collection import (Tuple as ConvertingTuple,
 from WinCopies.Collections.Abstraction.Collection import (Tuple, EquatableTuple, HashableTuple,
                                                           Array, ArrayList, ArrayCollection, SizedArray,
                                                           List, SortedList,
-                                                          CreateListBuilder, CreateSortedListBuilder, MakeList, TryCreateSizedList)
+                                                          CreateListBuilder, CreateSortedListBuilder, MakeList, MakeArray, TryCreateSizedList)
 from WinCopies.Collections.Abstraction.Collection import _ArrayCollection #pyright: ignore[reportPrivateUsage]
 from WinCopies.Collections.Abstraction.Mapping import CreateSet, CreateDictionary
 from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateOrderedSet
 from WinCopies.Collections.Abstraction.Selection import Converters
 from WinCopies.Collections.Abstraction.Selection.Collection import (Tuple as SelectionTuple, EquatableTuple as SelectionEquatableTuple, HashableTuple as SelectionHashableTuple,
                                                                     List as SelectionList, Set as SelectionSet, Dictionary as SelectionDictionary)
-from WinCopies.Collections.Circular import (IRotatableTuple, CircularList, CircularTuple, CircularEquatableTuple, CircularHashableTuple,
-                                            RotatableAbstract, RotatableTuple, RotatableEquatableTuple, RotatableList)
-from WinCopies.Collections.Core import Mutability, ICountable, ICollection, IWriteOnlyIndexable, ITuple, IArray, IList, ISortedList
+from WinCopies.Collections.Circular import (IRotatableTuple, CircularList, CircularTuple, CircularEquatableTuple, CircularHashableTuple, CircularArray,
+                                            RotatableAbstract, RotatableTuple, RotatableEquatableTuple, RotatableArray, RotatableList)
+from WinCopies.Collections.Core import Mutability, ICountable, ICollection, IWriteOnlyIndexable, ITuple, IArray, IListBase, IList, ISortedList
 from WinCopies.Collections.Enumeration import IterationResult
 from WinCopies.Collections.Enumeration.Core import IEnumerator, AsIterator
 from WinCopies.Collections.Extensions.Core import (ITupleBase,
@@ -1975,6 +1977,44 @@ class TestTheCursorAndAlignmentBenchesCanFail(unittest.TestCase):
 
         self.__assertFalls(TestARevokedViewHandsOutNothingItBuilds, "test_a_revoked_view_hands_out_no_reversed_view", _revocableViewCarrier("_AsReversed"), {"_AsReversed": rebuilt})
 
+_SLICED: ReadOnlyArray[_CaseBase] = (*_ALL,
+    _Case("a tuple over a Python list",      lambda: Tuple[int]([1, 2, 3])),
+    _Case("a tuple over a range",            lambda: Tuple[int](range(1, 4))),
+    _Case("an array over a UserList",        lambda: Array[int](UserList((1, 2, 3)))),
+    _Case("an immutable tuple",              lambda: CreateImmutableTuple(_createTuple())),
+    _Case("an immutable sorted tuple",       lambda: SortedList[int]([3, 1, 2]).ToImmutableSorted()),
+    _Case("a built tuple",                   lambda: _listBuilder().Build()),
+    _Case("a built sorted tuple",            lambda: _sortedListBuilder().Build()),
+    _Case("OrderedSet.AsList()",             lambda: CreateOrderedSet(_createTuple()).AsList()),
+    _Case("a selection tuple over a list",   lambda: SelectionTuple[int, str](_source(), str)),
+    _Case("a selection list",                lambda: SelectionList[int, str](_source(), Converters[int, str](str, int))),
+    _Case("a list over a selection list",    lambda: List[str](SelectionList[int, str](_source(), Converters[int, str](str, int)).AsMutableSequence())),
+    _Case("a circular tuple over a list",    lambda: CircularTuple[int](_source(), 1)),
+    _Case("a rotatable tuple over a list",   lambda: RotatableTuple[int](_source(), 1)),
+    _Case("a rotatable equatable tuple",     lambda: RotatableEquatableTuple[int](CircularEquatableTuple[int](_equatableSource(), 1), 1)),
+    _Case("a circular hashable tuple",       lambda: CircularHashableTuple[int](_hashableSource(), 1)),
+    _Case("a circular array over a list",    lambda: CircularArray[int](_source(), 1)),
+    _Case("a rotatable array over an array", lambda: RotatableArray[int](MakeArray(1, 2, 3), 1)),
+    _Case("a circular list",                 lambda: CircularList[int](_source(), 1)))
+"""The collections to slice: every case of this module, and one for each other way of giving a slice, from what holds
+a Python sequence to what hands the slice over to another collection."""
+
+def _is(items: object, kind: Any) -> bool:
+    """isinstance() as a plain answer, which leaves the type of items as it is for the checkers."""
+
+    return isinstance(items, kind)
+
+def _slicedForms() -> Generator[tuple[str, Any]]:
+    """Every collection of _SLICED, each of its chains of projections, and the immutable view of each."""
+
+    for case in _SLICED:
+        for chain in ((), *_projectionChains(case.Create())):
+            name: str = ".".join((case.GetName(), *chain))
+            items: Any = _projectAlong(case.Create(), chain)
+
+            yield (name, items)
+            yield (f"{name}.AsImmutable", items.AsImmutable())
+
 class TestSliceIndependence(unittest.TestCase):
     """A slice is an independent collection: neither side sees the other's writes.
 
@@ -2006,6 +2046,24 @@ class TestSliceIndependence(unittest.TestCase):
             self.assertEqual(_snapshot(items), untouched)
 
         _subTestsOf(self, _writableSlices(), subTest)
+
+    def test_a_slice_can_be_changed_no_more_than_what_it_comes_from(self) -> None:
+        """What a collection refuses to its holder, its slice refuses too: a tuple gives a tuple, an array
+        of a fixed size gives another one, and a list alone gives a list. A holder who is given a tuple
+        would otherwise have to check whether what it takes from it is one, which the annotation says and
+        the object did not: until 9b920e52, the views of a list gave a list (Collections 5.1).
+
+        The mutability that each declares is not enough, since a rotatable tuple declares the same as an
+        array, for its start: what each is counts as well."""
+
+        for name, items in _slicedForms():
+            for start in (0, 1):
+                with self.subTest(carrier = name, start = start):
+                    taken: Any = items.SliceAt(slice(0, 2), start) if start > 0 else items.SliceAt(slice(0, 2))
+
+                    self.assertLessEqual(taken.GetMutability(), items.GetMutability())
+                    self.assertTrue(_is(items, IListBase) or not _is(taken, IListBase), f"gives a {type(taken).__name__}, which is a list")
+                    self.assertTrue(_is(items, IArray|IListBase) or not _is(taken, IArray), f"gives a {type(taken).__name__}, which is an array")
 
     def test_one_type_alone_slices_without_a_write_surface(self) -> None:
         """The counterpart of the subset above, and what allows it to stay implicit.
@@ -2098,6 +2156,36 @@ class TestSliceConformance(unittest.TestCase):
 
         self.__Sweep(lambda case: case.Create().AsReversed())
 
+    def test_a_slice_from_a_start_agrees_with_python(self) -> None:
+        """A start rotates what the key counts, and the reference is then Python's slice of the rotated
+        items. A start outside of the collection is reduced modulo its count, as that of a circular
+        collection, which hands its own over. A reversed form reads its source from the mirrored start,
+        which no bench without a start can see (Collections 5.1)."""
+
+        for name, items in _slicedForms():
+            content: ReadOnlyArray[Any] = _snapshot(items)
+
+            for start in (-4, 1, 5):
+                rotation: int = start % len(content)
+                rotated: ReadOnlyArray[Any] = content[rotation:] + content[:rotation]
+
+                with self.subTest(carrier = name, start = start):
+                    wrong: list[str] = [f"[{key.start}:{key.stop}:{key.step}]" for key in _SLICE_KEYS if _snapshot(items.SliceAt(key, start)) != rotated[key]]
+
+                    self.assertEqual(wrong, [])
+
+    def test_a_sorted_slice_from_a_start_is_no_sorted_collection(self) -> None:
+        """Read from a start, sorted items can be out of order, and a bisection through them would answer
+        anything. So the slice is not sorted, whatever the key: what it is must not depend on where the
+        selection happens to end. It reads the right items, which the bench above holds."""
+
+        for name, items in _slicedForms():
+            if _is(items, ISortedTuple):
+                with self.subTest(carrier = name):
+                    self.assertIsInstance(items.SliceAt(slice(0, 2)), ISortedTuple)
+
+                    for key in _SLICE_KEYS: self.assertNotIsInstance(items.SliceAt(key, 1), ISortedTuple)
+
     def test_the_key_translation_agrees_with_python_over_its_domain(self) -> None:
         """The eleven keys above hold the *effects* of the translation on three elements;
         this holds the translation itself.
@@ -2182,6 +2270,57 @@ def _assertIsNotNone[T](case: unittest.TestCase, value: T|None) -> T:
     assert value is not None
 
     return value
+
+class TestTheSliceBenchesCanFail(unittest.TestCase):
+    """The benches of the slices from a start, and of what a slice can change, run against rebuilt defects:
+    green on the intact tree, red on the rebuilt one, by an assertion."""
+
+    def __assertFalls(self, bench: type[unittest.TestCase], name: str, target: Any, rebuilt: dict[str, Any]) -> None:
+        self.assertEqual(_fallen(_runBenches(((bench, name),))), 0, f"{name} is expected to pass on the intact tree")
+
+        with mock.patch.multiple(target, **rebuilt): broken: unittest.TestResult = _runBenches(((bench, name),))
+
+        self.assertEqual(len(broken.errors), 0, f"{name} raised on the rebuilt defect")
+        self.assertGreater(len(broken.failures), 0, f"{name} did not fall on the rebuilt defect")
+
+    def test_the_start_bench_falls_when_a_reversed_form_hands_it_over_as_it_is(self) -> None:
+        """The mirror of the start is its opposite. Handed over unmirrored, it reads the source from another
+        item, except where twice the start is a multiple of the count."""
+
+        def unmirrored(self: Any, key: slice, start: int) -> Any: return self._SliceAt(self.ReverseKey(key), start)
+
+        self.__assertFalls(TestSliceConformance, "test_a_slice_from_a_start_agrees_with_python", next(cls for cls in type(Array[int]([1]).AsReversed()).__mro__ if "_ToSlicedAt" in vars(cls)), {"_ToSlicedAt": unmirrored})
+
+    def test_the_start_bench_falls_when_a_sequence_is_read_to_its_end_alone(self) -> None:
+        """A selection that goes past the end of a Python sequence goes on from its beginning."""
+
+        def readToTheEnd(items: Any, key: slice, start: int) -> Any: return items[start % len(items):][key]
+
+        self.__assertFalls(TestSliceConformance, "test_a_slice_from_a_start_agrees_with_python", AbstractionCollection, {"GetSlice": readToTheEnd})
+
+    def test_the_sorted_bench_falls_when_a_sorted_list_forgets_the_start(self) -> None:
+        def sorted_(self: Any, key: slice, start: int = 0) -> Any: return SortedList[int](self.AsSequence()[key])
+
+        self.__assertFalls(TestSliceConformance, "test_a_sorted_slice_from_a_start_is_no_sorted_collection", SortedList, {"SliceAt": sorted_})
+
+    def test_the_mutability_bench_falls_when_a_view_gives_the_slice_of_its_source(self) -> None:
+        """As until 9b920e52, in each of the three ways in which a view gives a slice."""
+
+        def ofItsSource(self: Any, key: slice, start: int = 0) -> Any: return self._GetContainer().SliceAt(key, start)
+        def ofItsRevocableSource(self: Any, key: slice, start: int = 0) -> Any: return self._GetSource().SliceAt(key, start)
+
+        for form, view, sliceAt in (("AsReadOnly", _source().AsReadOnly(), ofItsSource), ("AsFixedSize", _source().AsFixedSize(), ofItsSource), ("AsImmutable", _source().AsImmutable(), ofItsRevocableSource)):
+            with self.subTest(form = form):
+                self.__assertFalls(TestSliceIndependence, "test_a_slice_can_be_changed_no_more_than_what_it_comes_from", next(cls for cls in type(view).__mro__ if "SliceAt" in vars(cls)), {"SliceAt": sliceAt})
+
+class TestACollectionOfAFixedSizeTakesNoItem(unittest.TestCase):
+    """A collection of a fixed size has the same indices at any time, so that it takes no item and gives none
+    up, and is no list. A maximum is not a fixed size: a sized list declared one until Collections 5.1, while it
+    took items up to its maximum, and while its reversed form, which takes the same ones, said the contrary."""
+
+    def test_a_list_alone_declares_that_its_count_can_change(self) -> None:
+        for name, items in _slicedForms():
+            with self.subTest(carrier = name): self.assertEqual(items.GetMutability() == Mutability.Mutable, _is(items, IListBase))
 
 class TestCursorContract(unittest.TestCase):
     """Reformulated B4: TryGetEnumerator() returns a cursor, not a view. A cursor consumes

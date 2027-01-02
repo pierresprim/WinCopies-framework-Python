@@ -35,6 +35,11 @@ grid's container refuses nothing, so it could not see what a view does with a re
 list asked its container about its own positions, untranslated, and the container judged other
 items than those leaving.
 
+A fifth grid slices every circular type, and its views, by the keys of the third, against a Python
+list. Nothing read a slice before it: the key's bounds were translated into the container, where a
+selection that goes past the end is two spans that no slice expresses, so that the items were wrong
+without an error (Collections 5.1).
+
 The revocation benches cover D-75: a circular type's immutable view is revoked by whatever changes
 what the list reads, and by nothing else.
 
@@ -52,10 +57,10 @@ from collections.abc import Callable, Iterator, MutableSequence
 from typing import Any
 from unittest import mock
 
-from WinCopies.Collections.Abstraction.Collection import SizedList, CreateTuple, CreateEquatableTuple, CreateHashableTuple, CreateArray, CreateList, TryCreateSizedList
+from WinCopies.Collections.Abstraction.Collection import Array, SizedList, CreateTuple, CreateEquatableTuple, CreateHashableTuple, CreateArray, CreateList, CreateSortedList, TryCreateSizedList
 from WinCopies.Collections.Abstraction.Mapping.Extensions import CreateOrderedSet
 from WinCopies.Collections.Abstraction.Selection import Converters
-from WinCopies.Collections.Abstraction.Selection.Collection import List as SelectionList
+from WinCopies.Collections.Abstraction.Selection.Collection import Tuple as SelectionTuple, Array as SelectionArray, List as SelectionList
 from WinCopies.Collections.Circular import (CircularAbstract, CircularTuple, CircularEquatableTuple, CircularHashableTuple, CircularArray, CircularList,
                                             RotatableAbstract, RotatableTuple, RotatableEquatableTuple, RotatableArray, RotatableList)
 from WinCopies.Collections.Core import Mutability, IArray
@@ -65,6 +70,7 @@ from WinCopies.Collections.Generation import IRemovable
 from WinCopies.Collections.Range import RemoveItems, SetItems
 from WinCopies.Collections.Registry.Core import CollectionRegistry
 from WinCopies.Collections.Util import CreateList as _CreateList, ThrowCapacityError
+from WinCopies.Typing import NotSupportedError
 from WinCopies.Typing.Collection import ReadOnlyArray
 from WinCopies.Typing.Delegate import Method, Function, Converter, Selector, IndexedValueFunction, IndexedValueComparison, Operator
 from WinCopies.Typing.Discard import InvalidatedError
@@ -559,6 +565,163 @@ class TestTheFourthGridCanFail(unittest.TestCase):
         def mute(self: Any, indices: Any, items: Any, throwOnError: bool = False) -> Any: return self.ValidateLength(items.GetCount() - indices.GetCount())
 
         self.__assertFalls("test_a_circular_list_over_a_full_sized_list", SizedList, mute, "the refusal answered")
+
+_SLICED: ReadOnlyArray[tuple[str, IndexedValueFunction[ReadOnlyArray[int], Any]]] = (
+    ("CircularTuple",                lambda start, items: CircularTuple[int](CreateTuple(items), start)),
+    ("RotatableTuple",               lambda start, items: RotatableTuple[int](CreateTuple(items), start)),
+    ("CircularEquatableTuple",       lambda start, items: CircularEquatableTuple[int](CreateEquatableTuple(items), start)),
+    ("RotatableEquatableTuple",      lambda start, items: RotatableEquatableTuple[int](CircularEquatableTuple[int](CreateEquatableTuple(items), 0), start)),
+    ("CircularHashableTuple",        lambda start, items: CircularHashableTuple[int](CreateHashableTuple(items), start)),
+    ("CircularArray",                lambda start, items: CircularArray[int](CreateArray(items), start)),
+    ("RotatableArray",               lambda start, items: RotatableArray[int](CreateArray(items), start)),
+    ("CircularList",                 lambda start, items: CircularList[int](CreateList(items), start)),
+    ("RotatableList",                lambda start, items: RotatableList[int](CreateList(items), start)),
+    ("CircularTuple over a sorted list", lambda start, items: CircularTuple[int](CreateSortedList(items), start)),
+    ("CircularList over CircularList", lambda start, items: CircularList[int](CircularList[int](CreateList(items), start), 1)),
+    ("CircularList over a reversed list", lambda start, items: CircularList[int](CreateList(items).AsReversed(), start)))
+"""Every circular type, and three containers that read a start, or an order, of their own."""
+
+_SLICED_FORMS: ReadOnlyArray[tuple[str, Selector[Any]]] = (("", lambda c: c), (".AsReversed()", lambda c: c.AsReversed()))
+"""The collection and its reversed form, which mirrors the key. The other views hand the key over, which Registry.py
+holds for every collection."""
+
+def _divergeSlices(items: Any) -> ReadOnlyArray[str]:
+    """The slices of a collection, by every key of `_KEYS`, that are not those of the Python list of what
+    it reads."""
+
+    def read(key: slice) -> list[int]|str:
+        try: return list(items.SliceAt(key).AsIterable())
+        except Exception as exception: return repr(exception)
+
+    content: list[int] = list(items.AsIterable())
+
+    return tuple(f"{key} gives {taken}; Python gives {content[key]}" for key, taken in ((key, read(key)) for key in _KEYS) if taken != content[key])
+
+def _refusing() -> Converters[int, int]:
+    """Converters that read an item ten times as great, and refuse to write one that is no multiple of ten."""
+
+    def convertBack(item: int) -> int:
+        if item % 10 != 0: raise ValueError(item)
+
+        return item // 10
+
+    return Converters[int, int](lambda item: item * 10, convertBack)
+
+class TestACircularSliceReadsLikePython(unittest.TestCase):
+    """What a circular collection gives for a slice is what Python gives for the same slice of the items
+    that the collection reads, since a circular collection is a tuple, an array or a list as any other,
+    whatever the order of its container.
+
+    The container selects the items, from the start of the collection, so that the slice is of the kind
+    that the container gives (Collections 5.1)."""
+
+    def test_every_slice_agrees_with_python(self) -> None:
+        for name, create in _SLICED:
+            for size in _SIZES:
+                for start in range(max(size, 1)):
+                    for form, project in _SLICED_FORMS:
+                        with self.subTest(carrier = f"{name}{form}", size = size, start = start):
+                            circular: Any = create(start, tuple(range(size)))
+                            wrong: ReadOnlyArray[str] = _divergeSlices(project(circular))
+
+                            self.assertEqual(len(wrong), 0, f"{len(wrong)} of {len(_KEYS)} slices disagree with Python; first {wrong[:1]}")
+
+    def test_the_slice_of_a_selection_keeps_its_converters(self) -> None:
+        """A selection refuses what its converters refuse, and so does its slice, which would otherwise
+        take a value that the selection cannot hold. It holds for a slice that goes past the end of the
+        container as for another one: where the container ends is no concern of the consumer."""
+
+        for name, circular in (("list", CircularList[int](SelectionList[int, int](CreateList([0, 1, 2, 3]), _refusing()), 2)),
+                               ("array", CircularArray[int](SelectionArray[int, int](CreateArray([0, 1, 2, 3]), _refusing()), 2))):
+            for key in (slice(0, 2), slice(1, 3), slice(None), slice(None, None, -1)):
+                with self.subTest(carrier = name, key = key):
+                    taken: Any = circular.SliceAt(key)
+
+                    self.assertRaises(ValueError, lambda: taken.SetAt(0, 5))
+
+                    taken.SetAt(0, 50)
+
+                    self.assertEqual(taken.GetAt(0), 50)
+
+    def test_the_slice_of_a_selection_converts_nothing(self) -> None:
+        """A selection converts an item when it is read, and a slice reads none, so that taking one does
+        not run the converter of the consumer."""
+
+        converted: list[int] = []
+
+        def convert(item: int) -> int:
+            converted.append(item)
+
+            return item
+
+        circular: CircularTuple[int] = CircularTuple[int](SelectionTuple[int, int](CreateTuple((0, 1, 2, 3)), convert), 2)
+
+        converted.clear()
+
+        taken: Any = circular.SliceAt(slice(1, 3))
+
+        self.assertEqual(converted, [])
+        self.assertEqual((list(taken.AsIterable()), converted), ([3, 0], [3, 0]))
+
+    def test_an_array_whose_count_can_change_is_refused_if_it_is_no_list(self) -> None:
+        """The slice of a circular array has a fixed size. A list gives its fixed-size view, and an array
+        that says that its count can change gives none: handed over as it is, it would be taken for an
+        array of a fixed size."""
+
+        circular: CircularArray[int] = CircularArray[int](CreateArray([0, 1, 2]), 1)
+
+        self.assertEqual(circular.SliceAt(slice(0, 2)).GetMutability(), Mutability.FixedSize)
+
+        with mock.patch.object(Array, "GetMutability", return_value = Mutability.Mutable): self.assertRaises(NotSupportedError, lambda: circular.SliceAt(slice(0, 2)))
+
+class TestTheFifthGridCanFail(unittest.TestCase):
+    """The benches of the slices are run against circular collections that take them as they did before
+    (Collections 5.1): green on the intact tree, red on the rebuilt one, by an assertion."""
+
+    def __assertFalls(self, name: str, *patches: Any) -> None:
+        bench: unittest.TestCase = TestACircularSliceReadsLikePython(name)
+
+        self.assertEqual(_fell(_run(bench)), 0, f"{name} is expected to pass on the intact tree")
+
+        with contextlib.ExitStack() as stack:
+            for patch in patches: stack.enter_context(patch)
+
+            broken: unittest.TestResult = _run(bench, failfast = True)
+
+        self.assertEqual(len(broken.errors), 0, f"{name} raised on the rebuilt defect")
+        self.assertGreater(len(broken.failures), 0, f"{name} did not fall on the rebuilt defect")
+
+    def test_the_grid_falls_when_the_bounds_of_the_key_are_translated(self) -> None:
+        """As until 9b920e52: the two bounds were translated into the container, which took one slice."""
+
+        def translated(self: Any, key: slice, start: int = 0) -> Any:
+            def getIndex(index: int) -> int: return index if index == count else self.GetCircularIndex(index)
+
+            count: int = self.GetCount()
+            first, last, step = key.indices(count)
+
+            return self._GetContainer().SliceAt(slice(getIndex(first), getIndex(last), step))
+
+        self.__assertFalls("test_every_slice_agrees_with_python", mock.patch.object(CircularTuple, "SliceAt", translated))
+
+    def test_the_grid_falls_when_an_inner_start_is_forgotten(self) -> None:
+        """A circular collection that reads another one is handed a start, which adds to its own."""
+
+        def forgetful(self: Any, key: slice, start: int = 0) -> Any: return self._GetContainer().SliceAt(key, self.GetStart())
+
+        self.__assertFalls("test_every_slice_agrees_with_python", mock.patch.object(CircularList, "SliceAt", forgetful))
+
+    def test_the_selection_benches_fall_when_the_items_are_read_one_by_one(self) -> None:
+        """The form that was tried first: it reads the right items, but the slice of a selection is then a
+        plain collection of converted items."""
+
+        def readOneByOne(create: Converter[Any, Any]) -> Any:
+            def sliceAt(self: Any, key: slice, start: int = 0) -> Any: return create([self.GetAt(index) for index in range(*key.indices(self.GetCount()))])
+
+            return sliceAt
+
+        self.__assertFalls("test_the_slice_of_a_selection_keeps_its_converters", mock.patch.object(CircularList, "SliceAt", readOneByOne(CreateList)), mock.patch.object(CircularArray, "SliceAt", readOneByOne(CreateArray)))
+        self.__assertFalls("test_the_slice_of_a_selection_converts_nothing", mock.patch.object(CircularTuple, "SliceAt", readOneByOne(CreateTuple)))
 
 _REVOKING: ReadOnlyArray[tuple[str, Operator[Any]]] = (
     ("c.Add(9)",                lambda c, s: c.Add(9)),
