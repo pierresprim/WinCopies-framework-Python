@@ -15,9 +15,14 @@ from WinCopies.Typing.Pairing import DualValueBool, CreateDualValueBool
 from WinCopies.Typing.Protocols import SupportsEqualityAndRichComparison
 
 class Mutability(IntEnum):
+    """Tells how much of a collection can be changed."""
+
     ReadOnly = 0
+    """Nothing can be changed."""
     FixedSize = 1
+    """What each index gives can be changed, but not the count, so that the same indices are available at any time."""
     Mutable = 2
+    """The count can be changed, even if it has a maximum."""
 
 class IReadOnlyCollection(IInterface):
     def __init__(self) -> None: super().__init__()

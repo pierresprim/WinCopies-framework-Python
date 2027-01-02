@@ -679,7 +679,7 @@ class SizedList[T](ListBase[T], ISizedList[T]):
         return lambda index, item: l.insert(index, item) if index < self.GetCount() else l.append(item)
     
     @final
-    def GetMutability(self) -> Mutability: return Mutability.FixedSize
+    def GetMutability(self) -> Mutability: return Mutability.Mutable
     
     @final
     def GetMaxLength(self) -> int: return self.__maxLength

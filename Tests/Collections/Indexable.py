@@ -1058,7 +1058,7 @@ def _trackingAnswers() -> Iterator[tuple[str, Function[Any], bool, Mutability|No
         ("a generator", lambda: (item for item in range(3)), (True, None), (True, None)),
         ("a tracked list", lambda: MakeList(0, 1, 2).AsMutableSequence(), (True, Mutability.Mutable), (True, Mutability.Mutable)),
         ("an untracked list", lambda: CreateList([0, 1, 2]).AsMutableSequence(), (False, Mutability.Mutable), (False, Mutability.Mutable)),
-        ("a sized list", lambda: MakeSizedList(0, 1, 2).AsMutableSequence(), (True, Mutability.FixedSize), (True, Mutability.FixedSize)),
+        ("a sized list", lambda: MakeSizedList(0, 1, 2).AsMutableSequence(), (True, Mutability.Mutable), (True, Mutability.Mutable)),
         ("an array", lambda: MakeArray(0, 1, 2).AsSequence(), (True, Mutability.FixedSize), (True, None)),
         ("the Python tuple of an immutable tuple", lambda: MakeList(0, 1, 2).ToImmutable().AsSequence(), (True, None), (True, None)),
         ("an immutable tuple", lambda: MakeList(0, 1, 2).ToImmutable(), (True, Mutability.ReadOnly), (True, None)),
